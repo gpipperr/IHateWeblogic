@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-30.3"
+$IHWT_PS_LIB_VERSION = "2026-11-30.4"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1941,7 +1941,7 @@ function ihwt-ords-find {
     param($Procs = $null, [string[]] $Extra = @())
     if ($null -eq $Procs) { $Procs = ihwt-procs }
     $out = New-Object System.Collections.Generic.List[string]
-    $seen = @{}; $wars = @{}
+    $seen = @{}; $wars = @{}; $donePid = @{}
     $byPid = @{}; foreach ($p in $Procs) { $byPid[[int]$p.ProcessId] = $p }
     $svcs = @(); if ($IHWT_ON_WINDOWS) { $svcs = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue) }
     $svcByPid = @{}; foreach ($s in $svcs) { if ($s.ProcessId) { $svcByPid[[int]$s.ProcessId] = $s } }
@@ -1953,6 +1953,7 @@ function ihwt-ords-find {
         if ($mode -like 'software*') { $k = (& $rp $war) + "#sw" }
         if ($seen.ContainsKey($k)) { return }
         $seen[$k] = 1
+        if ("$pidv" -match '^\d+$') { $donePid[[int]$pidv] = 1 }
         if ($war -and $mode -notlike 'software*') { $wars[(& $rp $war)] = 1 }
         $id = "$unit" -replace '\.service$', ''; if ($id -match '@(.+)$') { $id = $Matches[1] }
         if (-not $id -or $id -eq '-') { $id = $(if ($cfg) { Split-Path -Leaf (Split-Path -Parent $cfg) } elseif ($hm) { Split-Path -Leaf $hm } else { "x" }) }
@@ -2001,17 +2002,27 @@ function ihwt-ords-find {
             & $emit "standalone" $ps.Home $ps.War $ps.Cfg $pidv $unit $user $ports
         }
     }
-    # 2. Windows services that do not run (ORDS standalone wrapper or Tomcat with ORDS)
-    foreach ($s in @($svcs | Where-Object { $_.State -ne 'Running' -and "$($_.Name) $($_.DisplayName) $($_.PathName)" -match '(?i)ords|tomcat' })) {
+    # 2. Windows services (ORDS standalone wrapper or Tomcat with ORDS): the ones
+    # that do not run, and running ones whose process step 1 did not see - without
+    # administrator rights Win32_Process has no command line for a process of
+    # another account (Procrun Tomcat9 as LocalSystem), the service text
+    # (registry: Procrun Java options, NSSM parameters) still has the paths
+    foreach ($s in @($svcs | Where-Object { "$($_.Name) $($_.DisplayName) $($_.PathName)" -match '(?i)ords|tomcat' -and
+                                            ($_.State -ne 'Running' -or -not $_.ProcessId -or -not $donePid.ContainsKey([int]$_.ProcessId)) })) {
         $tx = ihwt-ords-svc-text $s; $ps = _ihwt-ords-parse $tx
+        $run = ($s.State -eq 'Running' -and $s.ProcessId)
+        $spid = $(if ($run) { [int]$s.ProcessId } else { "-" })
+        $sports = $(if ($run) { (@($lports | Where-Object { ($_ -split ';')[4] -eq "$spid" } | ForEach-Object { ($_ -split ';')[2] }) | Sort-Object -Unique) -join ',' } else { "" })
         if ("$($s.Name) $($s.PathName)" -match '(?i)tomcat') {
             $base = $ps.Base; if (-not $base) { $m = [regex]::Match("$($s.PathName)", '^\s*"?([^"]+?)[\\/]bin[\\/][^\\/"]+\.exe'); if ($m.Success) { $base = $m.Groups[1].Value } }
             if (-not $base) { continue }
             $t = _ihwt-tomcat-ords $base $tx; if (-not $t.War) { continue }
-            & $emit "tomcat-stopped" $base $t.War $t.Cfg "-" $s.Name "$($s.StartName)" ""
+            if ($run) { & $emit "tomcat" $base $t.War $t.Cfg $spid $s.Name "$($s.StartName)" $sports }
+            else { & $emit "tomcat-stopped" $base $t.War $t.Cfg "-" $s.Name "$($s.StartName)" "" }
         } else {
             if (-not ($ps.War + $ps.Cfg)) { continue }
-            & $emit "standalone-stopped" $ps.Home $ps.War $ps.Cfg "-" $s.Name "$($s.StartName)" (ihwt-ords-cfgval $ps.Cfg "standalone.http.port")
+            if ($run) { & $emit "standalone" $ps.Home $ps.War $ps.Cfg $spid $s.Name "$($s.StartName)" $(if ($sports) { $sports } else { ihwt-ords-cfgval $ps.Cfg "standalone.http.port" }) }
+            else { & $emit "standalone-stopped" $ps.Home $ps.War $ps.Cfg "-" $s.Name "$($s.StartName)" (ihwt-ords-cfgval $ps.Cfg "standalone.http.port") }
         }
     }
     # 3. bounded search: installations that do not run (+ old configuration layout)

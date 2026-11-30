@@ -82,7 +82,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.4"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.5"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -459,7 +459,7 @@ foreach ($r in $RUNI) {
     elseif ($r.Unit -ne '-' -and -not $IHWT_ON_WINDOWS) { $jt += ("$(& systemctl cat $r.Unit 2>$null | Out-String)" -replace '%i', $r.Id) + "`n" }
     $lc = ""; $lsrc = "default"
     $mm = [regex]::Match($jt, '-Djava\.util\.logging\.config\.file=(?:"([^"]+)"|([^\s"]+))')
-    if ($mm.Success) { $lc = $(if ($mm.Groups[1].Success) { $mm.Groups[1].Value } else { $mm.Groups[2].Value }); $lsrc = "process" } else { $lc = ihwt-jp @($r.Cfg, "global", "logging.properties") }
+    if ($mm.Success) { $lc = $(if ($mm.Groups[1].Success) { $mm.Groups[1].Value } else { $mm.Groups[2].Value }); $lsrc = "process" } elseif ($r.Cfg -and $r.Cfg -ne '-') { $lc = ihwt-jp @($r.Cfg, "global", "logging.properties") } else { $lc = "-"; $lsrc = "no config directory" }
     $lk = @{}; foreach ($l in (_ihwt-lines $lc)) { if ($l -match '^\s*([^#=\s][^=]*?)\s*=\s*(.*)$') { $lk[$Matches[1]] = $Matches[2].Trim() } }
     $lpat = "$($lk['java.util.logging.FileHandler.pattern'])"
     if ($lc -and (Test-Path -LiteralPath $lc -PathType Leaf)) {
