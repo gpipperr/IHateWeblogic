@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-27.1"
+$IHWT_PS_LIB_VERSION = "2026-11-30.1"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -598,7 +598,8 @@ function ihwt-webtier-routes {
             if (-not $h) { $h = $(if ($v -and $v.wh) { $v.wh } else { $st.gwh }) }
             if (-not $p) { $p = $(if ($v -and $v.wp) { $v.wp } else { $st.gwp }) }
             return "${h}:$p" }
-        $row = { param($path, $target, $acc) $RT.Add(@{ v = $st.vh; p = $path; t = $target; a = $acc }); if ($st.vh) { $VH[$st.vh].rows++ } else { $st.grows++ } }
+        # $stat: static row (Alias) - no own route of the VirtualHost (inheritance as before)
+        $row = { param($path, $target, $acc, $stat) $RT.Add(@{ v = $st.vh; p = $path; t = $target; a = $acc }); if ($stat) { return }; if ($st.vh) { $VH[$st.vh].rows++ } else { $st.grows++ } }
         foreach ($raw in $Lines) {
             if ($raw -like '#@@*') { continue }
             $x = $raw -replace '^\s*#.*$', ''; $l = $x.Trim(); if (-not $l) { continue }
@@ -620,18 +621,24 @@ function ihwt-webtier-routes {
                 "weblogichost" { if ($st.inl) { $st.lwh = $a } elseif ($v) { $v.wh = $a } else { $st.gwh = $a }; continue }
                 "weblogicport" { if ($st.inl) { $st.lwp = $a } elseif ($v) { $v.wp = $a } else { $st.gwp = $a }; continue }
                 "weblogiccluster" { if ($st.inl) { $st.lwc = $a } elseif ($v) { $v.wc = $a } else { $st.gwc = $a }; continue }
+                # Alias = static directory (APEX /i/ ...); stock aliases of Apache / OHS left out (as bash)
+                "alias" { if (-not $st.inl) { $al = @($a -split '\s+'); $ap = $al[0] -replace '"', ''; $ad = $al[1] -replace '"', ''
+                              if ($ap -notmatch '^/(icons|error|noindex)/?$|^/(\.noindex\.html|poweredby\.png|system_noindex_logo\.png)$' -and $ad -notmatch '^/usr/share/httpd/') { & $row $ap ("static " + $ad) "open" $true } }; continue }
                 "matchexpression" { & $row ($a -replace '\s.*$', '') (& $wlt "" "" "") "open"; continue }
-                "proxypass" { $pp = $a -split '\s+'; if ($pp.Count -lt 2 -or $pp[1] -eq "!") { continue }
-                              $tt = ($pp[1] -replace '^[a-z]+://', '') -replace '/.*$', ''
+                "proxypass" { $pp = @($a -split '\s+')
+                              # inside <Location>: "ProxyPass URL [key=value]" (one path-less argument)
+                              if ($st.inl -and $pp[0] -match '://') { $pu = $pp[0] } elseif ($pp.Count -lt 2 -or $pp[1] -eq "!") { continue } else { $pu = $pp[1] }
+                              $tt = ($pu -replace '^[a-z]+://', '') -replace '/.*$', ''
                               if ($st.inl) { $st.lpx = $tt } else { & $row $pp[0] $tt "open" }; continue }
             }
             if (($w -eq "require" -and $a.ToLower() -notmatch '^all granted') -or $w -eq "allow" -or $w -eq "deny" -or $w -eq "authtype") { if ($st.inl) { $st.lacc = "restricted" }; continue }
             if ($w -eq "redirect" -or $w -eq "redirectmatch" -or ($w -eq "rewriterule" -and $a -match 'https:')) { if ($v) { $v.red = "redirect $a" } else { $st.gred = "redirect $a" } }
         }
-        # global routes are inherited by every VirtualHost without own routes
-        # (as bash): global rows keep only the listeners no vhost covers
+        # global routes are inherited by every VirtualHost, except a path the
+        # vhost defines itself (as bash): global rows keep only the listeners
+        # no vhost covers
         $used = @{}; $inh = @{}
-        for ($i = 1; $i -le $st.nv; $i++) { if (-not $VH[$i].rows -and $st.grows) { $inh[$i] = 1; foreach ($q in ($VH[$i].vl -split ',')) { $used[($q -replace '.*:', '')] = 1 } } }
+        for ($i = 1; $i -le $st.nv; $i++) { if ($st.grows) { $inh[$i] = 1; foreach ($q in ($VH[$i].vl -split ',')) { $used[($q -replace '.*:', '')] = 1 } } }
         $glp = @(($st.gl -split ',') | Where-Object { $_ -and -not $used.ContainsKey(($_ -replace '.*:', '')) -and -not $hport.ContainsKey(($_ -replace '.*:', '')) }) -join ','
         if (-not $st.nv) { $glp = $st.gl }
         foreach ($r in $RT) { $v = $(if ($r.v) { $VH[$r.v] } else { $null })
@@ -639,7 +646,8 @@ function ihwt-webtier-routes {
             $rows.Add(("{0};{1};{2};{3};{4};{5};{6};{7};{8};{9}" -f $Type, $Main, $(if ($v) { $v.vl } else { $glp }), $(if ($v -and $v.vn) { $v.vn } else { $st.gn }),
                 $(if ($v) { $v.vt } elseif ($st.gt) { $st.gt } else { "no" }), $(if ($v -and $v.vpr) { $v.vpr } else { $st.gpr }), $r.p, $r.t, $r.a, $(if ($v -and $v.vcert) { $v.vcert } else { $st.gcert }))) }
         for ($i = 1; $i -le $st.nv; $i++) { if (-not $inh.ContainsKey($i)) { continue }; $v = $VH[$i]
-            foreach ($r in @($RT | Where-Object { -not $_.v })) {
+            $own = @{}; foreach ($r in @($RT | Where-Object { $_.v -eq $i })) { $own[$r.p] = 1 }
+            foreach ($r in @($RT | Where-Object { -not $_.v -and -not $own.ContainsKey($_.p) })) {
                 $rows.Add(("{0};{1};{2};{3};{4};{5};{6};{7};{8};{9}" -f $Type, $Main, $v.vl, $(if ($v.vn) { $v.vn } else { $st.gn }), $v.vt, $(if ($v.vpr) { $v.vpr } else { $st.gpr }), $r.p, $r.t, $r.a, $(if ($v.vcert) { $v.vcert } else { $st.gcert }))) } }
         for ($i = 1; $i -le $st.nv; $i++) { $v = $VH[$i]; if ($v.rows -or $inh.ContainsKey($i)) { continue }
             $rows.Add(("{0};{1};{2};{3};{4};{5};-;{6};open;{7}" -f $Type, $Main, $v.vl, $(if ($v.vn) { $v.vn } else { $st.gn }), $v.vt, $(if ($v.vpr) { $v.vpr } else { $st.gpr }), $(if ($v.red) { $v.red } else { "-" }), $(if ($v.vcert) { $v.vcert } else { $st.gcert }))) }

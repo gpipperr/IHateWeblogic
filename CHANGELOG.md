@@ -8,6 +8,23 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-11-30
+
+- **Customer tools – web tier parser and ORDS collector** (found with the ORDS
+  collection of a customer, lib / `collect_ords_apex` 2026-11-30.1, bash + PowerShell):
+  - Apache `ProxyPass URL` inside `<Location>` (one argument) is recognised –
+    before, such routes (`/ords`, BI Publisher `/xmlpserver` ...) were missing in
+    the architecture tables and the ORDS report;
+  - Apache `Alias` = static directory (APEX `/i/`), the stock aliases (icons,
+    error pages, noindex) are left out;
+  - global routes apply to every VirtualHost (as Apache merges them), except a
+    path the VirtualHost defines itself;
+  - ORDS logging: `-Djava.util.logging.config.file` of the process / unit /
+    service first, then `<config>/global/logging.properties`; all placeholders of
+    `FileHandler.pattern`; new `logcfg` line (level, error log, rotation);
+  - access logs only `ords_YYYY_MM_DD*.log` / `*access*` (error logs like
+    `ords_8080_sys.log` are no longer counted); per file size, lines and NCSA lines.
+
 ## 2026-11-27
 
 - **Licence: which licence brings a database for the RCU schemas**

@@ -79,7 +79,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-27.1"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change - shown in 00_summary.txt
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -441,11 +441,24 @@ $mo = @{ Jan = '01'; Feb = '02'; Mar = '03'; Apr = '04'; May = '05'; Jun = '06';
 foreach ($r in $RUNI) {
     $acc = @(); $errs = @()
     $a = ihwt-ords-cfgval $r.Cfg "standalone.access.log"
-    if ($a -and (ihwt-isdir $a)) { $acc += @(Get-ChildItem -LiteralPath $a -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $LIM -and ($_.Name -like 'ords_*.log' -or $_.Name -like '*access*') -and $_.Name -notlike 'ords_sys*' -and $_.Name -notlike 'ords_std*' } | ForEach-Object { $_.FullName }) }
+    if ($a -and (ihwt-isdir $a)) { $acc += @(Get-ChildItem -LiteralPath $a -File -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $LIM -and ($_.Name -match '^ords_\d{4}_\d{2}_\d{2}.*\.log$' -or $_.Name -like '*access*') } | ForEach-Object { $_.FullName }) }
     if ($r.Mode -eq 'tomcat') { $acc += @(Get-ChildItem -LiteralPath (Join-Path $r.Home "logs") -File -Filter '*access_log*' -ErrorAction SilentlyContinue | Where-Object { $_.LastWriteTime -ge $LIM } | ForEach-Object { $_.FullName }) }
     # error logs: java.util.logging file of the instance, stdout / stderr of the service, catalina
-    $lpat = ""; foreach ($l in (_ihwt-lines (ihwt-jp @($r.Cfg, "global", "logging.properties")))) { if ($l -match '^java\.util\.logging\.FileHandler\.pattern=(.+)$') { $lpat = $Matches[1].Trim(); break } }
-    if ($lpat) { $errs += @(Get-ChildItem -Path ($lpat -replace '%g', '*' -replace '%u', '*' -replace '%h', $HOME -replace '%t', [IO.Path]::GetTempPath()) -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) }
+    # logging configuration: -Djava.util.logging.config.file of the process / service (as bash), else <config>/global/logging.properties
+    # order: process (command line, environment), then the service / unit (%i = instance)
+    $jt = ""; if ($r.Pid -ne '-' -and $byPid.ContainsKey($r.Pid)) { $jt += "$($byPid[$r.Pid].CommandLine)`n" }
+    if (-not $IHWT_ON_WINDOWS -and $r.Pid -ne '-') { try { $jt += ([IO.File]::ReadAllText("/proc/$($r.Pid)/environ") -replace "`0", "`n") + "`n" } catch { } }
+    if ($r.Unit -ne '-' -and $svcs.ContainsKey($r.Unit)) { $jt += "$(ihwt-ords-svc-text $svcs[$r.Unit])`n" }
+    elseif ($r.Unit -ne '-' -and -not $IHWT_ON_WINDOWS) { $jt += ("$(& systemctl cat $r.Unit 2>$null | Out-String)" -replace '%i', $r.Id) + "`n" }
+    $lc = ""; $lsrc = "default"
+    $mm = [regex]::Match($jt, '-Djava\.util\.logging\.config\.file=(?:"([^"]+)"|([^\s"]+))')
+    if ($mm.Success) { $lc = $(if ($mm.Groups[1].Success) { $mm.Groups[1].Value } else { $mm.Groups[2].Value }); $lsrc = "process" } else { $lc = ihwt-jp @($r.Cfg, "global", "logging.properties") }
+    $lk = @{}; foreach ($l in (_ihwt-lines $lc)) { if ($l -match '^\s*([^#=\s][^=]*?)\s*=\s*(.*)$') { $lk[$Matches[1]] = $Matches[2].Trim() } }
+    $lpat = "$($lk['java.util.logging.FileHandler.pattern'])"
+    if ($lc -and (Test-Path -LiteralPath $lc -PathType Leaf)) {
+        line 60_logs.txt ("logcfg;{0};{1};{2};{3};{4};{5};{6};{7};{8}" -f $r.Id, (nosemi $lc), $lsrc, (nosemi "$($lk['handlers'])"), (nosemi "$($lk['.level'])"), (nosemi $lpat), "$($lk['java.util.logging.FileHandler.limit'])", "$($lk['java.util.logging.FileHandler.count'])", (nosemi "$($lk['java.util.logging.SimpleFormatter.format'])"))
+    } else { line 60_logs.txt "logcfg;$($r.Id);$(nosemi $lc);$lsrc;not readable;;;;;" }
+    if ($lpat) { $errs += @(Get-ChildItem -Path ($lpat -replace '%g', '*' -replace '%u', '*' -replace '%h', $HOME -replace '%t', [IO.Path]::GetTempPath().TrimEnd('\', '/') -replace '%%', '%') -File -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) }
     if ($r.Unit -ne '-' -and $svcs.ContainsKey($r.Unit)) {
         $tx = ihwt-ords-svc-text $svcs[$r.Unit]
         foreach ($m in [regex]::Matches($tx, '(?m)^(nssm\.AppStdout|nssm\.AppStderr)=(.+)$')) { $errs += $m.Groups[2].Value.Trim() }
@@ -458,6 +471,11 @@ foreach ($r in $RUNI) {
     $errs = @($errs | Where-Object { $_ } | Sort-Object -Unique)
     line 60_logs.txt "logfiles;$($r.Id);access;$(nosemi ($acc -join ' '))"
     line 60_logs.txt "logfiles;$($r.Id);errors;$(nosemi ($errs -join ' '))"
+    # per access log: size, lines, NCSA lines (as bash) - "no traffic" vs "not readable" / "other format"
+    foreach ($f in @($acc | Where-Object { $_ })) {
+        try { $ln = @([IO.File]::ReadAllLines($f)); $nc = @($ln | Where-Object { $_ -match '\[\d{1,2}/[A-Za-z]{3}/\d{4}' }).Count
+              line 60_logs.txt "accfile;$($r.Id);$(nosemi $f);$((Get-Item -LiteralPath $f).Length);$($ln.Count);$nc" }
+        catch { line 60_logs.txt "accfile;$($r.Id);$(nosemi $f);unreadable;-;-" } }
     # access log (NCSA): day, status class, internal / external client, SQL endpoints
     $n = @{}; $c = @{}; $ex = @{}; $h = @{}; $ok = @{}
     foreach ($af in $acc) {

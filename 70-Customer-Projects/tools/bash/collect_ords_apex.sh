@@ -43,7 +43,7 @@
 
 set -u
 umask 077
-VERSION="2026-11-27.1"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-11-30.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -352,21 +352,49 @@ fact "ORDS AJP / auth headers" "$(awk -F';' '$1=="ajp" {a++} $1=="authhdr" {h++}
 say "7/7 Logs (last $LOG_DAYS days)"
 LIM="$(date -d "-$LOG_DAYS days" +%Y-%m-%d)"
 LOGF="$OUT/60_logs.txt"
+# value of a key in the java.util.logging configuration $lc (last one wins)
+_lv() { sed -n "s/^[[:space:]]*$1[[:space:]]*=[[:space:]]*//p" "$lc" 2>/dev/null | tail -1 | tr -d '\r'; }
 for l in "${RUNI[@]}"; do
     IFS=';' read -r _ id mode home war cfg pid unit usr ports <<< "$l"
     acc=""; errs=""
     a="$(_ihwt_ords_cfgval "$cfg" standalone.access.log)"
-    [ -n "$a" ] && [ -d "$a" ] && acc="$(find "$a" -maxdepth 1 -type f -newermt "$LIM" \( -name 'ords_*.log' -o -name '*access*' \) ! -name 'ords_sys*' ! -name 'ords_std*' 2>/dev/null)"
+    [ -n "$a" ] && [ -d "$a" ] && acc="$(find "$a" -maxdepth 1 -type f -newermt "$LIM" \( -name 'ords_[0-9][0-9][0-9][0-9]_[0-9][0-9]_[0-9][0-9]*.log' -o -name '*access*' \) 2>/dev/null)"   # ORDS names the access log ords_YYYY_MM_DD.log
     [ "$mode" = tomcat ] && acc="$acc $(find "$home/logs" -maxdepth 1 -type f -newermt "$LIM" -name '*access_log*' 2>/dev/null)"
     # error logs: java.util.logging file of the instance, stdout / stderr of the unit, catalina.out
-    lp="$(sed -n 's/^java\.util\.logging\.FileHandler\.pattern=//p' "$cfg/global/logging.properties" 2>/dev/null | head -1)"
-    [ -n "$lp" ] && errs="$(ls ${lp//%g/*} 2>/dev/null)"
+    # logging configuration: -Djava.util.logging.config.file of the process
+    # (command line, environment = _JAVA_OPTIONS / JAVA_TOOL_OPTIONS, unit),
+    # else <config>/global/logging.properties
+    lc=""; lsrc=default
+    [ "$pid" != - ] && lc="$( { tr '\0' '\n' < "/proc/$pid/cmdline"; tr '\0' '\n' < "/proc/$pid/environ"; } 2>/dev/null | grep -o -- '-Djava\.util\.logging\.config\.file=[^ "]*' | head -1)"
+    [ -z "$lc" ] && [ "$unit" != - ] && lc="$(systemctl cat "$unit" 2>/dev/null | grep -o -- '-Djava\.util\.logging\.config\.file=[^ "]*' | head -1 | sed "s/%i/$id/g")"
+    if [ -n "$lc" ]; then lc="${lc#*=}"; lsrc=process; else lc="$cfg/global/logging.properties"; fi
+    lp="$(_lv 'java\.util\.logging\.FileHandler\.pattern')"
+    if [ -r "$lc" ]; then
+        line 60_logs.txt "logcfg;$id;$(nosemi "$lc");$lsrc;$(nosemi "$(_lv handlers)");$(nosemi "$(_lv '\.level')");$(nosemi "$lp");$(_lv 'java\.util\.logging\.FileHandler\.limit');$(_lv 'java\.util\.logging\.FileHandler\.count');$(nosemi "$(_lv 'java\.util\.logging\.SimpleFormatter\.format')")"
+    else
+        line 60_logs.txt "logcfg;$id;$(nosemi "$lc");$lsrc;not readable;;;;;"
+    fi
+    # pattern placeholders of java.util.logging: %h home, %t temp, %g generation, %u unique, %% = %
+    if [ -n "$lp" ]; then
+        uh="$(getent passwd "$usr" 2>/dev/null | cut -d: -f6)"
+        lp="${lp//%h/${uh:-$HOME}}"; lp="${lp//%t/${TMPDIR:-/tmp}}"; lp="${lp//%g/*}"; lp="${lp//%u/*}"; lp="${lp//%%/%}"
+        errs="$(ls $lp 2>/dev/null)"
+    fi
     if [ "$unit" != - ]; then
         errs="$errs $(systemctl cat "$unit" 2>/dev/null | sed -n 's/^Standard\(Output\|Error\)=\(append\|file\)://p' | sed "s/%i/$id/g")"
     fi
     [ "$mode" = tomcat ] && errs="$errs $home/logs/catalina.out"
     line 60_logs.txt "logfiles;$id;access;$(nosemi "$(printf '%s ' $acc)")"
     line 60_logs.txt "logfiles;$id;errors;$(nosemi "$(printf '%s ' $errs)")"
+    # per access log: size, lines, NCSA lines - tells "no traffic" from
+    # "not readable" / "other format" when the request count is 0
+    for f in $acc; do
+        if [ -r "$f" ]; then
+            line 60_logs.txt "accfile;$id;$(nosemi "$f");$(stat -c %s "$f" 2>/dev/null);$(wc -l < "$f");$(grep -c '\[[0-9]\{1,2\}/[A-Za-z]\{3\}/[0-9]\{4\}' "$f")"
+        else
+            line 60_logs.txt "accfile;$id;$(nosemi "$f");unreadable;-;-"
+        fi
+    done
     # access log (NCSA): day, status class, internal / external client, SQL endpoints
     [ -n "${acc// /}" ] && cat $acc 2>/dev/null | awk -v id="$id" -v lim="$LIM" '
         BEGIN { split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", m, " "); for (i=1; i<=12; i++) mo[m[i]]=sprintf("%02d", i) }

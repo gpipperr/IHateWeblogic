@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-11-27.1"
+IHWT_LIB_VERSION="2026-11-30.1"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -338,7 +338,9 @@ ihwt_webtier_routes() {
             if (h == "" && p == "") { if (vh && vwc[vh] != "") return vwc[vh]; if (gwc != "") return gwc }
             if (h == "") h = (vh && vwh[vh] != "" ? vwh[vh] : gwh); if (p == "") p = (vh && vwp[vh] != "" ? vwp[vh] : gwp)
             return h ":" p }
-        function row(path, target, acc) { nr++; rv[nr]=vh; rpth[nr]=path; rtg[nr]=target; racc[nr]=acc; if (vh) vrows[vh]++; else grows++ }
+        # st=1: static row (Alias) - no own route of the VirtualHost
+        # (inheritance of the global routes stays as before)
+        function row(path, target, acc, st) { nr++; rv[nr]=vh; rpth[nr]=path; rtg[nr]=target; racc[nr]=acc; if (vh) vp[vh SUBSEP path]=1; if (st) return; if (vh) vrows[vh]++; else grows++ }
         { l=trim($0); if (l=="") next; w=tolower(l); sub(/[[:space:]].*/, "", w); a=l; sub(/^[^[:space:]]+[[:space:]]*/, "", a); a=trim(a) }
         w ~ /^<virtualhost/ { nv++; vh=nv; v=a; sub(/>$/, "", v); vl[vh]=v; gsub(/[[:space:]]+/, ",", vl[vh]); vt[vh]="no"; vpr[vh]=""; vn[vh]=""; vcert[vh]=""; next }
         w ~ /^<\/virtualhost/ { vh=0; next }
@@ -360,22 +362,29 @@ ihwt_webtier_routes() {
         w=="matchexpression" { m=a; sub(/[[:space:]].*/, "", m)
             row(m, wlt("", "", ""), "open"); next }
         w=="proxypass" { split(a, pp, /[[:space:]]+/); if (pp[2]=="!" ) next
-            t=pp[2]; sub(/^[a-z]+:\/\//, "", t); sub(/\/.*/, "", t)
+            # inside <Location>: "ProxyPass URL [key=value]" (one path-less argument)
+            t=((inl && pp[1] ~ /:\/\//) ? pp[1] : pp[2]); sub(/^[a-z]+:\/\//, "", t); sub(/\/.*/, "", t)
             if (inl) { lpx=t } else row(pp[1], t, "open"); next }
+        # Alias = static directory (APEX /i/ ...); the stock aliases of
+        # Apache / OHS (icons, error pages, noindex) are left out
+        w=="alias" && !inl { split(a, al, /[[:space:]]+/); ap=unq(al[1]); ad=unq(al[2])
+            if (ap ~ /^\/(icons|error|noindex)\/?$|^\/(\.noindex\.html|poweredby\.png|system_noindex_logo\.png)$/ || ad ~ /^\/usr\/share\/httpd\//) next
+            row(ap, "static " ad, "open", 1); next }
         w=="redirect" || w=="redirectmatch" || (w=="rewriterule" && a ~ /https:/) { if (vh) vred[vh]="redirect " a; else gred="redirect " a; next }
         # global <Location> / ProxyPass / MatchExpression apply to every
-        # VirtualHost without own routes (Apache inheritance): those vhosts
+        # VirtualHost (Apache merges them, 2026-11-30: also to vhosts with
+        # own routes, except a path the vhost defines itself): the vhosts
         # get the global rows with their listen / tls / certificate, the
         # global rows keep only the listeners no vhost covers (and no
         # "Listen ... https" port)
-        END { for (v=1; v<=nv; v++) if (!vrows[v] && grows) { inh[v]=1; n=split(vl[v], L, ","); for (i=1; i<=n; i++) { q=L[i]; sub(/.*:/, "", q); used[q]=1 } }
+        END { for (v=1; v<=nv; v++) if (grows) { inh[v]=1; n=split(vl[v], L, ","); for (i=1; i<=n; i++) { q=L[i]; sub(/.*:/, "", q); used[q]=1 } }
               n=split(gl, L, ","); glp=""; for (i=1; i<=n; i++) { q=L[i]; sub(/.*:/, "", q); if (!(q in used) && !(q in hport)) glp=(glp=="" ? L[i] : glp "," L[i]) }
               if (!nv) glp=gl
               for (r=1; r<=nr; r++) { v=rv[r]
                   if (!v && glp=="") continue
                   printf "%s;%s;%s;%s;%s;%s;%s;%s;%s;%s\n", type, conf, (v ? vl[v] : glp), (v ? (vn[v] != "" ? vn[v] : gn) : gn),
                       (v ? vt[v] : (gt != "" ? gt : "no")), (v && vpr[v] != "" ? vpr[v] : gpr), rpth[r], rtg[r], racc[r], (v && vcert[v] != "" ? vcert[v] : gcert) }
-              for (v=1; v<=nv; v++) if (inh[v]) for (r=1; r<=nr; r++) if (!rv[r])
+              for (v=1; v<=nv; v++) if (inh[v]) for (r=1; r<=nr; r++) if (!rv[r] && !((v SUBSEP rpth[r]) in vp))
                   printf "%s;%s;%s;%s;%s;%s;%s;%s;%s;%s\n", type, conf, vl[v], (vn[v] != "" ? vn[v] : gn), vt[v], (vpr[v] != "" ? vpr[v] : gpr),
                       rpth[r], rtg[r], racc[r], (vcert[v] != "" ? vcert[v] : gcert)
               for (v=1; v<=nv; v++) if (!vrows[v] && !inh[v])
