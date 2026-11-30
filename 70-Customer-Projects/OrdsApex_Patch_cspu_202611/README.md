@@ -1,6 +1,6 @@
 ---
 nav_title: "ORDS / APEX – CSPU Nov 2026"
-title: "ORDS 26.3.1 update and APEX 26.2.1 patch from the application server"
+title: "ORDS 26.3.1 update and APEX 26.2 patch (26.2.1 or newer) from the application server"
 description: "German cookbook: update a standalone ORDS 26.x (Jetty, systemd) to 26.3.1 and apply the APEX 26.2 Patch Set Bundle 40040466 from the application server, step by step."
 permalink: /70-Customer-Projects/OrdsApex_Patch_cspu_202611/
 ---
@@ -11,7 +11,7 @@ The CSPU November 2026 (Oracle CPU431, Database Products) marks
 **ORDS 24.2.0 – 26.3.0** (up to CVSS 9.8) and **APEX 26.2.0**
 (CVE-2026-114849 / -114850, 9.8) as affected. The fixes are
 **ORDS 26.3.1** (`ords-latest.zip` since 2026-11-04) and the **APEX 26.2
-Patch Set Bundle 40040466** (→ 26.2.1).
+Patch Set Bundle 40040466** (→ 26.2.1 or newer – Oracle re-issues it under the same number, download 2026-11-30: 26.2.2).
 
 The cookbook (in German) is the short, manual way for an existing
 installation. It does not use the IHateWeblogic scripts:
@@ -43,7 +43,7 @@ installation. It does not use the IHateWeblogic scripts:
    directory.
 9. `NLS_LANG=American_America.AL32UTF8`, connect as SYS to the PDB, run
    `@catpatch.sql`.
-10. Start ORDS and test APEX (About → 26.2.1).
+10. Start ORDS and test APEX (About → the version of the patch ZIP).
 11. Clean up after acceptance.
 
 The ORDS schema upgrade and the APEX patch cannot be undone in the database.
