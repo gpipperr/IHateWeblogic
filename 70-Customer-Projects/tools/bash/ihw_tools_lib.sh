@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-11-30.1"
+IHWT_LIB_VERSION="2026-11-30.2"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -1432,9 +1432,14 @@ ihwt_ords_war_version() {
     unzip -l "$1" 2>/dev/null | grep -oE 'WEB-INF/lib/ords-[a-z-]+-[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.jar' \
         | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | sort | uniq -c | sort -rn | awk 'NR==1 {print $2}'
 }
-# ihwt_apex_version DIR - APEX version of an images directory (apex_version.txt)
+# ihwt_apex_version DIR - APEX version of an images directory: apex_version.js
+# (gApexVersion = "26.2.1" - with the patch set bundle; apex_version.txt keeps
+# the release "26.2" after a patch), else apex_version.txt
 ihwt_apex_version() {
-    sed -n 's/.*Version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$1/apex_version.txt" 2>/dev/null | head -1
+    local v
+    v="$(sed -n 's/.*gApexVersion[[:space:]]*=[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' "$1/apex_version.js" 2>/dev/null | head -1)"
+    [ -n "$v" ] || v="$(sed -n 's/.*Version:[[:space:]]*\([0-9][0-9.]*\).*/\1/p' "$1/apex_version.txt" 2>/dev/null | head -1)"
+    printf '%s\n' "$v"
 }
 # _ihwt_ords_cfgval CONFIGDIR KEY - value of an entry of global/settings.xml
 _ihwt_ords_cfgval() {

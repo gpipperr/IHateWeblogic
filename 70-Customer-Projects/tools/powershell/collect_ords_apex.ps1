@@ -14,8 +14,9 @@
 #              configuration of every pool ("ords config list
 #              --include-defaults", masked copies of settings.xml / pool.xml),
 #              file-based ORDS users ("ords config user list", no passwords)
-#            - APEX images (/i/): directory + apex_version.txt (version only
-#              from the images, no database connect)
+#            - APEX images (/i/): directory + version of apex_version.js (with
+#              the patch set bundle; else apex_version.txt) - only from the
+#              images, no database connect
 #            - web tier routes to ORDS / /i/ (Nginx, Apache, OHS, IIS), fixed
 #              Authorization headers, AJP
 #            - security: listen address of the ORDS ports, Windows Firewall
@@ -79,7 +80,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.2"   # bump on every change - shown in 00_summary.txt
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -368,8 +369,11 @@ foreach ($rt in $iroots) {
 }
 foreach ($d in @($img.Keys | Sort-Object)) {
     if (-not (ihwt-isdir $d)) { continue }
+    # target of a served link / junction is served too (as bash)
+    if ($img[$d] -eq '-') { $rd = ihwt-realpath $d
+        foreach ($d2 in @($img.Keys)) { if ($d2 -ne $d -and $img[$d2] -ne '-' -and (ihwt-realpath $d2) -eq $rd) { $img[$d] = "$($img[$d2]) (link $d2)"; break } } }
     $v = ihwt-apex-version $d
-    $dt = "-"; $avf = Join-Path $d "apex_version.txt"; if (Test-Path -LiteralPath $avf) { $dt = (Get-Item -LiteralPath $avf).LastWriteTime.ToString('yyyy-MM-dd') }
+    $dt = "-"; $avf = Join-Path $d "apex_version.js"; if (-not (Test-Path -LiteralPath $avf)) { $avf = Join-Path $d "apex_version.txt" }; if (Test-Path -LiteralPath $avf) { $dt = (Get-Item -LiteralPath $avf).LastWriteTime.ToString('yyyy-MM-dd') }
     line 40_apex_images.txt "apex;$d;$(dash $v);$dt;$(nosemi $img[$d])"
 }
 $al = @(_ihwt-lines (Join-Path $OUT "40_apex_images.txt") | Where-Object { $_ -like 'apex;*' } | ForEach-Object { $f = $_ -split ';'; "$($f[2]) ($($f[1]))" })

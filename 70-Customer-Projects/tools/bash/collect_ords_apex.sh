@@ -10,8 +10,9 @@
 #              configuration of every pool ("ords config list
 #              --include-defaults", masked copies of settings.xml / pool.xml),
 #              file-based ORDS users ("ords config user list", no passwords)
-#            - APEX images (/i/): directory + apex_version.txt - the APEX
-#              version is only "guessed" from the images, no database connect
+#            - APEX images (/i/): directory + version of apex_version.js
+#              (with the patch set bundle, e.g. 26.2.1; else apex_version.txt)
+#              - only from the images, no database connect
 #            - web tier routes to ORDS / /i/, fixed Authorization headers, AJP
 #            - security: listen address of the ORDS ports, the additional
 #              features (Database Actions, REST Enabled SQL, Database API),
@@ -43,7 +44,7 @@
 
 set -u
 umask 077
-VERSION="2026-11-30.1"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-11-30.2"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -303,12 +304,21 @@ say "5/7 APEX images"
     roots=""; for f in /u01 /u02 /opt /app /srv /oracle /var/www; do [ -d "$f" ] && roots="$roots $f"; done
     [ -n "$roots" ] && timeout 60 find $roots -maxdepth 6 -name apex_version.txt -type f 2>/dev/null | grep -v -e '/\.patch_storage/' -e '/apex/images/' \
         | while read -r f; do printf '%s\t-\n' "$(dirname "$f")"; done
-} | awk -F'\t' '{d=$1; sub(/\/$/, "", d); if (!(d in s) || s[d] == "-") s[d]=$2} END {for (d in s) print d "\t" s[d]}' | sort \
-  | while IFS=$'\t' read -r d by; do
+} | awk -F'\t' '{d=$1; sub(/\/$/, "", d); if (!(d in s) || s[d] == "-") s[d]=$2} END {for (d in s) print d "\t" s[d]}' | sort > "$OUT/.img"
+while IFS=$'\t' read -r d by; do
       [ -d "$d" ] || continue
+      # target of a served link (apex_1 -> APEX_26.2_p40040466) is served too
+      if [ "$by" = - ]; then
+          rd="$(readlink -f "$d")"
+          while IFS=$'\t' read -r d2 by2; do
+              [ "$by2" != - ] && [ "$d2" != "$d" ] && [ "$(readlink -f "$d2")" = "$rd" ] && { by="$by2 (link $d2)"; break; }
+          done < "$OUT/.img"
+      fi
       v="$(ihwt_apex_version "$d")"
-      line 40_apex_images.txt "apex;$d;${v:--};$(date -r "$d/apex_version.txt" '+%Y-%m-%d' 2>/dev/null || printf -- -);$(nosemi "$by")"
-  done
+      vf="$d/apex_version.js"; [ -f "$vf" ] || vf="$d/apex_version.txt"   # the patch rewrites only the .js
+      line 40_apex_images.txt "apex;$d;${v:--};$(date -r "$vf" '+%Y-%m-%d' 2>/dev/null || printf -- -);$(nosemi "$by")"
+done < "$OUT/.img"
+rm -f "$OUT/.img"
 fact "APEX images" "$(awk -F';' '$1=="apex" {s=s (s==""?"":", ") $3 " (" $2 ")"} END {print (s=="" ? "none found" : s)}' "$OUT/40_apex_images.txt" 2>/dev/null)"
 
 # =============================================================================

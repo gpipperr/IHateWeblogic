@@ -24,6 +24,14 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `FileHandler.pattern`; new `logcfg` line (level, error log, rotation);
   - access logs only `ords_YYYY_MM_DD*.log` / `*access*` (error logs like
     `ords_8080_sys.log` are no longer counted); per file size, lines and NCSA lines.
+- **APEX patch level from the images directory** (lib / `collect_ords_apex`
+  2026-11-30.2): `apex_version.js` (`gApexVersion = "26.2.1"`) carries the patch
+  set bundle, `apex_version.txt` keeps the release – the collectors read the
+  `.js` first, the date of the row is the patch day, the target of a served link
+  counts as served; new reference `APEX_PATCH_MIN` in
+  [oracle_software_version.conf](09-Install/oracle_software_version.conf)
+  (CSPU Nov 2026: 26.2.1 = Patch Set Bundle 40040466), set per cycle
+  ([update_lib_to_act_cpu.md](docs/update_lib_to_act_cpu.md)).
 
 ## 2026-11-27
 

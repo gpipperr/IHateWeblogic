@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-30.1"
+$IHWT_PS_LIB_VERSION = "2026-11-30.2"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1812,9 +1812,11 @@ function ihwt-ords-war-version {
     if (-not $c.Count) { return "" }
     return "$(($c.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1).Key)"
 }
-# ihwt-apex-version DIR - APEX version of an images directory (apex_version.txt)
+# ihwt-apex-version DIR - APEX version of an images directory: apex_version.js
+# (gApexVersion, with the patch set bundle - as bash), else apex_version.txt
 function ihwt-apex-version {
     param([string] $Dir)
+    foreach ($l in (_ihwt-lines (Join-Path $Dir "apex_version.js"))) { if ($l -match 'gApexVersion\s*=\s*"([0-9][0-9.]*)"') { return $Matches[1] } }
     foreach ($l in (_ihwt-lines (Join-Path $Dir "apex_version.txt"))) { if ($l -match 'Version:\s*([0-9][0-9.]*)') { return $Matches[1] } }
     return ""
 }
