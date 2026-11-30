@@ -63,7 +63,7 @@
 
 set -u
 umask 077
-VERSION="2026-11-26.2"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-11-30.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -296,7 +296,22 @@ if [ -n "$OH" ]; then
     runsh 35_opatch_prereq.txt "Last patch runs (apply / napply / rollback) with result" "for f in \$(ls -t '$OH'/cfgtoollogs/opatch/opatch*.log 2>/dev/null); do c=\$(grep -m1 -oE \"OPatch invoked as follows: '(apply|napply|rollback|nrollback)[^']*'\" \"\$f\"); [ -n \"\$c\" ] || continue; printf '%s | %s | %s\\n' \"\$(basename \$f)\" \"\${c#OPatch invoked as follows: }\" \"\$(grep -hE 'successfully (applied|rolled back)|OPatch (failed|stopped)|UtilSession failed|Prereq .* failed' \"\$f\" | sed 's/^\\[[^]]*\\] *//' | sort -u | tr '\\n' ' ' | cut -c1-300)\"; done | head -20"
     fact "Distributions" "$("$OH/oui/bin/viewInventory.sh" 2>/dev/null | sed -n 's/.*Distribution: //p' | sort -u | tr '\n' ';')"
     fact "OPatch" "$("$OP" version 2>/dev/null | sed -n 's/^OPatch Version: //p')"
-    fact "Patches (lspatches)" "$("$OP" lspatches 2>/dev/null | grep -c '^[0-9]')"
+    _lsp="$("$OP" lspatches 2>&1)"; _lsprc=$?
+    _nlsp="$(printf '%s\n' "$_lsp" | grep -c '^[0-9]')"
+    fact "Patches (lspatches)" "$_nlsp"
+    # console: did OPatch read the inventory? (the patch analysis needs lspatches)
+    if [ "$_lsprc" -eq 0 ] && [ "$_nlsp" -gt 0 ]; then
+        fact "OPatch lspatches" "ok"; say "    OPatch: $_nlsp patch(es) installed (lspatches ok)"
+    elif [ "$_lsprc" -eq 0 ] && printf '%s' "$_lsp" | grep -q 'There are no Interim patches installed'; then
+        fact "OPatch lspatches" "ok (no patch installed)"; say "    OPatch: no patch installed (lspatches ok)"
+    else
+        if printf '%s' "$_lsp" | grep -q 'Unable to lock Central Inventory'; then
+            _why="Unable to lock Central Inventory - run as the software owner (write access to the central inventory), check for a stale lock file in <inventory>/locks"
+        else _why="rc=$_lsprc - see 31_opatch.txt"; fi
+        fact "OPatch lspatches" "FAILED: $_why"
+        say "    OPatch lspatches FAILED: $_why"
+        say "    -> the patch level is not in this collection - fix the cause and collect again"
+    fi
     fact "Reports component in home" "$(ls "$OH"/inventory/Components 2>/dev/null | grep -ciE 'reports') entries"
     # comps.xml = the home inventory OPatch uses; Reports binaries on disk
     # without these entries are never patched by OPatch (2026-10-29)

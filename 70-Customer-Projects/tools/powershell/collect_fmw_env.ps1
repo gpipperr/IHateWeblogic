@@ -103,7 +103,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.2"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.3"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -294,7 +294,23 @@ if ($OH) {
     $r = ihwt-exec $op @("version") $openv
     if ($r.Out -match 'OPatch Version: (\S+)') { ihwt-fact "OPatch" $Matches[1] }
     $r = ihwt-exec $op @("lspatches") $openv
-    ihwt-fact "Patches (lspatches)" (@($r.Out -split "`n" | Where-Object { $_ -match '^\d+;' }).Count)
+    $nlsp = @($r.Out -split "`n" | Where-Object { $_ -match '^\d+;' }).Count
+    ihwt-fact "Patches (lspatches)" $nlsp
+    # console: did OPatch read the inventory? (the patch analysis needs lspatches)
+    if ($r.Rc -eq 0 -and $nlsp -gt 0) {
+        ihwt-fact "OPatch lspatches" "ok"
+        ihwt-say ("    OPatch: {0} patch(es) installed (lspatches ok)" -f $nlsp)
+    } elseif ($r.Rc -eq 0 -and $r.Out -match 'There are no Interim patches installed') {
+        ihwt-fact "OPatch lspatches" "ok (no patch installed)"
+        ihwt-say "    OPatch: no patch installed (lspatches ok)"
+    } else {
+        $why = $(if ($r.Out -match 'Unable to lock Central Inventory') { "Unable to lock Central Inventory - start PowerShell as administrator (OPatch writes into the central inventory), check for a stale lock file in <inventory>\locks" }
+                 elseif ($r.Out -match 'OPatch failed with error code\s*=?\s*(\d+)') { "OPatch error code $($Matches[1]) - see 31_opatch.txt" }
+                 else { "rc=$($r.Rc) - see 31_opatch.txt" })
+        ihwt-fact "OPatch lspatches" "FAILED: $why"
+        Write-Host "    OPatch lspatches FAILED: $why" -ForegroundColor Yellow
+        Write-Host "    -> the patch level is not in this collection - fix the cause and collect again" -ForegroundColor Yellow
+    }
     $comps_xml = ihwt-jp @($OH, "inventory", "ContentsXML", "comps.xml")
     $rc_n = 0
     if (Test-Path -LiteralPath $comps_xml) {
