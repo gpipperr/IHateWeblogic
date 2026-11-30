@@ -97,7 +97,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change - shown in the report
+$SCRIPT_VERSION = "2026-11-30.2"   # bump on every change - shown in the report
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -196,14 +196,14 @@ function _store {
     $isTxt = ihwt-is-text $full
     try {
         New-Item -ItemType Directory -Path (Split-Path -Parent $dst) -Force -ErrorAction Stop | Out-Null
-        if ($Masked -and $isTxt) { [IO.File]::WriteAllText($dst, (ihwt-mask ([IO.File]::ReadAllText($full, $LATIN1))), $LATIN1) }
+        if ($Masked -and $isTxt) { [IO.File]::WriteAllText($dst, (ihwt-mask (ihwt-read-text $full $LATIN1)), $LATIN1) }
         else { Copy-Item -LiteralPath $full -Destination $dst -Force -ErrorAction Stop }
         (Get-Item -LiteralPath $dst -Force).LastWriteTime = $fi.LastWriteTime
     } catch { warn "not readable as $([Environment]::UserName): $(ihwt-fwd $full)"; return $false }
     # where secrets are (file + line + keyword, never the value)
     if ($isTxt) {
         $n = 0
-        foreach ($l in [IO.File]::ReadAllLines($full, $LATIN1)) { $n++; foreach ($m in $SECRET_RE.Matches($l)) { $SECRETS.Add("${Rel}:${n}:$($m.Value)") } }
+        foreach ($l in @(ihwt-read-lines $full $LATIN1)) { $n++; foreach ($m in $SECRET_RE.Matches($l)) { $SECRETS.Add("${Rel}:${n}:$($m.Value)") } }
     }
     $sha = (Get-FileHash -LiteralPath $full -Algorithm SHA256).Hash.ToLower()
     $MANIFEST.Add(("{0};{1};{2};{3};{4}" -f $Cat, $(if ($SrcName) { $SrcName } else { ihwt-fwd $full }), $Rel, $fi.Length, $sha))

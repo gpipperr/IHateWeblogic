@@ -82,7 +82,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.3"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.4"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -480,7 +480,7 @@ foreach ($r in $RUNI) {
     line 60_logs.txt "logfiles;$($r.Id);errors;$(nosemi ($errs -join ' '))"
     # per access log: size, lines, NCSA lines (as bash) - "no traffic" vs "not readable" / "other format"
     foreach ($f in @($acc | Where-Object { $_ })) {
-        try { $ln = @([IO.File]::ReadAllLines($f)); $nc = @($ln | Where-Object { $_ -match '\[\d{1,2}/[A-Za-z]{3}/\d{4}' }).Count
+        try { $ln = @(ihwt-read-lines $f); $nc = @($ln | Where-Object { $_ -match '\[\d{1,2}/[A-Za-z]{3}/\d{4}' }).Count
               line 60_logs.txt "accfile;$($r.Id);$(nosemi $f);$((Get-Item -LiteralPath $f).Length);$($ln.Count);$nc" }
         catch { line 60_logs.txt "accfile;$($r.Id);$(nosemi $f);unreadable;-;-" } }
     # access log (NCSA): day, status class, internal / external client, SQL endpoints

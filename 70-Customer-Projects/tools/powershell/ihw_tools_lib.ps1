@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-30.2"
+$IHWT_PS_LIB_VERSION = "2026-11-30.3"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -111,13 +111,28 @@ function ihwt-run {
     $r = ihwt-exec $Exe $Arguments $EnvVars
     ihwt-append $File ("### {0}`n### $ {1} {2}`n{3}`n### rc={4}`n" -f $Title, $Exe, ($Arguments -join ' '), (ihwt-mask $r.Out), $r.Rc)
 }
+# ihwt-open-shared / ihwt-read-text / ihwt-read-lines FILE [ENC] - read a file
+# that another process holds open for writing (WebLogic / OHS / ORDS logs on
+# Windows): FileShare ReadWrite+Delete. [IO.File]::ReadAllText / ReadLines open
+# with FileShare.Read and fail with "being used by another process".
+function ihwt-open-shared { param([string] $f) return (New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete))) }
+function ihwt-read-text {
+    param([string] $f, $Enc = $null)
+    $fs = ihwt-open-shared $f
+    try { $sr = $(if ($Enc) { New-Object IO.StreamReader($fs, $Enc) } else { New-Object IO.StreamReader($fs) }); return $sr.ReadToEnd() } finally { $fs.Close() }
+}
+function ihwt-read-lines {
+    param([string] $f, $Enc = $null)
+    $fs = ihwt-open-shared $f
+    try { $sr = $(if ($Enc) { New-Object IO.StreamReader($fs, $Enc) } else { New-Object IO.StreamReader($fs) }); while ($null -ne ($ln = $sr.ReadLine())) { $ln } } finally { $fs.Close() }
+}
 # ihwt-copy FILE SOURCE - masked copy of a file into an output file
 function ihwt-copy {
     param([string] $File, [string] $Src)
     if (-not $Src -or -not (Test-Path -LiteralPath $Src -PathType Leaf)) { return }
     try {
         $fi = Get-Item -LiteralPath $Src -Force
-        $txt = [IO.File]::ReadAllText($fi.FullName)
+        $txt = ihwt-read-text $fi.FullName
         ihwt-append $File ("### file: {0} ({1} bytes, {2})`n{3}`n" -f $fi.FullName, $fi.Length, $fi.LastWriteTime.ToString("yyyy-MM-dd HH:mm"), (ihwt-mask $txt))
     } catch { ihwt-append $File "### not readable: $Src ($_)" }
 }
@@ -925,7 +940,7 @@ function ihwt-under {
 function ihwt-is-text {
     param([string] $f)
     try {
-        $fs = [IO.File]::OpenRead($f)
+        $fs = ihwt-open-shared $f
         try { $buf = New-Object byte[] 8192; $n = $fs.Read($buf, 0, 8192) } finally { $fs.Close() }
         if ($n -le 0) { return $false }
         return ([Array]::IndexOf($buf, [byte]0, 0, $n) -lt 0)
@@ -1061,9 +1076,9 @@ function ihwt-load-profile {
           Where-Object { $_.LastWriteTime -ge $since } | Sort-Object FullName) }
     $readLines = { param($f)
         if ($f.Name -like '*.gz') {
-            $fs = [IO.File]::OpenRead($f.FullName); $gz = New-Object IO.Compression.GZipStream($fs, [IO.Compression.CompressionMode]::Decompress)
+            $fs = ihwt-open-shared $f.FullName; $gz = New-Object IO.Compression.GZipStream($fs, [IO.Compression.CompressionMode]::Decompress)
             $sr = New-Object IO.StreamReader($gz); while ($null -ne ($ln = $sr.ReadLine())) { $ln }; $sr.Close()
-        } else { [IO.File]::ReadLines($f.FullName) } }
+        } else { ihwt-read-lines $f.FullName } }
     # ELF access log: field positions from the #Fields header
     $elf = { param($files, $onRow)
         # field positions carry over to the next file like in the bash stream (a
@@ -1078,7 +1093,7 @@ function ihwt-load-profile {
                 & $onRow $d $(if ($tI -ge 0 -and $c.Count -gt $tI) { $c[$tI].Substring(0, [math]::Min(2, $c[$tI].Length)) } else { "" }) $c[$uI] $(if ($sI -ge 0 -and $c.Count -gt $sI) { $c[$sI] } else { "" }) $(if ($ttI -ge 0 -and $c.Count -gt $ttI) { $c[$ttI] } else { "" })
             } } }
     # --- Forms
-    $fl = & $logsOf '*FORMS*'
+    $fl = @(& $logsOf '*FORMS*')
     if ($fl.Count) {
         $starts = @{}; $hour = @{}; $ls = @{}; $req = @{}; $e5 = @{}; $tt = @{}; $tn = @{}
         & $elf $fl { param($d, $h, $u, $st, $t)
@@ -1100,7 +1115,7 @@ function ihwt-load-profile {
              "frmweb_rss_max_mb=$(if ($ws.Count) { [math]::Floor(($ws | Measure-Object -Maximum).Maximum / 1MB) } else { 0 })",
              "frmweb_rss_total_mb=$(if ($ws.Count) { [math]::Floor(($ws | Measure-Object -Sum).Sum / 1MB) } else { 0 })")
     # --- Reports: servlet requests per day and command
-    $rl = & $logsOf '*REPORTS*'
+    $rl = @(& $logsOf '*REPORTS*')
     if ($rl.Count) {
         $r = @{}; $e = @{}
         & $elf $rl { param($d, $h, $u, $st, $t)
