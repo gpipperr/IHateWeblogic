@@ -10,6 +10,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   CSV-driven download of My Oracle Support patches with getMOSPatch.jar.
@@ -94,11 +95,13 @@ param(
     [string] $Proxy = "",
     [switch] $PasswordStdin,
     [switch] $Apply,
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-18.1"   # bump on every change
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $LANG_CODE = "4L"

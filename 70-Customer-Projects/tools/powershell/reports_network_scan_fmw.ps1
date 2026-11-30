@@ -24,6 +24,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Reports multicast discovery: configuration, firewall, self-test, port scan,
@@ -74,10 +75,12 @@ param(
     [int] $SetPort = 0,
     [switch] $Apply,
     [switch] $Force,
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-27.1"   # bump on every change
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
 if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing next to $PSCommandPath" -ForegroundColor Red; exit 2 }

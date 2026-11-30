@@ -10,6 +10,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Set the variables of the FMW patch cookbook (Windows).
@@ -57,12 +58,13 @@ param(
     [string] $Base = (Get-Location).ProviderPath,
     [string] $Backup = "",
     [switch] $Apply,
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 # No Set-StrictMode / exit at top level: the script is meant to be dot-sourced
 # (both would act on the caller's session).
 
-$FPE_VERSION = "2026-11-27.1"   # bump on every change
+$FPE_VERSION = "2026-11-30.1"   # bump on every change
 $fpe_sourced = ($MyInvocation.InvocationName -eq '.')
 $fpe_rc = 0
 
@@ -289,7 +291,9 @@ function local-fpe-main {
     return [pscustomobject]@{ Values = $vals; Fail = $nfail; Warn = $nwarn }
 }
 
-if ($Version) {
+if ($Help) {
+    Get-Help $PSCommandPath -Detailed
+} elseif ($Version) {
     Write-Output $fpe_version
 } else {
     $fpe_res = local-fpe-main -OracleHome $OracleHome -DomainHome $DomainHome -Base $Base -Backup $Backup -Apply $Apply.IsPresent

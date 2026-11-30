@@ -29,6 +29,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Export the Forms & Reports configuration of a Windows host for the 14c rebuild.
@@ -91,11 +92,13 @@ param(
     [switch] $NoLoad,
     [int] $LoadDays = 0,
     [string] $RwAuth = "",
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-26.1"   # bump on every change - shown in the report
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change - shown in the report
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"

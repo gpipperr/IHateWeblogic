@@ -35,6 +35,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Collect the ORDS / APEX state of a Windows host (read-only, masked).
@@ -76,11 +77,13 @@ param(
     [string[]] $Ords = @(),
     [switch] $NoEncrypt,
     [switch] $Keep,
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.2"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.3"   # bump on every change - shown in 00_summary.txt
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"

@@ -73,6 +73,12 @@ function ihwt-runps {
 # ### rc=0) for text built by the script (read by ihwt_block of the analyses)
 function ihwt-block { param([string] $File, [string] $Title, [string] $Text) ihwt-append $File ("### {0}`n{1}`n### rc=0`n" -f $Title, (ihwt-mask $Text)) }
 
+# ihwt-objprop OBJ NAME - property value as string, "" when the object does not have
+# it (StrictMode-safe: scheduled tasks with a COM handler action have no Execute)
+function ihwt-objprop { param($o, [string] $Name) if ($null -eq $o) { return "" }; $p = $o.PSObject.Properties[$Name]; if ($p) { return "$($p.Value)" }; return "" }
+# ihwt-task-cmd TASK - "Execute Arguments" of all actions of a scheduled task
+function ihwt-task-cmd { param($t) return ((@($t.Actions) | ForEach-Object { "{0} {1}" -f (ihwt-objprop $_ 'Execute'), (ihwt-objprop $_ 'Arguments') }) -join ' ; ') }
+
 # ihwt-exec EXE ARGS... - run an external program (timeout), returns @{Out; Rc}.
 # .bat / .cmd run through cmd.exe.
 function ihwt-exec {
@@ -399,10 +405,11 @@ function ihwt-nginx-installs {
             $c = & $confOf $exe $cmd
             & $add $exe $c[0] $c[1] $by $null $null
         }
-        foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { "$($_.Actions.Execute) $($_.Actions.Arguments)" -match '(?i)nginx' })) {
+        foreach ($t in @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { (ihwt-task-cmd $_) -match '(?i)nginx' })) {
             foreach ($ac in @($t.Actions)) {
-                $exe = "$($ac.Execute)" -replace '"', ''; if ($exe -notmatch '(?i)nginx') { continue }
-                $cmd = "$exe $($ac.Arguments)"; if ($ac.WorkingDirectory -and $cmd -notmatch '\s-p\s') { $cmd += " -p `"$($ac.WorkingDirectory)`"" }
+                $exe = (ihwt-objprop $ac 'Execute') -replace '"', ''; if ($exe -notmatch '(?i)nginx') { continue }
+                $wd = ihwt-objprop $ac 'WorkingDirectory'
+                $cmd = "$exe $(ihwt-objprop $ac 'Arguments')"; if ($wd -and $cmd -notmatch '\s-p\s') { $cmd += " -p `"$wd`"" }
                 $c = & $confOf $exe $cmd
                 & $add $exe $c[0] $c[1] "scheduled task $($t.TaskPath)$($t.TaskName)" $null $null
             }

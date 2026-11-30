@@ -12,6 +12,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Update the IHateWeblogic customer tools (Windows) from the repository.
@@ -62,10 +63,12 @@ param(
     [string] $Zip = "",
     [string] $Url = $(if ($env:IHW_TOOLS_URL) { $env:IHW_TOOLS_URL } else { "https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_windows.zip" }),
     [string] $Proxy = "",
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 
-$SCRIPT_VERSION = "2026-11-19.1"   # bump on every change
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $ErrorActionPreference = 'Stop'
 

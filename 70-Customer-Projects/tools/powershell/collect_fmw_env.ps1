@@ -29,6 +29,7 @@
 # Author   : Gunther Pipperr | https://pipperr.de
 # License  : Apache 2.0
 #==============================================================================
+
 <#
 .SYNOPSIS
   Collect the FMW / Forms / Reports metadata of a Windows host (read-only, masked).
@@ -97,11 +98,13 @@ param(
     [switch] $NoLoad,
     [int] $LoadDays = 90,
     [string] $RwAuth = "",
-    [switch] $Version
+    [switch] $Version,
+    [Alias("h")] [switch] $Help
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-27.1"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change - shown in 00_summary.txt
+if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -172,7 +175,7 @@ if ($IHWT_ON_WINDOWS) {
     ihwt-runps 10_os.txt "Windows Firewall profiles" { Get-NetFirewallProfile | Format-Table -AutoSize Name, Enabled, DefaultInboundAction, DefaultOutboundAction }
     ihwt-runps 10_os.txt "Network addresses" { Get-NetIPAddress | Where-Object { $_.AddressState -eq 'Preferred' } | Format-Table -AutoSize InterfaceAlias, AddressFamily, IPAddress, PrefixLength }
     ihwt-runps 10_os.txt "Listening ports" { $pn = @{}; Get-Process | ForEach-Object { $pn[$_.Id] = $_.ProcessName }; Get-NetTCPConnection -State Listen | Sort-Object LocalPort | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess, @{n='Process';e={$pn[[int]$_.OwningProcess]}} }
-    ihwt-runps 10_os.txt "Scheduled tasks (Oracle / WebLogic / Forms / Reports)" { Get-ScheduledTask | Where-Object { "$($_.TaskName) $($_.Actions.Execute) $($_.Actions.Arguments)" -match '(?i)oracle|weblogic|wls|fmw|forms|report|nodemanager' } | Format-Table -AutoSize TaskPath, TaskName, State, @{n='Action';e={"$($_.Actions.Execute) $($_.Actions.Arguments)"}} }
+    ihwt-runps 10_os.txt "Scheduled tasks (Oracle / WebLogic / Forms / Reports)" { Get-ScheduledTask | Where-Object { "$($_.TaskName) $(ihwt-task-cmd $_)" -match '(?i)oracle|weblogic|wls|fmw|forms|report|nodemanager' } | Format-Table -AutoSize TaskPath, TaskName, State, @{n='Action';e={ihwt-task-cmd $_}} }
     ihwt-runps 10_os.txt "Environment (system)" { [Environment]::GetEnvironmentVariables('Machine').GetEnumerator() | Sort-Object Name | Format-Table -AutoSize -Wrap Name, Value }
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
     if ($os) {
