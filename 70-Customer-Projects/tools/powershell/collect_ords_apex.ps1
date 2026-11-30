@@ -82,7 +82,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.5"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-11-30.7"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -176,7 +176,9 @@ foreach ($r in $RUNI) {
 function java-of {
     param($r)
     $j = ""
-    if ($r.Pid -ne '-' -and $byPid.ContainsKey($r.Pid)) { $j = "$($byPid[$r.Pid].ExecutablePath)" }
+    # the process binary only when it is a JVM - a Procrun Tomcat runs as tomcatN.exe
+    # (the JVM is jvm.dll inside it: procrun.Java.Jvm of the service below)
+    if ($r.Pid -ne '-' -and $byPid.ContainsKey($r.Pid)) { $j = "$($byPid[$r.Pid].ExecutablePath)"; if ((Split-Path -Leaf $j) -notmatch '(?i)^javaw?(\.exe)?$') { $j = "" } }
     if (-not $j -and $r.Unit -ne '-' -and $svcs.ContainsKey($r.Unit)) {
         $tx = ihwt-ords-svc-text $svcs[$r.Unit]
         $m = [regex]::Match($tx, 'JAVA_HOME=([^\r\n;]+?)(\s|$)'); if ($m.Success) { $j = ihwt-jp @($m.Groups[1].Value.Trim('"'), "bin", "java.exe") }

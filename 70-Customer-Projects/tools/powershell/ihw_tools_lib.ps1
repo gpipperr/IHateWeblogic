@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-30.4"
+$IHWT_PS_LIB_VERSION = "2026-11-30.5"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1337,6 +1337,23 @@ function ihwt-licence-host {
 function ihwt-realpath {
     param([string] $P)
     if (-not $IHWT_ON_WINDOWS) { $r = "$(& readlink -f $P 2>$null)".Trim(); if ($r) { return $r } }
+    if ($IHWT_ON_WINDOWS -and $P -and $P -notmatch '^[\\/]{2}') {   # not for UNC paths
+        # resolve junctions / symbolic links component by component (C:\srv\tomcat -> C:\srv\tomcat-9.0.121)
+        try {
+            $parts = [IO.Path]::GetFullPath($P).TrimEnd('\').Split('\'); $cur = $parts[0] + '\'
+            for ($i = 1; $i -lt $parts.Count; $i++) {
+                if (-not $parts[$i]) { continue }
+                $cur = [IO.Path]::Combine($cur, $parts[$i])
+                $it = Get-Item -LiteralPath $cur -Force -ErrorAction SilentlyContinue
+                if ($it -and $it.PSObject.Properties['LinkType'] -and $it.LinkType -and @($it.Target).Count) {
+                    $t = "$(@($it.Target)[0])" -replace '^\\\?\?\\', ''
+                    if (-not [IO.Path]::IsPathRooted($t)) { $t = [IO.Path]::Combine((Split-Path -Parent $cur), $t) }
+                    $cur = [IO.Path]::GetFullPath($t).TrimEnd('\')
+                }
+            }
+            return $cur.TrimEnd('\')
+        } catch { }
+    }
     try { return [IO.Path]::GetFullPath($P).TrimEnd('\', '/') } catch { return $P }
 }
 
@@ -1941,7 +1958,7 @@ function ihwt-ords-find {
     param($Procs = $null, [string[]] $Extra = @())
     if ($null -eq $Procs) { $Procs = ihwt-procs }
     $out = New-Object System.Collections.Generic.List[string]
-    $seen = @{}; $wars = @{}; $donePid = @{}
+    $seen = @{}; $wars = @{}; $donePid = @{}; $wapps = @{}
     $byPid = @{}; foreach ($p in $Procs) { $byPid[[int]$p.ProcessId] = $p }
     $svcs = @(); if ($IHWT_ON_WINDOWS) { $svcs = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue) }
     $svcByPid = @{}; foreach ($s in $svcs) { if ($s.ProcessId) { $svcByPid[[int]$s.ProcessId] = $s } }
@@ -1954,7 +1971,7 @@ function ihwt-ords-find {
         if ($seen.ContainsKey($k)) { return }
         $seen[$k] = 1
         if ("$pidv" -match '^\d+$') { $donePid[[int]$pidv] = 1 }
-        if ($war -and $mode -notlike 'software*') { $wars[(& $rp $war)] = 1 }
+        if ($war -and $mode -notlike 'software*') { $wars[(& $rp $war)] = 1; if ($war -match '[\\/]webapps[\\/]') { $wapps[(& $rp (Split-Path -Parent $war))] = 1 } }
         $id = "$unit" -replace '\.service$', ''; if ($id -match '@(.+)$') { $id = $Matches[1] }
         if (-not $id -or $id -eq '-') { $id = $(if ($cfg) { Split-Path -Leaf (Split-Path -Parent $cfg) } elseif ($hm) { Split-Path -Leaf $hm } else { "x" }) }
         $f = @($id, $mode, $hm, $war, $cfg, $pidv, $unit, $user, $ports) | ForEach-Object { if ("$_") { "$_" -replace ';', ',' } else { "-" } }
@@ -2054,7 +2071,7 @@ function ihwt-ords-find {
             & $emit "not-running" "" "" $cfg "-" "-" (_ihwt-owner $f) (ihwt-ords-cfgval $cfg "standalone.http.port")
         } elseif ($f -match '[\\/]webapps[\\/]ords[^\\/]*\.war$') {
             $hm = Split-Path -Parent (Split-Path -Parent $f)
-            if ($wars.ContainsKey((& $rp $f))) { continue }
+            if ($wars.ContainsKey((& $rp $f)) -or $wapps.ContainsKey((& $rp (Split-Path -Parent $f)))) { continue }   # same Tomcat (exploded ords dir / junction)
             $port = ""; $sx = ""; try { $sx = [IO.File]::ReadAllText((ihwt-jp @($hm, "conf", "server.xml"))) } catch { }
             foreach ($cm in [regex]::Matches($sx, '<Connector[^>]*>')) { if ($cm.Value -notmatch 'AJP') { $pm = [regex]::Match($cm.Value, 'port="(\d+)"'); if ($pm.Success) { $port = $pm.Groups[1].Value; break } } }
             & $emit "tomcat-stopped" $hm $f "" "-" "-" (_ihwt-owner $f) $port
