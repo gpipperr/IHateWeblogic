@@ -328,7 +328,8 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 ## APEX / ORDS beside Forms
 
-- [ ] **ORDS / APEX cookbook CSPU Nov 2026 – first customer run**
+- [x] **ORDS / APEX cookbook CSPU Nov 2026 – first customer run** – DONE 2026-11-30:
+  run at a customer without problems (old ORDS home as link; APEX 26.2.2).
   ([OrdsApex_Patch_cspu_202611](70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md),
   2026-11-26; only the read-only steps tested on the test host): does
   `ords install --db-only --admin-user "SYS AS SYSDBA"` without
