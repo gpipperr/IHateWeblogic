@@ -64,7 +64,7 @@ param(
 # No Set-StrictMode / exit at top level: the script is meant to be dot-sourced
 # (both would act on the caller's session).
 
-$FPE_VERSION = "2026-11-30.1"   # bump on every change
+$FPE_VERSION = "2026-11-30.2"   # bump on every change
 $fpe_sourced = ($MyInvocation.InvocationName -eq '.')
 $fpe_rc = 0
 
@@ -80,6 +80,23 @@ function local-fpe-main {
     # Java .properties value: "C\:\\Oracle\\jdk" -> "C:\Oracle\jdk"
     function local-prop { param([string] $v) return ($v -replace '\\:', ':' -replace '\\\\', '\') }
     function local-isdir { param([string] $p) return ($p -and (Test-Path -LiteralPath $p -PathType Container)) }
+    # 8.3 short names (C:\oracle\MIDDLE~1\ORACLE~1 from -Dweblogic.home of a WebLogic
+    # started through a .cmd) -> long path: OPatch looks the home up by its long
+    # name in the central inventory. Component by component (Get-ChildItem -Filter
+    # matches the short name and returns the long one).
+    function local-longpath {
+        param([string] $p)
+        if (-not $p -or $p -notmatch '~' -or $p -match '^[\\/]{2}') { return $p }
+        try {
+            $parts = @($p.TrimEnd('\', '/') -split '[\\/]'); $cur = $parts[0] + '\'
+            for ($i = 1; $i -lt $parts.Count; $i++) {
+                $n = $parts[$i]; if (-not $n) { continue }
+                if ($n -match '~') { $it = Get-ChildItem -LiteralPath $cur -Filter $n -Force -ErrorAction Stop | Select-Object -First 1; if ($it) { $n = $it.Name } }
+                $cur = [IO.Path]::Combine($cur, $n)
+            }
+            return $cur
+        } catch { return $p }
+    }
 
     # command lines of running processes (CIM on Windows; ps for a test on Linux)
     $cmdlines = @()
@@ -112,6 +129,8 @@ function local-fpe-main {
         }
     }
     if (-not (local-isdir ($(if ("$OracleHome") { Join-Path "$OracleHome" "OPatch" } else { "" })))) { local-fail "ORACLE_HOME not found - use -OracleHome"; $OracleHome = "" }
+    $lp = local-longpath $OracleHome
+    if ($lp -ne $OracleHome) { local-ok "ORACLE_HOME short name $OracleHome -> $lp"; $OracleHome = $lp }
 
     #--- DOMAIN_HOME ----------------------------------------------------------
     $src_dh = "option / environment"
@@ -134,6 +153,8 @@ function local-fpe-main {
             local-fail "DOMAIN_HOME not found (no config\config.xml) - use -DomainHome"; $DomainHome = ""
         }
     }
+    $lp = local-longpath $DomainHome
+    if ($lp -ne $DomainHome) { local-ok "DOMAIN_HOME short name $DomainHome -> $lp"; $DomainHome = $lp }
 
     #--- Inventory: registry inst_loc (Windows), oraInst.loc --------------------
     $invptr = ""; $inv = ""
