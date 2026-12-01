@@ -602,7 +602,8 @@ IHateWeblogic/
     │   ├── README.md
     │   └── ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt
     ├── customer-analyse/             – not in this repository: analysis scripts / templates (private
-    │                                     repository) + local customer data (never committed)
+    │                                     repository); customer data / runs live in the ignored
+    │                                     90-Source-MetaData/02-Customer/<customer>/<server>/ (never committed)
     ├── tools/
     │   ├── README.md
     │   ├── make_customer_zip.sh          – builds ihw_customer_tools_linux.zip / _windows.zip (one link

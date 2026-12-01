@@ -18,7 +18,7 @@ master for the scripts (Doc-as-Master, as in `09-Install/docs/`).
 - vanilla JS dashboard;
 - sample data generator.
 
-Both are local and not in git (`90-Source-MetaData/wlsmon/`). This concept takes over:
+Both were local prototypes, not in the repository. This concept takes over:
 - the contract;
 - the display levels;
 - the rollup rules;

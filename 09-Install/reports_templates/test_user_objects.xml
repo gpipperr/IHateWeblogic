@@ -14,7 +14,7 @@
     09-Install/reports_templates/REPORTS_XML_SYNTAX_REFERENCE.md (syntax notes)
 
   <userParameter>/<parameterForm> syntax below is derived from a real,
-  presumably-working production report (90-Source-MetaData/TNQ.xml, customer
+  presumably-working production report (TNQ.xml, customer
   data, never committed, since deleted again), not written from scratch —
   but the actual conversion has not been tested in this project yet, so
   treat the structure as "plausible", not "proven". See

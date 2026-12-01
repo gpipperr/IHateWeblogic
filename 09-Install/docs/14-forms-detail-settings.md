@@ -11,8 +11,8 @@ description: "Detail configuration of Oracle Forms 14.1.2 after the domain is cr
 **Runs as:** `oracle`
 **Phase:** 6 – Forms Server Setup
 
-**Source:** `90-Source-MetaData/oracle_forms_config_ch7_8.md` (Chapters 7–8)
-→ Original: *Oracle_WebLogic_Server_14.1.2.0.0_forms_install.pdf*
+**Source:** chapters 7–8 (Forms setup) of the internal installation guide of an existing 14.1.2
+installation – not public; checked against the Oracle Forms 14.1.2 documentation
 
 ---
 
@@ -664,4 +664,3 @@ tail -100 $DOMAIN_HOME/servers/$WLS_FORMS_SERVER/logs/${WLS_FORMS_SERVER}-diagno
 | [`09-Install/13-oracle_setup_reports.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/13-oracle_setup_reports.sh) | Reports Server setup (step before; one restart for both) |
 | `06-FormsDiag/` | check the deployed configuration, pooling, limits, load |
 | [`04-ReportsFonts/uifont_ali_update.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/04-ReportsFonts/uifont_ali_update.sh) | Font configuration for Reports (shares `REPORTS_FONT_DIR`) |
-| `90-Source-MetaData/oracle_forms_config_ch7_8.md` | Source document (Chapters 7–8) |

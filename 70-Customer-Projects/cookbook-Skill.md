@@ -384,6 +384,17 @@ The structure is the same everywhere; only the syntax changes.
   - `*_Kochbuch_de.txt` for German;
   - `*_cookbook_en.txt` for English;
   - Windows cookbooks name the platform: `*_Windows_Kochbuch_de.txt`.
+- **The file name says the state:** the patch cycle or the date belongs in
+  the name (`Patch_Kochbuch_CSPU_Nov2026_de.txt`,
+  `Kochbuch_Reports_Bind_2026-11-30_de.txt`).
+  - When the library moves to a new patch cycle, cookbooks already handed to
+    a customer are **not** updated.
+  - A new cycle means a new cookbook, written only when it is needed.
+  - The old one stays as the record of what was done.
+- **Where it goes (local, never committed):**
+  - cookbooks for one server: `90-Source-MetaData/02-Customer/<customer>/<server>/`;
+  - generic cookbooks of the customer: one level up, in `<customer>/`;
+  - not in the dated analysis directory.
 
 ## 4. Checklist before handing it over
 

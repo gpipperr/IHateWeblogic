@@ -27,7 +27,7 @@ Sources, in order of authority:
    confirms `distribution.dtd` governs a *separate* kind of XML file (output
    distribution — mail/file/printer destinations), not the report definition
    itself; see [Distribution XML](#distribution-xml-distributiondtd) below.
-4. A real, presumably-working production report (`90-Source-MetaData/TNQ.xml`,
+4. A real, presumably-working production report (`TNQ.xml`,
    never committed — customer data, deleted again after use) — read and its
    structure mapped out for usage patterns the DTD alone doesn't show (which
    attributes are actually used together in practice, bind vs. lexical
@@ -295,5 +295,5 @@ distribution.dtd` (65 lines) plus Oracle's
   status, open verification points, live test log.
 
 (The production report this reference was derived from,
-`90-Source-MetaData/TNQ.xml`, was customer data and has since been deleted —
+`TNQ.xml`, was customer data and has since been deleted —
 not available for further lookups.)

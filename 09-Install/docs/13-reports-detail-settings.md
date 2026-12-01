@@ -9,8 +9,8 @@ description: "Detail configuration of the Oracle Reports 14.1.2 server: standalo
 **Runs as:** `oracle` (both – the fix step needs no root, `ORACLE_HOME/lib` belongs to oracle; root works too)
 **Phase:** 6 – Reports Server Setup
 
-**Source:** `90-Source-MetaData/oracle_reports_config_ch6.md` (Kapitel 6, Seiten 83–98)
-→ Original: *Oracle_WebLogic_Server_14.1.2.0.0_setup_reports.pdf*
+**Source:** chapter 6 (Reports server setup, pages 83–98) of the internal installation guide of an existing
+14.1.2 installation – not public; checked against the Oracle Reports 14.1.2 documentation
 
 ---
 
@@ -1000,7 +1000,6 @@ grep -i "SEVERE\|error\|exception" \
 | [`09-Install/12-oracle_reports_users.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/12-oracle_reports_users.sh) | Create monitor/exec users in security realm |
 | [`04-ReportsFonts/uifont_ali_update.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/04-ReportsFonts/uifont_ali_update.sh) | Automated `uifont.ali` maintenance |
 | [`01-Run/rwserver_status.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/01-Run/rwserver_status.sh) | Runtime status monitoring |
-| `90-Source-MetaData/oracle_reports_config_ch6.md` | Source document (Chapter 6) |
 
 **Oracle Support Notes referenced:**
 

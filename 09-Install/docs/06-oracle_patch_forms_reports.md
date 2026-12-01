@@ -92,8 +92,7 @@ Current patches (Aug/Sep 2026):
 (rwconverter ORA-00933, Hebrew text with parenthesis, ADB 23ai SRW package
 registration, cgicmd.dat encryption for password values) plus additional
 fixes for this cycle — see
-`90-Source-MetaData/claude-memory/FMW14_Reports_Patch_CSPU_2026-09.md`
-section 6 for the full bug list.
+the bug list in the README of the Reports patch.
 
 **Forms `39842516`:** superset of `38874285`'s fixes — only relevant if
 Forms is actually installed in this `ORACLE_HOME`.

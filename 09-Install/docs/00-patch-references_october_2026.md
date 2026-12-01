@@ -130,13 +130,12 @@ KA1182 the complete set – for a home always follow KA1182.
 ## How to read KA1182
 
 KA1182 is one long web document with a tab per product suite (127 pages as
-PDF, 2026-10-22). Save it as PDF into `90-Source-MetaData/` (gitignored –
-the document is marked "Oracle Confidential", so only patch numbers, short
+PDF, 2026-10-22). Save it as PDF locally, outside the repository (the document is marked "Oracle Confidential", so only patch numbers, short
 names and our own assessment go into the repo, no copied text) and extract
 it with `pdftotext -layout`. Every tab starts with "This page provides …":
 
 ```bash
-pdftotext -layout 90-Source-MetaData/KnowledgeArticle_KA1182.pdf /tmp/ka1182.txt
+pdftotext -layout KnowledgeArticle_KA1182.pdf /tmp/ka1182.txt
 grep -n "This page provides" /tmp/ka1182.txt      # tab index with line numbers
 ```
 

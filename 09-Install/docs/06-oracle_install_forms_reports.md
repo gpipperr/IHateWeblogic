@@ -50,7 +50,7 @@ INSTALL_COMPONENTS=FORMS_AND_REPORTS   # or FORMS_ONLY / REPORTS_ONLY
 > **14.1.2 vs. 12c:** The 12c values `Complete`, `Forms`, `Reports` are **not valid**
 > in 14.1.2 and cause `INST-07546: Unable to find install type`.
 > The correct values were discovered by running the graphical installer and saving
-> the response file (source: `90-Source-MetaData/forms_reports_both_response_file.rsp`).
+> the response file ("Save Response File" on the summary page).
 
 **The 14.1.2 installer always deploys both Forms and Reports binaries.**
 The distinction between Forms-only and Reports-only deployments is made later
@@ -113,7 +113,7 @@ JDK_HOME=/u01/app/oracle/java/jdk-21
 > The response file format changed completely between 12c and 14.1.2.
 > Keys like `DECLINE_SECURITY_UPDATES`, `PROXY_HOST`, `COLLECTOR_SUPPORTHUB_URL`
 > no longer exist. `JDK_HOME` is now a required field.
-> Source: `90-Source-MetaData/forms_reports_both_response_file.rsp`
+> Source: response file saved by the graphical 14.1.2 installer (Forms and Reports, both).
 
 ### 2. Run the installer
 

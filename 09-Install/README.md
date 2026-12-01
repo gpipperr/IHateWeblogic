@@ -805,18 +805,16 @@ Disk space per area (FMW only ~75 GB, with a local RCU DB ≥ 140 GB): see
 
 ---
 
-## 11. Local Reference Documents (90-Source-MetaData)
+## 11. Local Reference Documents
 
-The `90-Source-MetaData/` directory holds local copies of Oracle documents used as
-reference during script development. This directory is **not committed to git**
-(binary files / Oracle license terms — see `.gitignore`).
+Some reference material used during script development is kept locally and is
+**not committed** (binary files / Oracle licence terms / "Oracle Confidential"
+knowledge articles). Get it yourself when you work on the related scripts:
 
-Place the following files there manually before working on related scripts:
-
-| File | Relevant for |
-|---|---|
-| `Oracle_WebLogic_Server_14.1.2.0.0_install.docx` | [`05-oracle_install_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/05-oracle_install_weblogic.sh), response files, OPatch |
-| `fmw-141200-certmatrix.xlsx` | [`04-oracle_pre_checks.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_checks.sh), [`02-Checks/os_check.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/02-Checks/os_check.sh) |
+| Document | Where to get it | Relevant for |
+|---|---|---|
+| FMW 14.1.2 certification matrix (`fmw-141200-certmatrix.xlsx`) | [Oracle Fusion Middleware Supported System Configurations](https://www.oracle.com/middleware/technologies/fusion-certification.html) | [`04-oracle_pre_checks.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_checks.sh), [`02-Checks/os_check.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/02-Checks/os_check.sh) |
+| KA1182 (critical patch overview per suite) | My Oracle Support, saved as PDF – see [00-patch-references.md](docs/00-patch-references.md#how-to-read-ka1182) | patch-cycle analysis, `patches_*.csv` |
 
 ---
 

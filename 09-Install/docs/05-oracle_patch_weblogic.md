@@ -299,7 +299,7 @@ Stack Patch Bundle** (Patch `39925660`, version `14.1.2.0.260825`) that
 consolidates several component patches (RDA, WLS PSU, Coherence, DB client,
 JDBC, FMW Thirdparty, OPatch itself, and a few one-offs — see the full
 content table in
-`90-Source-MetaData/claude-memory/FMW14_Reports_Patch_CSPU_2026-09.md`).
+the README of the Stack Patch Bundle).
 This SPB must be applied via `opatch napply` with the patch list it ships,
 **before** the simple per-patch `INSTALL_PATCHES` loop.
 
