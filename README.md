@@ -163,7 +163,9 @@ scripts and the residual risks.
 > cycle (FMW home, repository DB MRP, APEX 26.2.1 / ORDS 26.3.1) and the
 > security hardening of the realm – audit trail, password rule, account
 > lockout, Java4Shell mitigation (2026-11-18), the runtime monitor 11-wlsmon
-> on one host (2026-11-20) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
+> on one host (2026-11-20); at customers the PowerShell tools on Windows Server
+> and the ORDS / APEX CSPU cookbook (2026-11-30), the `libzrc` rebuild +
+> Forms relink of a broken OL 9 home (2026-12-01) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
 > [`80-FMW-Architecture/`](80-FMW-Architecture/README.md). Details of every
 > fix: `git log`; what is still open: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 > Use with caution and verify output before applying any changes (`--apply`).
@@ -207,11 +209,11 @@ environment (analyse + fix): the order of the first scripts –
 | [`08-SSL/`](08-SSL/README.md)             | SSL certificate lifecycle: prepare, deploy, audit    |
 | [`09-Install/`](09-Install/README.md)         | Full installation flow: OS → WLS → Forms/Reports → Domain → runtime config |
 | [`10-Monitoring/`](10-Monitoring/README.md)      | CVE inventory + early warning ([`cve_inventory.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/cve_inventory.sh), [`cve_watch.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/cve_watch.sh)), certificate expiry, patch-cycle analysis with Claude ([`patch_cycle_analysis.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/patch_cycle_analysis.sh)); concept: notification, AI-assisted log analysis |
-| [`11-wlsmon/`](11-wlsmon/README.md)          | Lightweight runtime monitor – traffic light, components, key figures and history per host as static JSON every 5 min, GUI with the APEX libraries (font-apex, Oracle JET) behind Nginx, python3 stdlib + systemd, no extra software; phase P1 (one host) **live on the test host 2026-11-20**, P2 (one GUI host for many data hosts) open ([concept](11-wlsmon/docs/01-wlsmon_concept.md), [operations](11-wlsmon/docs/04-wlsmon_operations.md)) |
+| [`11-wlsmon/`](11-wlsmon/README.md)          | Lightweight runtime monitor – traffic light, components, key figures and history per host as static JSON every 5 min, GUI with the APEX libraries (font-apex, Oracle JET) behind Nginx, python3 stdlib + systemd, no extra software; phase P1 (one host) **live on the test host 2026-11-20 and at a first customer 2026-11-23**, P2 (one GUI host for many data hosts) open ([concept](11-wlsmon/docs/01-wlsmon_concept.md), [operations](11-wlsmon/docs/04-wlsmon_operations.md)) |
 | [`12-APEX-Ords/`](12-APEX-Ords/README.md)       | Oracle APEX 26.2 + ORDS 26.3 standalone beside Forms – scripts `01-` … `06-` (prepare DB, install / patch APEX, install / patch ORDS, Nginx), live-tested 2026-10-23, patched 2026-11-18 (APEX 26.2.1, ORDS 26.3.1) |
 | [`14-ReportsBuilder/`](14-ReportsBuilder/README.md)  | Oracle Reports Builder 14.1.2 on a central Windows Server (builder-only domain, RDP) and the report deployment with GitLab: rdf → xml, one report per check-in, PowerShell scripts + menu, push → DEV, `prod-*` tag → production, SSH forced-command queue; live at a customer since 2026-11-13 |
 | [`60-RCU-DB-19c/`](60-RCU-DB-19c/README.md)     | Oracle 19c minimal RCU database: config interview → OS baseline → CVU pre-check → install already patched (gold image, or 19.3 image + opatch RU) → listener → create DB (RCU requirements checked) → Unified Audit → RCU profile → autostart; RU patch out-of-place, monthly MRP in-place (`09-db_patch_rcu.sh --mrp`) |
-| [`70-Customer-Projects/`](70-Customer-Projects/README.md) | Customer-specific manual walkthroughs (German Kochbuch `.txt` files, anonymised English knowledge base: localhost hardening, domain clone), patch analyses (12.2.1.19 customer; 14.1.2 manual guide per patch cycle) and standalone tools (`tools/bash/`: collector, MOS download, clone check, cookbook variables, disk space; `tools/powershell/`: collector, cookbook variables, MOS download for Windows hosts), independent of the scripts above |
+| [`70-Customer-Projects/`](70-Customer-Projects/README.md) | Customer-specific manual walkthroughs (German Kochbuch `.txt` files, anonymised English knowledge base: localhost hardening, domain clone), patch analyses (12.2.1.19 customer; 14.1.2 manual guide per patch cycle) and standalone tools (`tools/bash/`: collector, configuration export, ORDS / APEX collector, MOS download, clone check, Java check, Reports multicast scan, `libzrc` fix, cookbook variables, disk space; `tools/powershell/`: the same collectors, export, Java check, multicast scan, cookbook variables, MOS download for Windows hosts), independent of the scripts above |
 | [`80-FMW-Architecture/`](80-FMW-Architecture/README.md) | Background: how Forms/Reports/WebLogic work internally – start with [`weblogic_middleware_architecture.md`](80-FMW-Architecture/weblogic_middleware_architecture.md) (homes, AdminServer / Node Manager / system components, consoles, log locations), RCU / OPSS: [`rcu_middleware_architecture.md`](80-FMW-Architecture/rcu_middleware_architecture.md), Reports: [`reports_engine_architecture.md`](80-FMW-Architecture/reports_engine_architecture.md), certificates / trust stores: [`certificates_trust_stores.md`](80-FMW-Architecture/certificates_trust_stores.md), Forms: [`forms_runtime_architecture.md`](80-FMW-Architecture/forms_runtime_architecture.md) – findings, not procedures; index [`80-FMW-Architecture/README.md`](80-FMW-Architecture/README.md) |
 
 ## Common Flags
@@ -602,8 +604,7 @@ IHateWeblogic/
     │   ├── README.md
     │   └── ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt
     ├── customer-analyse/             – not in this repository: analysis scripts / templates (private
-    │                                     repository); customer data / runs live in the ignored
-    │                                     90-Source-MetaData/02-Customer/<customer>/<server>/ (never committed)
+    │                                     repository); customer data and runs stay local (never committed)
     ├── tools/
     │   ├── README.md
     │   ├── make_customer_zip.sh          – builds ihw_customer_tools_linux.zip / _windows.zip (one link
@@ -642,6 +643,7 @@ IHateWeblogic/
     │       ├── reports_network_scan_fmw.ps1  – Reports multicast scan + own port per environment
     │       ├── update_tools_from_git.ps1     – self-update of the tools directory
     │       ├── mos_patch_download.ps1        – MOS download of a patch CSV (Windows platform 233P)
+    │       ├── ihw_tools_lib.ps1             – shared functions of the PowerShell tools
     │       └── GetMOSPatchRunner.java        – MOS password via stdin (never on a command line) + ZIP CRC check
     └── Reports14_linux_manual_install/
         ├── README.md                     – Reading order + one-sentence purpose per Kochbuch

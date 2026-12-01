@@ -1,6 +1,6 @@
 # IHateWeblogic – Open Items / TODO
 
-Only what is still open (state 2026-11-27). Everything finished is described
+Only what is still open (state 2026-12-01). Everything finished is described
 in the folder READMEs, in [CHANGELOG.md](CHANGELOG.md) and in `git log`; the
 review of 2026-10-19/20 is summarised in each README ("Review 2026-10-19").
 Overview and status: [docs/project_status.md](docs/project_status.md#project-status).
@@ -232,11 +232,13 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
   of 2026-11-26: QS / production on one port); the Windows `.ps1` on a real Windows Server
   (`reports.cmd` environment, firewall rule, UdpClient self-test); the
   UdpClient receive path not yet run (test host firewall opens 14027 only).
-- [ ] **First Windows customer run of the PowerShell tools** (review
-  2026-11-27: all eight scripts with pwsh 7.7 on Linux, static PS 5.1 check,
-  results equal to bash; procedure + test points in
+- [ ] **PowerShell tools on Windows – rest** (first customer run 2026-11-30
+  on Windows Server 2022 / F&R 12.2.1.19: collector, export and ORDS collector
+  without and with administrator rights, fixes pushed – `lspatches` needs
+  administrator rights (central inventory lock), Procrun Tomcat + junctions
+  found; procedure + test points in
   [Start_beim_Kunden_Windows_Kochbuch_de.txt](70-Customer-Projects/Start_beim_Kunden_Windows_Kochbuch_de.txt)).
-  Only a real Windows Server shows:
+  Still open, only a matching Windows Server shows:
   - Windows PowerShell 5.1 itself, `Read-Host -AsSecureString`, the
     `Add-Type` PBKDF2 path on .NET 4.6.2 (Server 2016);
   - `java_check_fmw.ps1`: Node Manager service parameters in the registry,
@@ -247,14 +249,16 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
     signals on Windows - the collector counts "is terminating due to signal")?
     Then extend the pattern; also the `PATH` check (jvm.dll);
   - `collect_ords_apex.ps1`: ORDS as NSSM / WinSW service (parent chain
-    java -> cmd -> nssm), Tomcat Procrun service + registry options,
-    Windows Firewall rules;
+    java -> cmd -> nssm), Windows Firewall rules;
+  - `fmw_patch_env.ps1`: 8.3 short names (`MIDDLE~1`) resolved to the long
+    path (tested on Linux only);
   - CIM / registry / event log / IIS / ACL parts of collector and export.
   Also open: MOS search pattern for the top frames (`ifz*` / `kgh*` + call
   stack signature) in the analysis text.
 - [ ] **ORDS / APEX collector – open points** (`collect_ords_apex.sh` /
   `.ps1` 2026-11-27.1, tested on the test host standalone ORDS 26.3.1 +
-  fakes): a live Tomcat and a WebLogic-deployed ORDS at a customer; verify
+  fakes; a Windows Tomcat 9 / Procrun ORDS at a customer 2026-11-30): a
+WebLogic-deployed ORDS at a customer; verify
   against the ORDS support matrix in which release AJP / Tomcat 9 support
   ends (the analysis says "newer setups do not offer AJP" until then);
   client addresses behind the proxy come only from the web server log (ORDS
@@ -328,14 +332,6 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 ## APEX / ORDS beside Forms
 
-- [x] **ORDS / APEX cookbook CSPU Nov 2026 – first customer run** – DONE 2026-11-30:
-  run at a customer without problems (old ORDS home as link; APEX 26.2.2).
-  ([OrdsApex_Patch_cspu_202611](70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md),
-  2026-11-26; only the read-only steps tested on the test host): does
-  `ords install --db-only --admin-user "SYS AS SYSDBA"` without
-  `--password-stdin` ask only for the SYS password; the unit name and the path
-  place (unit / drop-in or `/etc/ords.conf` of Oracle's `ords.sh`); the real
-  `catpatch.sql` output for the `# Erwartet:` lines.
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace
   schema profile / tablespace, public REST modules, feature drift – see the
@@ -412,8 +408,7 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 ## Watch / generic follow-ups
 
 Customer-specific follow-ups (customer hosts, customer runs, customer
-feedback) are kept locally in `70-Customer-Projects/customer-analyse/TODO.md`
-(not in the repository, git-ignored).
+feedback) are kept locally per customer (not in the repository).
 
 - [ ] **Next customer installation:** run `09-Install/04-oracle_pre_checks.sh`
   (check 10: does a blocked request fail fast or hang?) and
@@ -471,8 +466,10 @@ feedback) are kept locally in `70-Customer-Projects/customer-analyse/TODO.md`
 - [ ] **Watch MOS KB873815 / Bug 38892485** (Forms relink fails after a
   Reports QPR on OL9, `libzrc.so` vs. glibc 2.34): workaround in
   `06-oracle_patch_forms_reports.sh` stays until Oracle ships a fix.
-  Customer tool `check_fix_libzrc_glibc.sh` (2026-11-26, check / `--show` /
-  `--apply`): first `--apply` on a real broken customer home still open.
+  Customer tool `check_fix_libzrc_glibc.sh` (check / `--show` / `--apply`):
+  first `--apply` on a broken customer home done 2026-12-01 (`libzrc.so.0`
+  rebuilt, `dejvm` / `frmweb` relinked, check 0 FAIL) – the Forms QPR on that
+  home is still to be applied.
 - [ ] **Watch Bug 39868225 / MOS KB924687** (REP-50125 NullPointerException
   in `Utility.getOrbProperties` after Reports QPR 39600348): our
   `-DORBWaitForResponseTimeout` in `REPORTS_JVM_OPTIONS` (`13-`, since
