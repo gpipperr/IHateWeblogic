@@ -24,7 +24,11 @@ pre-commit hook, 9 `render_ascii` + SVG cache-busting. Open:
     customer pitfalls (APEX user, alias 404, "service disabled", orphaned
     workspace schemas, pop-up blocker, session exchange = SSO), security
     assessment REST Workshop vs. SQL Developer Web, flat list instead of the
-    tree + tree query – material in
+    tree + tree query; angle "looks modern ≠ built for use": only the
+    handler editor is better, everything else (flat list, three page levels,
+    pop-up, one session per schema, tours, five switches, weaker security)
+    is worse – one gets used to it; REST modules belong in scripts in git,
+    the GUI for looking only – material in
     [ords_rest_interface.md §3](80-FMW-Architecture/ords_rest_interface.md#3-maintenance).
     Part 2 "Where is APEX going?": timeline of the documented steps 26.1 →
     26.2 (APEXlang, VS Code extension 26.3, SQLcl Projects,
