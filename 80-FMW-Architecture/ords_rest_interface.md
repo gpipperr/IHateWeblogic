@@ -130,6 +130,8 @@ Enhancements", section 4, **documented**) adds:
 - Prerequisites: "SQL Developer Web must be enabled in Administration
   Services, the selected schema must be REST-enabled, and ORDS must run over
   HTTPS."
+  "Enabled in Administration Services" is the APEX instance parameter
+  `ALLOW_SQL_DEVELOPER_WEB` (default `N`) – all switches in section 3.1a.
 - "APEX continues to support consuming REST services through REST Data
   Sources."
 - The old views `APEX_REST_RESOURCE_*` stay for compatibility but no longer
@@ -162,9 +164,104 @@ graphical tool for REST modules** at all. That is intended; the options:
    Never in production. When it is on, everything of
    [ords_architecture.md §6](ords_architecture.md#6-features--and-their-risk)
    applies: a SQL worksheet in the browser for every REST-enabled user.
-   **To verify:** whether Database Actions in 26.3 also needs
-   `restEnabledSql.active=true` (also pool-level, default `false`) – the ORDS
-   documentation page could not be read yet.
+
+### 3.1a Switching SQL Developer Web on for REST maintenance – all switches
+
+Done live at a customer on 2026-12-02 (APEX 26.2.2, ORDS 26.3.2 standalone
+behind a web tier, own pool per database) until the menu entry
+**SQL Workshop → SQL Developer Web** appeared and the sign-in opened the
+worksheet (**confirmed (live)**). Five places – three in ORDS, one in APEX,
+one per schema. Which ORDS switches are really needed was measured on the
+test host the same day (ORDS 26.3.1, own ORDS process on a copy of the
+configuration, `GET /ords/<alias>/_sdw/`):
+
+| `feature.sdw` | `restEnabledSql.active` | `database.api.enabled` | `/ords/<alias>/_sdw/` |
+|---|---|---|---|
+| true | true | false | 404 "The service is disabled in this environment" |
+| true | true | true | **200** |
+| true | false | true | 404 "The service is disabled in this environment" |
+
+So Database Actions in 26.3 needs **all three** ORDS switches (**confirmed
+(live)** 2026-12-02):
+
+| # | Switch | Where | Command | Effect |
+|---|---|---|---|---|
+| 1 | `feature.sdw = true` | ORDS, **pool** (`Global: No`) | `ords --config <config> config --db-pool <pool> set feature.sdw true` | Database Actions answers on `/<context>/sql-developer` (sign-in page) |
+| 2 | `restEnabledSql.active = true` | ORDS, **pool** | `ords --config <config> config --db-pool <pool> set restEnabledSql.active true` | required for the worksheet; `POST /<context>/<alias>/_/sql` runs SQL for REST-enabled users |
+| 2a | `database.api.enabled = true` | ORDS, **global** (whole instance) | `ords --config <config> config set --global database.api.enabled true` | required too – without it the sign-in works (`POST …/sign-in/check` 200) but `…/_sdw/` answers 404 "disabled"; opens the Database API (dictionary, monitoring, Data Pump over REST for privileged users; PDB lifecycle only with `db.adminUser`) |
+| 3 | `ALLOW_SQL_DEVELOPER_WEB = Y` | APEX instance (Administration Services → Manage Instance → Feature Configuration) | as SYS in the PDB: `begin apex_instance_admin.set_parameter('ALLOW_SQL_DEVELOPER_WEB', 'Y'); commit; end;` | the menu entry **SQL Developer Web** in SQL Workshop – default `N` after the installation; this is the "enabled in Administration Services" of the blog |
+| 4 | schema REST-enabled, alias known | `ORDS_METADATA` (`ords.enable_schema`, or *Enable* / *Configure* on the new APEX page) | `select parsing_schema, pattern, status from ords_metadata.dba_ords_schemas;` | sign-in to SQL Developer Web as that **database** user |
+
+Result at the customer after the restart: `https://<host>/<context>/sql-developer`
+→ sign-in as the REST-enabled database user → Launchpad → **Development →
+REST** – the REST modules can be maintained, the SQL worksheet runs
+(**confirmed (live)** 2026-12-02). **Open:** the APEX tile *SQL Workshop →
+SQL Developer Web* still answers "Invalid schema name – Contact your
+application administrator" for a REST-enabled schema, on the **second ORDS
+instance** of the host (context `/ords_2`). Cause unknown (browser network
+tab / APEX debug not analysed yet) – until then use the direct URL.
+
+Then restart the ORDS instance (1, 2, 2a) and sign in to the APEX Builder again
+(3 – the menu is built per session). `RESTFUL_SERVICES_ENABLED = Y` (APEX
+instance) is the other, older switch: RESTful services for the workspaces;
+it was already `Y`.
+
+Check the APEX side:
+
+```sql
+select name, value from apex_instance_parameters
+ where name in ('ALLOW_SQL_DEVELOPER_WEB', 'RESTFUL_SERVICES_ENABLED');
+```
+
+Sign-in pitfalls seen on the way:
+
+- **An APEX user does not work** – the APEX instance admin `ADMIN` gets
+  "Invalid credentials". SQL Developer Web authenticates **database users**
+  of REST-enabled schemas with their database password.
+- **"Invalid credentials" can be a 404:** the sign-in calls
+  `/<context>/<username>/sign-in/`; when the schema alias is not the user
+  name (APEX often uses the workspace name), the ORDS access log shows `GET
+  /<context>/<username>/sign-in/?r=_helper/ … 404` and the database sees no
+  logon at all. Enter the alias under **Advanced → Path** (the *Configure*
+  button of the APEX page shows it).
+- A wrong password, a locked or expired account show up in
+  `unified_audit_trail` (`action_name = 'LOGON'`, `return_code` 1017 / 28000 /
+  28001) – no audit row means the request did not reach the database.
+- Workspace schemas created by APEX often have no known password (APEX and
+  ORDS work without it, `parse_as_user` / proxy right). Setting one is a
+  decision of its own: check first who logs in with that schema, give it a
+  profile without expiry.
+- Never REST-enable SYS, SYSTEM or a DBA account just to sign in – its
+  password would mean full DBA rights in the browser.
+- **Sign-in works, then "The service is disabled in this environment"** on
+  `/<context>/<alias>/_sdw/` (HTTP 404, message `DisabledService` of ORDS):
+  one of the three ORDS switches is off – at the customer it was
+  `database.api.enabled`.
+- `feature.sdw` and `restEnabledSql.active` are **SCHEMA-scoped** properties:
+  besides the pool setting they can be stored in `ORDS_METADATA` per schema
+  only – `ords_admin.set_property(p_schema => '<SCHEMA>', p_key =>
+  'feature.sdw', p_value => 'true')`; a database-wide value is refused with
+  `ORA-20033: … Cannot set or unset a non-SCHEMA scoped value for SCHEMA
+  scoped property`. Stored values: `ords_metadata.dba_ords_properties`
+  (database scope) and `dba_ords_prop_schema_values` (per schema). Not needed
+  when the pool setting is `true`.
+
+**Switching it off again** after the maintenance (recommended for
+production – SQL over HTTP for every REST-enabled user, and the ORDS port
+must not be reachable past the web tier, `standalone.binds 127.0.0.1`):
+
+```bash
+ords --config <config> config --db-pool <pool> set feature.sdw false
+
+ords --config <config> config --db-pool <pool> set restEnabledSql.active false
+
+ords --config <config> config set --global database.api.enabled false
+```
+
+```sql
+begin apex_instance_admin.set_parameter('ALLOW_SQL_DEVELOPER_WEB', 'N'); commit; end;
+/
+```
 
 ### 3.2 The PL/SQL API – what is current in 26.3
 
@@ -277,7 +374,8 @@ collector and the ORDS / APEX analysis report is an open item in the
 - Monitoring of REST calls (access log of the web tier, ORDS log, `401` /
   `403` rates).
 - The open points of section 3: pool-to-URL mapping in 26.x, Instance API
-  roles / endpoints, the `restEnabledSql.active` question of Database Actions.
+  roles / endpoints, the APEX tile "SQL Developer Web" ("Invalid schema
+  name") on a second ORDS instance with its own context path.
 
 ---
 
