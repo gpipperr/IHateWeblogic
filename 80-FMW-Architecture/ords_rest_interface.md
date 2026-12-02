@@ -182,7 +182,37 @@ configuration, `GET /ords/<alias>/_sdw/`):
 | true | false | true | 404 "The service is disabled in this environment" |
 
 So Database Actions in 26.3 needs **all three** ORDS switches (**confirmed
-(live)** 2026-12-02):
+(live)** 2026-12-02).
+
+> **Key point – SQL Developer Web is all or nothing.** There is no
+> "SQL Developer Web only for REST maintenance". Whoever switches the GUI on
+> also switches on **REST-enabled SQL** (`POST …/<alias>/_/sql` – any SQL for
+> every REST-enabled user of that pool) and the **Database API** – and
+> `database.api.enabled` is **global**, i.e. for every pool of the ORDS
+> instance, not only for the one that needs the GUI. The fine-grained
+> security this library aims at (each feature only where needed,
+> [ords_architecture.md §6](ords_architecture.md#6-features--and-their-risk))
+> is therefore not possible inside one ORDS instance. Ways to get it back:
+>
+> - **A separate maintenance ORDS instance** for the same database: its own
+>   configuration with the three switches on, its own port, `standalone.binds
+>   127.0.0.1`, reached only through an SSH tunnel or an admin-only route –
+>   the production instance keeps all three off. Start it only for the
+>   maintenance window (one systemd unit, `ords@ords_<n>`).
+> - **Time-boxed:** switch on, maintain, switch off again (`false`, restart,
+>   `ALLOW_SQL_DEVELOPER_WEB = N`).
+> - **Web tier:** allow `/<context>/sql-developer`, `/<context>/*/_sdw/`,
+>   `/<context>/*/_/sql` and `/<context>/*/_/db-api/` only from the admin
+>   network (Nginx `allow` / `deny`, OHS / Apache `Require ip`) – and the
+>   ORDS port itself only on `127.0.0.1`.
+> - **Few REST-enabled schemas:** every REST-enabled user can run SQL over
+>   HTTP once switch 2 is on – the list of `dba_ords_schemas` is the list of
+>   accounts exposed.
+>
+> Without the GUI, REST modules are maintained with scripts (PL/SQL API,
+> SQLcl `rest export`, section 3.2) – no switch needed at all.
+
+The switches:
 
 | # | Switch | Where | Command | Effect |
 |---|---|---|---|---|
@@ -195,11 +225,57 @@ So Database Actions in 26.3 needs **all three** ORDS switches (**confirmed
 Result at the customer after the restart: `https://<host>/<context>/sql-developer`
 → sign-in as the REST-enabled database user → Launchpad → **Development →
 REST** – the REST modules can be maintained, the SQL worksheet runs
-(**confirmed (live)** 2026-12-02). **Open:** the APEX tile *SQL Workshop →
-SQL Developer Web* still answers "Invalid schema name – Contact your
-application administrator" for a REST-enabled schema, on the **second ORDS
-instance** of the host (context `/ords_2`). Cause unknown (browser network
-tab / APEX debug not analysed yet) – until then use the direct URL.
+(**confirmed (live)** 2026-12-02). The APEX tile *SQL Workshop → SQL
+Developer Web* then lists the workspace schemas with *Configure* / *Enable*
+and opens SQL Developer Web – after the orphaned schema assignments below
+were removed.
+
+How the APEX tile hands over (**confirmed (live)**, browser network tab):
+`sql-developer-web?p64_db_schema=<SCHEMA>` (APEX) → `exchange` (303 – the
+APEX session is exchanged for an ORDS sign-in, no database password asked) →
+`/<context>/<alias>/_sdw/?nav=worksheet` (301 → 200). In effect a **single
+sign-on**: every **developer of the APEX workspace** works in SQL Developer
+Web as any REST-enabled schema of that workspace without its database
+password. Not a new right as such (*SQL Commands* in SQL Workshop already
+runs SQL as these schemas), but now with the whole Database Actions tool set
+– the list of workspace developers is the list of who gets it. The worksheet opens in
+a **new window**: when nothing seems to happen after a click on the arrow
+icon, the browser's **pop-up blocker** stopped it (Edge shows a crossed
+window icon in the address bar) – allow pop-ups and redirects for the APEX
+host. The *Configure* button only shows / changes the ORDS schema attributes
+(enable, alias, "Authorization Required for Metadata Access" =
+`auto_rest_auth`) – it is no required step, *Cancel* is fine; switch the
+metadata authorization **on** while there (section 4).
+
+**Pitfall – "Invalid schema name" on the APEX tile** (**confirmed (live)**
+2026-12-02): the page process `init schema list collection` reads **every**
+schema assigned to the workspace through the SYS wrapper
+`WWV_DBMS_SQL_APEX_260200` (`parse_as_user`, [apex_architecture.md §5a](apex_architecture.md#5a-from-fp-to-sql-in-the-application-schema)).
+One assigned schema whose database user no longer exists (left over from a
+schema reorganisation) breaks the whole page. APEX debug (`&debug=YES` on
+the URL, then `apex_debug_messages`) shows `APEX error code:
+INVALID_SCHEMA_NAME`, `ORA-01403: no data found`, backtrace `ORA-06512: at
+"SYS.WWV_DBMS_SQL_APEX_260200"`. Find and remove the orphans:
+
+```sql
+select w.workspace_name, w.schema, nvl(u.account_status, '*** USER MISSING ***') account_status
+  from apex_workspace_schemas w
+  left join dba_users u on u.username = w.schema
+ where w.workspace_name not in ('INTERNAL', 'COM.ORACLE.APEX.RESTRICTED')
+ order by 1, 2;
+
+-- no application may still parse as the missing schema:
+select workspace, application_id, owner from apex_applications where owner = '<MISSING_SCHEMA>';
+
+begin
+  apex_instance_admin.remove_schema(p_workspace => '<WORKSPACE>', p_schema => '<MISSING_SCHEMA>');
+  commit;
+end;
+/
+```
+
+`remove_schema` changes only the APEX workspace assignment, no database
+object.
 
 Then restart the ORDS instance (1, 2, 2a) and sign in to the APEX Builder again
 (3 – the menu is built per session). `RESTFUL_SERVICES_ENABLED = Y` (APEX
@@ -374,8 +450,10 @@ collector and the ORDS / APEX analysis report is an open item in the
 - Monitoring of REST calls (access log of the web tier, ORDS log, `401` /
   `403` rates).
 - The open points of section 3: pool-to-URL mapping in 26.x, Instance API
-  roles / endpoints, the APEX tile "SQL Developer Web" ("Invalid schema
-  name") on a second ORDS instance with its own context path.
+  roles / endpoints.
+- Which Database Actions tools (Performance Hub, SQL monitoring) use the
+  Database API endpoints – not checked one by one; the API is required for
+  Database Actions as a whole anyway (section 3.1a).
 
 ---
 
