@@ -91,6 +91,33 @@ Dictionary views (ORDS 26.3.1 installer, **confirmed (live)**):
 
 ### Export before every change and every ORDS upgrade
 
+> **Warning – treat every ORDS upgrade, however small, as a possible
+> disaster.** From the author's experience (customer upgrades and
+> conversations with the product side): ORDS is developed feature-first,
+> upgradeability and operations are not the priority. Expect breaking
+> changes even in minor releases and plan every upgrade as if it can fail
+> completely. What this library alone has seen:
+>
+> - the configuration format and the whole CLI were replaced (ORDS 22:
+>   `setup` / `map-url` / `url-mapping.xml` gone, section 3.3);
+> - packages desupported within a few releases (`OAUTH` / `OAUTH_ADMIN`,
+>   deprecated 24.3, desupported 25.3);
+> - the REST Workshop removed in a point release of APEX 26.x (section 3.1);
+> - risky features **on** by default (`feature.graphql` enabled), and
+>   `ords config set` silently accepts unknown keys
+>   ([ords_architecture.md §6 / §4](ords_architecture.md#6-features--and-their-risk));
+> - the schema upgrade of `ORDS_METADATA` is **one-way**, there is no
+>   downgrade;
+> - `ords-latest.zip` changes its content without a new file name (26.3.1 →
+>   26.3.2 behind the same link) – always download the versioned zip and note
+>   its SHA-256.
+>
+> Therefore, before **every** ORDS upgrade: export the REST definitions (below)
+> into git, a database backup / restore point of the PDB, a copy of the
+> configuration directory, the new ORDS home **next to** the old one (link
+> switch = way back for the software), and a test on a copy of the
+> environment first. Never upgrade production directly.
+
 ```sql
 -- SQLcl 26.3 (help rest, confirmed live 2026-12-02), connected as the schema owner:
 rest export schema
