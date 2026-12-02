@@ -143,7 +143,7 @@ ORDS keeps its configuration in **two places**. Both must fit together:
 | Where | `$APEX_ORDS_BASE/ords_N/config/` on the ORDS host | schema `ORDS_METADATA` in the target PDB – here in the APEX tablespace (`APEX_DATA`, ~2 MB after the installation, **confirmed (live)**) |
 | Content | connection to the DB (pool), web server, caches, logging | REST services, their security, OAuth clients |
 | Created by | `ords install` (pool), `ords config set` | `ords install` (creates / **upgrades** the schema to the ORDS version) |
-| Changed by | the administrator on the host | developers: `ORDS.*` / `ORDS_SECURITY.*` PL/SQL, REST workshop in SQL Developer Web / APEX |
+| Changed by | the administrator on the host | developers: `ORDS.*` / `ORDS_SECURITY.*` PL/SQL, SQLcl, SQL Developer Web (the REST Workshop of APEX is desupported since 26.2 – [ords_rest_interface.md §3](ords_rest_interface.md#3-maintenance)) |
 | Backup | file backup of the config dir (holds the wallet) | database backup / Data Pump of the PDB |
 | On an ORDS upgrade | new software link, config stays | `ords install` upgrades `ORDS_METADATA` – one-way, DB backup first |
 | On a clone / move | host-specific (`externalSessionTrustedOrigins`, TNS alias) | moves with the database |
@@ -253,6 +253,10 @@ ords_1/config/                     mode 700 (owner oracle) – holds the wallet
     logging.properties             java.util.logging (our template)
 ```
 
+- **The wallet can be read back:** `ords config get --secret db.password`
+  prints the pool password to anyone who can read `config/` – the `700` of
+  the directory is the protection; details and checks in
+  [apex_architecture.md §2b](apex_architecture.md#2b-ords-password-handling--the-pool-wallet-can-be-read-back).
 - **ORDS reads every file below `config/`, whatever its name** – a
   `pool.xml.bak` is read as configuration (customer finding). Backups go
   elsewhere; `04-` warns about `*.bak` / `*.old` / `*~` files there.
@@ -336,7 +340,7 @@ alter user <SCHEMA>         grant connect through ORDS_PUBLIC_USER;   -- REST of
 | PL/SQL gateway (APEX) | `plsql.gateway.mode` | `disabled` | `proxied` | every procedure `APEX_PUBLIC_USER` may execute is callable by URL – hence the allow list below |
 | Gateway allow list | `security.requestValidationFunction` | none | `ords_util.authorize_plsql_gateway` (APEX 26.2 guide) | without it, any granted procedure answers on `/ords/<proc>` |
 | REST services of enabled schemas | `ords.enable_schema` per schema | – | on, per schema | without a privilege a module is **public** |
-| **Database Actions** (SQL Developer Web) | `feature.sdw` | – | `false` (`ORDS_FEATURE_SDW`) | SQL worksheet, data load, user admin in the browser – full SQL over HTTP for every REST-enabled user |
+| **Database Actions** (SQL Developer Web) | `feature.sdw` | – | `false` (`ORDS_FEATURE_SDW`) | SQL worksheet, data load, user admin in the browser – full SQL over HTTP for every REST-enabled user. Pool-level (`Global: No`, live 2026-12-02); since APEX 26.2 the only GUI for REST modules ([ords_rest_interface.md §3.1](ords_rest_interface.md#31-apex-262-the-rest-workshop-is-gone)) |
 | **REST-enabled SQL** | `restEnabledSql.active` | – | `false` (`ORDS_FEATURE_REST_SQL`) | `POST /ords/<schema>/_/sql` runs any SQL script |
 | **Database API** | `database.api.enabled` | `false` | `false` (`ORDS_FEATURE_DB_API`) | PDB lifecycle, data dictionary, Data Pump via REST |
 | **GraphQL** | `feature.graphql` | **`enabled`** | `disable_all` (`ORDS_FEATURE_GRAPHQL`) | query language over the REST-enabled tables / views, GraphiQL UI |
@@ -390,6 +394,8 @@ HTTP** is off unless a project needs it – then it is switched on by hand in
 ---
 
 ## 7. REST services and their security
+
+More on REST interfaces – metadata views, export, maintenance after APEX 26.2, check queries: [ords_rest_interface.md](ords_rest_interface.md).
 
 Structure in `ORDS_METADATA` (**documented**):
 

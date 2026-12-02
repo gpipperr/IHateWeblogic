@@ -108,6 +108,70 @@ Consequences for this library ([`12-APEX-Ords/02-install-apex.sh`](https://githu
 
 ---
 
+## 2b. ORDS password handling – the pool wallet can be read back
+
+ORDS logs in with exactly one password, the one of the pool user
+`ORDS_PUBLIC_USER`. It lives in the configuration directory of the instance:
+
+```
+<config>/databases/<pool>/wallet/cwallet.sso     auto-login wallet, password of ORDS_PUBLIC_USER
+```
+
+**The wallet protects nothing by itself.** `cwallet.sso` is an
+**auto-login** wallet – the same format as the SEPS wallet behind
+`sqlplus /@alias`. It is not encrypted with a password, only obfuscated:
+it has to open without any input, otherwise ORDS could not start after a
+reboot. Whoever can read the file can use it – and ORDS even prints the
+password in clear text:
+
+```bash
+ords --config <config> config get --secret db.password
+```
+
+`ords config get --help` (ORDS 26.3.1, test host 2026-12-02): "Sensitive
+values will be replaced with: ******" – and `--secret` "Force the plain text
+of sensitive values to be shown" (**documented** by the CLI help; the call
+was deliberately not run). The command needs nothing but read access to the
+configuration directory – no database login, no ORDS admin user.
+
+**Why that password matters:** `ORDS_PUBLIC_USER` holds the proxy right into
+`APEX_PUBLIC_USER` and into **every REST-enabled schema**
+([ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)).
+With the password, any Oracle client on any host that reaches the listener
+can open such a session – `sqlplus "ORDS_PUBLIC_USER[HR]/<pw>@<db>"` – with
+all privileges of that schema, past ORDS, past Nginx and past every REST
+privilege.
+
+This is not a bug of ORDS: every service that starts unattended keeps its
+secret readable for its own OS user (WebLogic `boot.properties` +
+`SerializedSystemIni.dat`, the Node Manager wallet, this library's `.des3`
+files). The protection is the **file permission** – and who can log in to
+the application server.
+
+### How to protect it
+
+| Layer | Rule | Check |
+|---|---|---|
+| Directory | the **configuration directory** is `700`, owner = the OS user ORDS runs as (`oracle` for standalone, `tomcat` in a Tomcat deployment) | Linux: `namei -l <config>/databases/default/wallet/cwallet.sso` – some directory in the path must deny "other" |
+| File | the file itself is created `644` – on the test host (**confirmed (live)** 2026-12-02) it is protected **only** by the `700` of `config/` ([`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) sets it). Copying the directory (upgrade, new config next to the old one) keeps that only with `cp -a` and a `700` target | `ls -ld <config>` after every copy |
+| Tomcat setups | a config directory created by hand with umask 022 is `755` – **then every local user can read the pool password** (typical for `ords.war` in Tomcat, `-Dconfig.url=…`) | `chown -R tomcat:tomcat <config> && chmod 700 <config>` |
+| Windows | the ACL of the config directory (e.g. `C:\srv\ords`) must not grant `BUILTIN\Users` / `Authenticated Users` read; only the service account (Tomcat `LocalService` / NSSM account), administrators and SYSTEM | `icacls <config>` |
+| Backups | every copy of the config directory carries the wallet – backup files `600`, outside the config directory ([`backup_config.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/backup_config.sh) category `ords` does this) | `ls -l` of the backup place |
+| Database | the pool user may log in from the application server only: `tcp.invited_nodes` in the `sqlnet.ora` of the database, a logon trigger or the firewall; watch the logon hosts with Unified Audit | `select userhost, count(*) from unified_audit_trail where dbusername = 'ORDS_PUBLIC_USER' and action_name = 'LOGON' group by userhost;` |
+| Blast radius | REST-enable only the schemas that need it, never a highly privileged one – the proxy list is the list of what the password opens | `select client from proxy_users where proxy = 'ORDS_PUBLIC_USER';` |
+
+If the password may have been read (wrong permissions found): set a new one
+in the database (`alter user ORDS_PUBLIC_USER identified by …`) and in the
+wallet (`ords --config <config> config --db-pool default secret db.password`
+– asks at the prompt, or `--password-stdin`; never on the command line),
+then restart ORDS.
+
+A collector / analysis check of these permissions and of the open REST
+interfaces is an open item in the
+[TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md) ("ORDS / APEX security check").
+
+---
+
 ## 3. / 4. ORDS configuration directory and proxy right
 
 Moved to [ords_architecture.md](ords_architecture.md) §4 (configuration
@@ -276,6 +340,8 @@ Consequences:
 ---
 
 ## 6. REST services through ORDS
+
+REST interfaces as a whole (architecture, `ORDS_METADATA`, maintenance after the REST Workshop was removed in APEX 26.2, security checks): [ords_rest_interface.md](ords_rest_interface.md).
 
 Moved to [ords_architecture.md §7](ords_architecture.md#7-rest-services-and-their-security):
 module / template / handler, roles and privileges, OAuth2 client
