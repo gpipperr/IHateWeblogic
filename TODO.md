@@ -18,6 +18,19 @@ pre-commit hook, 9 `render_ascii` + SVG cache-busting. Open:
 
 - [ ] **6. Showcase** (`status.sh`, `clone_check`, analysis PDF page, smoke
   test) + blog article on pipperr.de linked both ways.
+  - [ ] **Blog idea (2026-12-02): "APEX 26.2 – REST Workshop gone, SQL
+    Developer Web all or nothing"** (German, pipperr.de): desupport (Release
+    Notes, Oracle blog), the five switches measured on the test host, the
+    customer pitfalls (APEX user, alias 404, "service disabled", orphaned
+    workspace schemas, pop-up blocker, session exchange = SSO), security
+    assessment REST Workshop vs. SQL Developer Web, flat list instead of the
+    tree + tree query – material in
+    [ords_rest_interface.md §3](80-FMW-Architecture/ords_rest_interface.md#3-maintenance).
+    Part 2 "Where is APEX going?": timeline of the documented steps 26.1 →
+    26.2 (APEXlang, VS Code extension 26.3, SQLcl Projects,
+    `APEX_APPLICATION_ADMIN` working copy / lock APIs "for CI/CD and
+    AI-assisted development", REST authoring moved to ORDS) – own assessment
+    (look & feel, builder vs. VS Code) clearly marked as opinion.
 - [ ] **8. Reviewer-visible test gaps:** the entries "Fresh domain with the
   new `08-` template", "`clone_check.sh --apply` file places" and "Full
   Reports-only domain creation" in the section below.
