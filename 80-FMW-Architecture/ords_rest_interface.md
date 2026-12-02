@@ -138,6 +138,46 @@ Enhancements", section 4, **documented**) adds:
   show REST Workshop data (Release Notes) – reports or scripts on them must
   move to the `*_ORDS_*` views of section 2.
 
+**Assessment – security was the strength of the old REST Workshop.** It ran
+inside the APEX session and maintained the modules through the ORDS PL/SQL
+API – no ORDS feature switch was needed, `restEnabledSql.active`,
+`database.api.enabled` and `feature.sdw` could all stay off. Its successor
+SQL Developer Web needs all three (section 3.1a), so the comfortable GUI now
+costs exactly the hardening rule of this library ("SQL or administration
+over HTTP only where a project needs it"):
+
+| | REST Workshop (APEX ≤ 26.1) | SQL Developer Web (APEX 26.2) |
+|---|---|---|
+| runs in | APEX SQL Workshop, APEX session | own ORDS application (`/sql-developer`, `…/_sdw/`) |
+| ORDS switches needed | none | `feature.sdw`, `restEnabledSql.active` (pool), `database.api.enabled` (global) |
+| exposed in addition | nothing | SQL over HTTP (`…/_/sql`) for every REST-enabled user with a password, the Database API |
+| structure | **tree** module → template → handler, the URL structure visible at a glance | **flat list of modules** (base path, counts); then one page per module with the templates as cards, the handlers one level deeper – three page levels instead of one tree, no overall URL view |
+| handling | one page in SQL Workshop | own application in a pop-up window (Launchpad → Development → REST, next to SQL, Data Modeler, Liquibase, JSON, Charts, Scheduling, JavaScript, Monitoring, Administration), one session per schema, guided tours per area and schema |
+
+Without giving up the hardening: maintain REST modules with scripts, or use a
+separate maintenance ORDS instance (section 3.1a).
+
+The old tree view as a query (as a DBA; for the own schema use the
+`USER_ORDS_*` views without the schema join):
+
+```sql
+select s.parsing_schema, s.pattern schema_alias,
+       m.name module_name, m.status,
+       '/' || s.pattern || m.uri_prefix || t.uri_template  url_path,
+       h.method, h.source_type,
+       case when exists (select 1 from ords_metadata.dba_ords_privilege_modules pm
+                          where pm.module_id = m.id) then 'privilege' else '-' end protected
+  from ords_metadata.dba_ords_schemas s
+  join ords_metadata.dba_ords_modules   m on m.schema_id   = s.id
+  join ords_metadata.dba_ords_templates t on t.module_id   = m.id
+  join ords_metadata.dba_ords_handlers  h on h.template_id = t.id
+ where s.parsing_schema = '<SCHEMA>'
+ order by m.name, t.uri_template, h.method;
+```
+
+(`protected` checks only the module privilege, not pattern privileges –
+see section 4 for the full check.)
+
 **What does not change:** the REST services themselves. Existing modules keep
 running, ORDS still serves them, the PL/SQL API is unchanged. Only the
 **graphical editor in APEX** is gone.
@@ -246,6 +286,13 @@ host. The *Configure* button only shows / changes the ORDS schema attributes
 (enable, alias, "Authorization Required for Metadata Access" =
 `auto_rest_auth`) – it is no required step, *Cancel* is fine; switch the
 metadata authorization **on** while there (section 4).
+
+Database Actions starts a **guided tour** (numbered pop-ups with *Next*)
+the first time each area is opened (REST overview, modules, worksheet …),
+and again for every other schema. Observed at the customer 2026-12-02: no
+global "off" was found; clicking each tour through to the end stops it for
+that area. Annoying, but harmless – the cards behind it are worth a look
+(*Module Security* shows how many published modules have no privilege).
 
 **Pitfall – "Invalid schema name" on the APEX tile** (**confirmed (live)**
 2026-12-02): the page process `init schema list collection` reads **every**
