@@ -438,6 +438,37 @@ From the customer upgrade, generic:
    - check for invalid objects.
 4. **Rollback before the clean-up:** switch the links back – but only as long as the database part was not upgraded (`apexins.sql` / ORDS repository are one-way – a database backup is needed before).
 
+**The second version on the same host** (one ORDS per database, section 1)
+– seen live at a customer 2026-12-02: two PDBs behind one web tier, one
+staying on APEX 24.2 (`/i/`), the other upgraded to APEX 26.2.2 with ORDS
+26.3.2 (own prefix). Each side is upgraded and patched on its own; per pair
+only ORDS ≥ APEX must hold.
+
+- **Pitfall – the image prefix of the other version:** `@apexins.sql … /i/`
+  is easily copied from an example. In the second database the APEX pages
+  then load the images of the **other** APEX release (wrong CSS / JS, broken
+  pages). Use the prefix of this instance (`/i_2/` here; any name works as
+  long as database and web tier match).
+- **Fix without a reinstall** (as SYS in the PDB of that instance):
+
+  ```sql
+  begin
+    apex_instance_admin.set_parameter('IMAGE_PREFIX', '/i_2/');
+    commit;
+  end;
+  /
+
+  select apex_instance_admin.get_parameter('IMAGE_PREFIX') from dual;
+  ```
+
+  The alternative `reset_image_prefix.sql` still exists in 26.2, in the
+  **`utilities/`** directory of the APEX zip (not next to `apexins.sql`); it
+  calls the same parameter, re-creates the APEX global and purges the page
+  cache. After the API call restart that ORDS instance (page cache) and
+  reload in the browser; the network tab must show `/i_2/…` without 404.
+- Check per database before every APEX upgrade or patch which prefix it
+  uses, and never copy images into the directory of the other instance.
+
 ---
 
 ## 7. Operations and pitfalls
