@@ -339,6 +339,37 @@ WebLogic-deployed ORDS at a customer; verify
   `06-patch-ords.sh` done 2026-11-18 – APEX 26.2.1, ORDS 26.3.1); `clone_check` / `backup_config` (ORDS config +
   wallet) / `cve_inventory` for IC / SQLcl / ORDS / APEX; move `rcu_repository_check` etc. to `ihw_sqlplus`;
   the 8 `_run_root` copies in `09-Install` to the lib `ihw_run_root`.
+- [ ] **ORDS / APEX security check – REST exposure + pool wallet** (idea
+  2026-12-02; facts read from the ORDS 26.3.1 installer SQL):
+  - **Not via the pool user:** `ords config get --secret db.password` would
+    give the `ORDS_PUBLIC_USER` password, but `USER_ORDS_*` filter on
+    `CURRENT_USER` (the pool user owns no modules → always 0 rows = false
+    "all protected"), `ALL_ORDS_*` need `SELECT_CATALOG_ROLE`, `DBA_ORDS_*`
+    are not granted to the runtime user; and a collector must not handle that
+    secret (proxy into every REST-enabled schema). Live check on the test host
+    what `ORDS_PUBLIC_USER` really sees (`ORDS_RUNTIME_ROLE` grants are dynamic).
+  - **Step 1:** SQL file for the DBA, output into the collection, evaluated by
+    the ORDS / APEX analysis: published modules without a privilege and
+    without a matching privilege pattern (`DBA_ORDS_MODULES` /
+    `DBA_ORDS_PRIVILEGE_MODULES` / `DBA_ORDS_PRIVILEGE_MAPPINGS`, pattern match
+    only approximate → WARN with list, some modules are public on purpose);
+    AutoREST schemas with `auto_rest_auth = 'N'` (`DBA_ORDS_SCHEMAS`, open
+    `metadata-catalog`); AutoREST objects with `auto_rest_auth = 'N'`
+    (`DBA_ORDS_ENABLED_OBJECTS`); `proxy_users` of `ORDS_PUBLIC_USER` /
+    `APEX_PUBLIC_USER`; logon hosts of both users from `unified_audit_trail`;
+    APEX version from `apex_release` / `apex_patches` (granted to PUBLIC) vs.
+    the `/i/` images version.
+  - **Step 2:** own read-only DB user (`create session` + `select` on the five
+    `ORDS_METADATA.DBA_ORDS_*` views) – together with the DB monitor user of
+    11-wlsmon.
+  - **Wallet file rights** (`databases/<pool>/wallet/cwallet.sso` = auto-login
+    wallet, only obfuscated – whoever reads it has the pool password): collector
+    `namei -l` / `icacls` of the whole path, FAIL when "other" / `Users` can
+    read (test host: file `644`, protected only by the `700` config
+    directory; Tomcat setups with umask 022 typically readable by every local
+    user). DB side as recommendation: logons of the pool users only from the
+    application server (`tcp.invited_nodes`, logon trigger, audit).
+  - Fits `12-APEX-Ords/07-check-ords-apex-security.sh` (item above).
 - [ ] **ORDS follow-ups from the Oracle Skills comparison (2026-11-17,
   [ords_architecture.md](80-FMW-Architecture/ords_architecture.md) §8 / §11):**
   - Nginx rate limit for `/ords/` (`limit_req_zone` / `limit_req`, status
