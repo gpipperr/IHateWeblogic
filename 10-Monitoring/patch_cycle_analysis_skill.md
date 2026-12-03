@@ -86,6 +86,12 @@ Inputs: `cycle.info` (cycle id, URL), the current
      (KB694158 WLS PSU post-install, KB559857 OHS post-install, PNEWS2138 ADF)
    - for each patch: "README from the **ZIP**" when the portal text was a
      placeholder before (e.g. 39988381 in Sep 2026)
+   - **platform availability per patch** (since CSPU Dec 2026, after the
+     Nov 2026 gap): for every platform patch one line per platform in use
+     (Linux x86-64 226P, Microsoft Windows x64 233P) – "file on MOS: yes / no
+     / not yet"; search MOS for a KB "... not available for Windows" naming
+     a fallback patch; re-check every entry of the Windows exception list
+     (below) – drop it once the Windows file exists
    Ask the user before writing when the cycle has no FMW rows at all
    (possible for a CSPU) – then the result is a short "nothing to do" note.
 
@@ -106,6 +112,10 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
    the test host directly (`opatch lspatches`, conf).
 4. **Ask** the open questions interactively (one block, numbered) – e.g.
    superseded one-offs, platform variants, components present or not.
+   For a **Windows** home always ask for the MOS platform list of every
+   platform patch (screenshot of the patch search is enough) before the
+   patch table is final – the KA1182 table does not say whether a Windows
+   file exists.
 5. **Write the results:**
    - analysis README: header (cycle, sources, roles), 1 check / 1a
      inventory, 2 patch list, 3a README facts, 6 order of work, 7 open
@@ -145,6 +155,20 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
   infrastructure bundles are required whenever only the WLS SPB is applied.
 - Platform: Generic vs Linux x86-64 vs Microsoft Windows x64 – check every
   platform patch for each platform in use (Windows Reports Builder).
+- **Windows lags behind or never comes (CSPU Nov 2026):** the Forms /
+  Reports 12.2.1.19 QPRs 39888613 / 39600813 existed only for AIX / Solaris /
+  Linux; MOS KB933265 tells Windows homes to install the previous stable QPRs
+  (Forms 38744525, Reports 38787322) until the Windows build is out. LIBDMS2
+  38098858 / LIBIAU 38832179 are Linux only. A Windows customer cookbook built
+  from the Linux list silently drops such rows and the fallback is forgotten
+  (seen live: Reports fallback missing after the run). Rules: per platform
+  patch record Linux and Windows availability separately; a missing Windows
+  file is **not** "not needed" – name the fallback patch and check it with
+  `opatch lspatches`; the fallback can supersede an installed one-off (38787322
+  rolls back 36733905 – same CVE fix), say so in the cookbook; keep the
+  Windows exception list of the customer patch analysis
+  (`rules/patch_windows_na.txt`: patch;fallback;reason with date) in step with
+  the cycle.
 - Java: the target is the **alert** build when an alert follows the CPU; the
   ZIP name of "JDK latest" patches never changes – check the version inside.
 - Bundled JDK (`oracle_common/jdk`) and FMW DBCLIENT are only updated by
