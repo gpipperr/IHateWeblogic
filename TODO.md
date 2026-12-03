@@ -240,6 +240,14 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 ## Scripts
 
+- [ ] **Audit temp jars `component_event.xlf*.jar` in `java.io.tmpdir`** (found 2026-12-03 on a
+  Windows customer host, `%TEMP%`, a few per domain restart; cause and cleanup in
+  [weblogic_middleware_architecture.md §7](80-FMW-Architecture/weblogic_middleware_architecture.md#temporary-files-outside-the-domain-javaiotmpdir)):
+  collectors (`collect_fmw_env.sh` / `.ps1`) record count, size and oldest date of these files in the
+  temp directory of the domain user -> INFO in the environment analysis above a threshold (e.g. 100 files);
+  `clean_domain_tmp.sh` (and a Windows variant) optionally deletes them with the domain stopped; check on
+  12.2.1.4 that the same class writes them.
+
 - [ ] **Reports multicast scan – open points** (done 2026-11-27:
   `02-Checks/reports_network_scan.sh` extended – every `rwnetwork.conf` via
   `find`, REP-56040 / REP-50600 in the server logs, `--set-port N --apply`;

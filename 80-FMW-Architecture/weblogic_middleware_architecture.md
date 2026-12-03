@@ -511,6 +511,39 @@ Log families:
 - ADR (`D/diag/`, `~/oradiag_*`) – incidents of native code (`frmweb`,
   `rwserver` engines, tools).
 
+### Temporary files outside the domain (`java.io.tmpdir`)
+
+Not every file a domain writes lives under `D` or `O`. The audit framework
+(OPSS / IAU) writes its message catalogs into the JVM temp directory:
+
+- `component_event.xlf<random number>.jar` – created by
+  `oracle.security.audit.config.dynamic.jaxb.XmlUtil` (in the client jars under
+  `O/oracle_common/modules/clients/`) when a JVM loads the audit event
+  definitions of the components: `File.createTempFile("component_event.xlf", ".jar")`
+  with `deleteOnExit()`. (**confirmed (code)** on the 14c test host 2026-12-03;
+  12.2.1.4 not checked, same framework)
+- Where: `java.io.tmpdir` of the JVM – Linux `/tmp` (unless set otherwise),
+  Windows `%TEMP%` of the user that starts the domain.
+- `deleteOnExit` works only when the JVM ends cleanly. A hard stop (killed
+  process, closed console window) leaves the files behind; on **Windows** the
+  delete also fails silently while a class loader still holds the jar open.
+  Result: a few files per domain restart pile up. (**confirmed (live)** on a
+  Windows customer host 2026-12-03, `%TEMP%`, several files per restart; the
+  Linux test host has none – Linux can delete a file that is still open)
+- The files are harmless. Delete them with the domain stopped, or only the
+  older ones (locked files are skipped):
+
+```powershell
+Get-ChildItem "$env:TEMP\component_event.xlf*.jar" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-1) } | Remove-Item -ErrorAction SilentlyContinue
+```
+
+```bash
+find /tmp -maxdepth 1 -name 'component_event.xlf*.jar' -mtime +1 -delete
+```
+
+[`clean_domain_tmp.sh`](#deleting-the-rebuildable-files) does not touch
+`java.io.tmpdir` – it only empties `servers/*/tmp` and `cache`.
+
 ---
 
 ## 7a. What a patch changes – Oracle Home, Domain Home, swapped home
