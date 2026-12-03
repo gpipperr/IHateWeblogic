@@ -100,7 +100,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-03.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -251,6 +251,11 @@ foreach ($line in Get-Content -LiteralPath $Csv) {
         Step = $f[4].Trim(); Desc = $f[5].Trim(); Sub = $f[6].Trim(); Sha = $f[7].Trim(); Aru = $f[8].Trim()
     }
     if ($r.Nr -notmatch '^\d+$') { local-warn "skipped line (no patch number): $line"; continue }
+    # exactly 9 columns with a ";" in the description also shifts: the rest of
+    # the description lands in dir (customer CSV 2026-12-03) - check the formats
+    if ($r.Sub -and ($r.Sub -notmatch '^[A-Za-z0-9._/\\-]+$' -or $r.Sub -match '\.\.')) { local-fail "skipped line (dir is not a plain relative path - ';' in the description?): $line"; continue }
+    if ($r.Sha -and $r.Sha -notmatch '^[0-9A-Fa-f]{64}$') { local-fail "skipped line (sha256 is not 64 hex characters - columns shifted?): $line"; continue }
+    if ($r.Aru -and $r.Aru -notmatch '^\d+$') { local-fail "skipped line (aru is not a number - columns shifted?): $line"; continue }
     if (-not $r.Req) { $r.Req = "yes" }
     if (-not $r.Sub) { $r.Sub = $r.Nr }
     if ($only_list.Count  -gt 0 -and ($only_list  -notcontains $r.Nr))   { continue }

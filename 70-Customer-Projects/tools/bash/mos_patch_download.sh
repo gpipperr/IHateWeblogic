@@ -49,7 +49,7 @@
 # =============================================================================
 set -u
 umask 022
-VERSION="2026-11-17.1"   # bump on every change
+VERSION="2026-12-03.1"   # bump on every change
 
 CSV=""; DIR=""; JAR=""; MOS_USER="${MOS_USER:-}"; ALL=false; ONLY=""; APPLY=false
 JAVA_BIN=""; PROXY=""; LANG_CODE="4L"; RETRIES=3; STEPS=""; PWD_STDIN=false
@@ -153,6 +153,17 @@ while IFS= read -r _line || [ -n "$_line" ]; do
     [ "${#_semi}" -le 8 ] || { fail "skipped line (more than 9 columns – ';' in a field?): $_line"; continue; }
     IFS=';' read -r _nr _plat _re _req _step _desc _dir _sha _aru <<< "$_line"
     [[ "$_nr" =~ ^[0-9]+$ ]] || { warn "skipped line (no patch number): $_line"; continue; }
+    # exactly 9 columns with a ";" in the description also shifts: the rest of
+    # the description lands in dir (customer CSV 2026-12-03) - check the formats
+    if [ -n "$_dir" ] && { ! [[ "$_dir" =~ ^[A-Za-z0-9._/-]+$ ]] || [[ "$_dir" == *..* ]]; }; then
+        fail "skipped line (dir is not a plain relative path – ';' in the description?): $_line"; continue
+    fi
+    if [ -n "$_sha" ] && ! [[ "$_sha" =~ ^[0-9A-Fa-f]{64}$ ]]; then
+        fail "skipped line (sha256 is not 64 hex characters – columns shifted?): $_line"; continue
+    fi
+    if [ -n "$_aru" ] && ! [[ "$_aru" =~ ^[0-9]+$ ]]; then
+        fail "skipped line (aru is not a number – columns shifted?): $_line"; continue
+    fi
     if [ -n "$ONLY" ] && [[ "$ONLY" != *",$_nr,"* ]]; then continue; fi
     if [ -n "$STEPS" ] && [[ "$STEPS" != *",$_step,"* ]]; then continue; fi
     if [ "${_req:-yes}" != "yes" ] && ! $ALL && [ -z "$ONLY" ] && [ -z "$STEPS" ]; then

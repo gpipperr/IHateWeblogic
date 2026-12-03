@@ -266,7 +266,14 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
     signals on Windows - the collector counts "is terminating due to signal")?
     Then extend the pattern; also the `PATH` check (jvm.dll);
   - `collect_ords_apex.ps1`: ORDS as NSSM / WinSW service (parent chain
-    java -> cmd -> nssm), Windows Firewall rules;
+    java -> cmd -> nssm), Windows Firewall rules; NSSM services hide the
+    real program (2026-12-03, customer: nginx as NSSM 2.24 service,
+    `Win32_Service.PathName` = nssm.exe only) – read
+    `HKLM\SYSTEM\CurrentControlSet\Services\<svc>\Parameters`
+    (`Application`, `AppDirectory`, `AppParameters`) for every service whose
+    PathName ends in nssm.exe, report the service account (LocalSystem =
+    hardening WARN) and resolve links in the application path (nginx /
+    Tomcat / JDK installed as versioned folders behind a link);
   - `fmw_patch_env.ps1`: 8.3 short names (`MIDDLE~1`) resolved to the long
     path (tested on Linux only);
   - CIM / registry / event log / IIS / ACL parts of collector and export.
