@@ -272,6 +272,24 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
   - CIM / registry / event log / IIS / ACL parts of collector and export.
   Also open: MOS search pattern for the top frames (`ifz*` / `kgh*` + call
   stack signature) in the analysis text.
+- [ ] **Collectors: record the outbound proxy** (2026-12-03, customer run: the
+  browser downloads through an auto-config / PAC proxy, PowerShell and
+  `curl.exe` fail with "connection closed"). The collectors should write the
+  proxy the server really uses, so the cookbooks can be built with the right
+  download path (`-Proxy` vs. browser / `-Zip`) from the start:
+  - Windows (`collect_fmw_env.ps1` / `collect_ords_apex.ps1`):
+    `[System.Net.WebRequest]::GetSystemWebProxy().GetProxy('https://download.oracle.com')`
+    (and for `github.com`, `updates.oracle.com`) – returns the proxy URI
+    resolved from the PAC file, or the target URL itself = no proxy; plus
+    `netsh winhttp show proxy` and the `AutoConfigURL` / `ProxyServer` values
+    under `HKCU\...\Internet Settings`;
+  - Linux (`collect_fmw_env.sh` / `collect_ords_apex.sh`): `http(s)_proxy` /
+    `no_proxy` of the oracle user, `/etc/dnf/dnf.conf` `proxy=`;
+  - optional reachability test without download (`curl -I`, short timeout)
+    for download.oracle.com / updates.oracle.com / github.com;
+  - analysis: one line "outbound: direct / proxy <host:port> / none" and the
+    hint for the cookbook (getMOSPatch passes host:port only – a proxy with
+    Windows authentication needs the browser download).
 - [ ] **ORDS / APEX collector – open points** (`collect_ords_apex.sh` /
   `.ps1` 2026-11-27.1, tested on the test host standalone ORDS 26.3.1 +
   fakes; a Windows Tomcat 9 / Procrun ORDS at a customer 2026-11-30): a
