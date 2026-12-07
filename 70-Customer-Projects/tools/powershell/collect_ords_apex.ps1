@@ -41,7 +41,9 @@
   Collect the ORDS / APEX state of a Windows host (read-only, masked).
 
 .PARAMETER OutBase
-  Base directory of the output (default: $env:TEMP).
+  Output directory (default: 'out' next to the script, created when missing;
+  inside a git work tree the TEMP directory of the user). A directory given
+  here is created when it does not exist. The script prints the directory.
 
 .PARAMETER NoExec
   Do not run the ORDS program (files only).
@@ -71,7 +73,7 @@
 #>
 [CmdletBinding()]
 param(
-    [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
+    [string] $OutBase = "",
     [switch] $NoExec,
     [int] $LogDays = 7,
     [string[]] $Ords = @(),
@@ -82,7 +84,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.7"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -91,7 +93,7 @@ if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing 
 . $lib
 $host_name = [Environment]::MachineName
 $ts        = Get-Date -Format "yyyyMMdd_HHmmss"
-try { $OutBase = (Resolve-Path -LiteralPath $OutBase -ErrorAction Stop).Path } catch { Write-Host "Output directory does not exist: $OutBase" -ForegroundColor Red; exit 2 }
+$OutBase = ihwt-outbase $OutBase $PSBoundParameters.ContainsKey("OutBase") $PSScriptRoot; if (-not $OutBase) { exit 2 }
 $NAME = "ords_collect_{0}_{1}" -f $host_name, $ts
 $OUT  = Join-Path $OutBase $NAME
 if (-not (ihwt-git-guard $OutBase "$NAME.zip")) { exit 2 }

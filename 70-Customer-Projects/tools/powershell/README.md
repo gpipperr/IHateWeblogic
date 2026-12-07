@@ -92,12 +92,29 @@ Since 2026-12-07.1 a call **without parameters** collects everything: inventory 
 .\collect_fmw_env.ps1 -OracleHome D:\Oracle\Middleware\Oracle_Home -DomainHome D:\Oracle\user_projects\domains\fr_domain
 .\collect_fmw_env.ps1 -Quick                           # without opatch lsinventory -details / -bugs_fixed
 .\collect_fmw_env.ps1 -NoLogs                          # without error lines of the server logs + Windows event log
-.\collect_fmw_env.ps1 -OutBase D:\temp                 # default: $env:TEMP
+.\collect_fmw_env.ps1 -OutBase D:\temp                 # default: out\ next to the script
 .\collect_fmw_env.ps1 -NoEncrypt                       # plain ZIP (still masked)
 .\collect_fmw_env.ps1 -RwAuth rwadmin                  # Reports monitor user: password asked hidden
 .\collect_fmw_env.ps1 -NoRwAuth                        # never ask - test the web commands without login
 .\collect_fmw_env.ps1 -NoLoad                          # no load profile (default: last 90 days, -LoadDays N)
 ```
+
+**Where the output goes** (tools since 2026-12-07.6, all scripts with `-OutBase`:
+`collect_fmw_env.ps1`, `export_forms_reports_conf.ps1`, `collect_ords_apex.ps1`,
+`java_check_fmw.ps1`, `reports_network_scan_fmw.ps1`):
+
+| Call | Output directory |
+|---|---|
+| without `-OutBase` | `out\` next to the script, created when it does not exist |
+| without `-OutBase`, the script lies in a git work tree or `out\` cannot be written | the `%TEMP%` of the user |
+| `-OutBase DIR` | `DIR`, created when it does not exist; exit 2 when it cannot be created or written |
+
+Every script prints the line `Output directory: <path> (<why>)` at the start. Reason
+for the change: in a remote desktop session `%TEMP%` is a numbered sub directory
+(`...\AppData\Local\Temp\2`) that is hard to find and is emptied at logoff, and a
+directory given with `-OutBase` that did not exist ended the run (reported from a
+customer run on 2026-12-07). The new behaviour has run with PowerShell 7 on Linux
+only, not yet on Windows.
 
 Since 2026-11-16.3 the collector collects the **state** only; the
 configuration files are in the export (the PowerShell export follows). The
@@ -256,7 +273,7 @@ powershell.exe -ExecutionPolicy Bypass -File .\java_check_fmw.ps1
   or the `java.exe` / `jvm.dll` path of the command line); the JVM of the
   running `rwserver.exe` / `frmweb.exe` comes from its loaded `jvm.dll`
   (`Get-Process .Modules`).
-- Exit 0 = ok, 1 = warnings, 2 = failures; log in `%TEMP%`
+- Exit 0 = ok, 1 = warnings, 2 = failures; log in `out\` next to the script
   (`-OutBase`).
 - **Tested** with pwsh 7 on the Linux test host (same result as the bash
   tool, also against a broken setup in a scratch copy); on Windows Server:
@@ -325,7 +342,7 @@ powershell.exe -ExecutionPolicy Bypass -File .\collect_ords_apex.ps1
 
 | Parameter | Meaning |
 |---|---|
-| `-OutBase DIR` | base directory of the output (default `%TEMP%`) |
+| `-OutBase DIR` | base directory of the output (default `out\` next to the script, see "Where the output goes") |
 | `-NoExec` | do not run the ORDS program (`ords.cmd` / `java -jar ords.war`: `--version`, `config list --include-defaults`, `config user list`, timeout 90 s, skipped below 512 MB free memory) |
 | `-LogDays N` | days of logs to aggregate (default 7) |
 | `-Ords DIR` | more ORDS homes / config directories (repeatable) |
@@ -379,7 +396,7 @@ powershell.exe -ExecutionPolicy Bypass -File .\reports_network_scan_fmw.ps1
   - scan: the environment of `DOMAIN_HOME\reports\bin\reports.cmd` (or `.bat`), read once through a small temporary `.cmd` (`call reports.cmd` + `set`), then `oracle_common\jdk\bin\java.exe … DiagServerLocator -findAll` per port with `COMPONENT_CONFIG_PATH` = temp dir;
   - `-Apply` keeps the line ends of every file.
 - Parameters: `-OracleHome`, `-DomainHome`, `-OutBase`, `-Ports`, `-Port`, `-Timeout`, `-Listen`, `-NoScan`, `-LogDays`, `-SetPort`, `-Apply`, `-Force`.
-- Exit 0 / 1 / 2, log in `%TEMP%`.
+- Exit 0 / 1 / 2, log in `out\` next to the script.
 - **Tested** 2026-11-27 with pwsh 7.7 on the Linux test host (`reports.sh` instead of `reports.cmd`): the same file list, scan and log result as the bash tool; `-Apply` in a scratch copy (CRLF kept). On Windows Server: open (`reports.cmd` environment, firewall rules, UdpClient).
 
 ## fmw_patch_env.ps1

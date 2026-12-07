@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-07.4"
+IHWT_LIB_VERSION="2026-12-07.5"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -865,11 +865,55 @@ ihwt_outbound_proxy() {
     printf 'summary;%s\n' "${hits:-none found (environment, profiles, dnf / yum / wget / curl / git, Java) - a transparent proxy or a firewall rule is not visible from the host}"
 }
 
+# ihwt_nginx_error_top DIR... - the error logs of Nginx in these directories, last
+# IHWT_NGX_ERR_DAYS days (default 14): lines per level and the 10 most frequent patterns of
+# the levels emerg / alert / crit / error / warn (2026-12-07.5). The live *error*.log and the
+# rotated files changed inside the period are read (.gz through zcat), at most the last
+# 64 MB of each. Pattern = the message without process / connection numbers, client, request,
+# host and without every quoted value (paths, URLs with parameters); only the upstream target
+# (scheme://host:port) stays - equal causes count as one, no request data leaves the host.
+ihwt_nginx_error_top() {
+    local d f days cut tmp sz
+    days="${IHWT_NGX_ERR_DAYS:-14}"; case "$days" in ''|*[!0-9]*|0) days=14 ;; esac
+    cut="$(date -d "-$days days" '+%Y/%m/%d %H:%M:%S' 2>/dev/null)"; [ -n "$cut" ] || return 0
+    tmp="$(mktemp 2>/dev/null)" || return 0
+    for d in "$@"; do
+        [ -d "$d" ] && [ -r "$d" ] && [ -x "$d" ] || continue
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if [ ! -r "$f" ]; then printf 'errors;%s;not readable as %s\n' "$f" "$(id -un)"; continue; fi
+            sz="$(stat -c %s "$f" 2>/dev/null)"; [ "${sz:-0}" -gt 67108864 ] && sz=67108864
+            { case "$f" in *.gz) zcat -- "$f" 2>/dev/null | tail -c 67108864 ;; *) tail -c 67108864 -- "$f" 2>/dev/null ;; esac; } |
+            awk -v cut="$cut" -v file="$f" -v days="$days" -v sz="${sz:-0}" -v out="$tmp" '
+                !/^[0-9][0-9][0-9][0-9]\/[0-9][0-9]\/[0-9][0-9] [0-9][0-9]:[0-9][0-9]:[0-9][0-9] \[[a-z]+\] / { next }
+                { ts=substr($0, 1, 19); if (ts < cut) next
+                  lv=$3; gsub(/[\[\]]/, "", lv); n++; lev[lv]++
+                  if (lv !~ /^(emerg|alert|crit|error|warn)$/) next
+                  m=$0; sub(/^[^\]]*\] /, "", m); sub(/^[0-9]+#[0-9]+: /, "", m); sub(/^\*[0-9]+ /, "", m)
+                  up=""; if (match(m, /upstream: "[a-z]+:\/\/[^\/"]+/)) { up=substr(m, RSTART + 11, RLENGTH - 11) }
+                  sub(/, client: .*$/, "", m); gsub(/"[^"]*"/, "\"...\"", m)
+                  gsub(/[A-Za-z]:[\\\/][^ ]+/, "<path>", m); m=gensub(/(^| )\/[^ \/]+\/[^ ]+/, "\\1<path>", "g", m)
+                  gsub(/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+(:[0-9]+)?/, "<ip>", m); gsub(/[0-9a-fA-F]{12,}/, "<id>", m)
+                  if (up != "") m=m " | upstream " up
+                  gsub(/;/, ",", m); if (length(m) > 220) m=substr(m, 1, 220) "..."
+                  gsub(/\//, "-", ts); print lv ";" ts ";" m >> out }
+                END { s=""; k=asorti(lev, o); for (i=1; i<=k; i++) s=s (s == "" ? "" : ",") o[i] "=" lev[o[i]]
+                      printf "errors;%s;days=%s;scanned_bytes=%s;lines=%d;levels=%s\n", file, days, sz, n, (s == "" ? "-" : s) }'
+        done < <(find "$d" -maxdepth 1 -type f -name '*error*' \( -name '*.log' -o -mtime "-$days" \) 2>/dev/null | sort | head -20)
+    done
+    awk -F';' '{ k=$1 ";" $3; for (i=4; i<=NF; i++) k=k ";" $i; c[k]++; if ($2 > l[k]) l[k]=$2 }
+        END { for (k in c) { i=index(k, ";"); printf "%d;%s;%s;%s\n", c[k], substr(k, 1, i-1), l[k], substr(k, i+1) } }' "$tmp" |
+        sort -t';' -k1,1nr -k4 | head -10 | sed 's/^/errtop;/'
+    rm -f -- "$tmp"
+}
+
 # Nginx log files and their rotation (2026-12-07.3). Linux: the rotation comes with the OS
 # package (logrotate) - this reports whether it is really there and running:
 #   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
 #          (or "logdir;<dir>;not readable as <user>")
 #   rotation;<logrotate|none>;<detail>
+#   errors;<file>;days=<n>;scanned_bytes=<n>;lines=<n>;levels=<level>=<n>,...   (2026-12-07.5)
+#   errtop;<count>;<level>;<last seen>;<pattern>     the 10 most frequent patterns
 # Read-only.
 ihwt_nginx_logs() {
     local f d dirs lr st det tm newest n
@@ -889,6 +933,7 @@ ihwt_nginx_logs() {
             "$(find "$d" -maxdepth 1 -type f -printf '%s %f\n' 2>/dev/null | sort -rn | head -1 | awk '{print $2 " " $1}')" \
             "$(find "$d" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.log-*' -o -name '*.log.[0-9]*' \) 2>/dev/null | wc -l)" "${n:--}"
     done
+    ihwt_nginx_error_top $dirs
     lr="$(grep -lE '/nginx' /etc/logrotate.d/* 2>/dev/null | head -1)"
     if [ -n "$lr" ]; then
         tm="$(systemctl is-active logrotate.timer 2>/dev/null)"

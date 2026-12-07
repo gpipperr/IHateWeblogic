@@ -44,7 +44,7 @@
 
 set -u
 umask 077
-VERSION="2026-11-30.2"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-07.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -70,7 +70,9 @@ export IHWT_ORDS_EXTRA
 
 HOST="$(hostname -s 2>/dev/null || hostname)"
 TS="$(date +%Y%m%d_%H%M%S)"
-OUTBASE="$(cd "$OUTBASE" 2>/dev/null && pwd)" || { printf 'Output directory does not exist\n' >&2; exit 2; }
+[ -d "$OUTBASE" ] || { mkdir -p -- "$OUTBASE" 2>/dev/null && printf 'Output directory created: %s\n' "$OUTBASE"; }
+OUTBASE="$(cd "$OUTBASE" 2>/dev/null && pwd)" || { printf 'Output directory cannot be created or entered: %s\n' "$OUTBASE" >&2; exit 2; }
+printf 'Output directory: %s\n' "$OUTBASE"
 NAME="ords_collect_${HOST}_${TS}"
 OUT="$OUTBASE/$NAME"
 ihwt_git_guard "$OUTBASE" "$NAME.zip" || exit 2

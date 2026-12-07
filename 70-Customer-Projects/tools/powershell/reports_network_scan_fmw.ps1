@@ -34,7 +34,9 @@
 .PARAMETER DomainHome
   WebLogic domain (default: domain-registry.xml, running WebLogic).
 .PARAMETER OutBase
-  Directory of the log file (default TEMP).
+  Output directory (default: 'out' next to the script, created when missing;
+  inside a git work tree the TEMP directory of the user). A directory given
+  here is created when it does not exist. The script prints the directory.
 .PARAMETER Ports
   Port range of the scan (default 14021-14030, Oracle's range).
 .PARAMETER Port
@@ -65,7 +67,7 @@
 param(
     [string] $OracleHome = $env:ORACLE_HOME,
     [string] $DomainHome = $env:DOMAIN_HOME,
-    [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
+    [string] $OutBase = "",
     [string] $Ports = "14021-14030",
     [int] $Port = 0,
     [int] $Timeout = 3,
@@ -79,12 +81,13 @@ param(
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
 if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing next to $PSCommandPath" -ForegroundColor Red; exit 2 }
 . $lib
+$OutBase = ihwt-outbase $OutBase $PSBoundParameters.ContainsKey("OutBase") $PSScriptRoot; if (-not $OutBase) { exit 2 }
 if ($Ports -notmatch '^(\d+)-(\d+)$') { Write-Host "-Ports A-B" -ForegroundColor Red; exit 2 }
 $P_FROM = [int]$Matches[1]; $P_TO = [int]$Matches[2]
 if ($SetPort -and ($SetPort -lt 1024 -or $SetPort -gt 65535)) { Write-Host "-SetPort: a port 1024-65535 (Oracle range for Reports: 14021-14030)" -ForegroundColor Red; exit 2 }

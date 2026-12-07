@@ -67,7 +67,7 @@ umask 077
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
 . "$_IHWT_DIR/ihw_tools_lib.sh" || { printf 'ihw_tools_lib.sh missing next to %s\n' "$0" >&2; exit 2; }
-VERSION="2026-12-07.1"   # bump on every change – shown in the report
+VERSION="2026-12-07.2"   # bump on every change – shown in the report
 
 OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"
 MASKED=false; FONTS=false; KEEP=false; MOVED=""; JAR_DIRS=()
@@ -95,7 +95,9 @@ warn() { printf '  WARN  %s\n' "$*"; WARNINGS+=("$*"); }
 WARNINGS=()
 
 # --- never into git -------------------------------------------------------------
-OUTBASE="$(cd "$OUTBASE" 2>/dev/null && pwd)" || { printf 'Output directory does not exist\n' >&2; exit 2; }
+[ -d "$OUTBASE" ] || { mkdir -p -- "$OUTBASE" 2>/dev/null && printf 'Output directory created: %s\n' "$OUTBASE"; }
+OUTBASE="$(cd "$OUTBASE" 2>/dev/null && pwd)" || { printf 'Output directory cannot be created or entered: %s\n' "$OUTBASE" >&2; exit 2; }
+printf 'Output directory: %s\n' "$OUTBASE"
 HOST="$(hostname -s 2>/dev/null || hostname)"
 TS="$(date +%Y%m%d_%H%M%S)"
 NAME="ihw_export_${HOST}_${TS}"

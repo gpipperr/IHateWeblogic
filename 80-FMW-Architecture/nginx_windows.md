@@ -424,7 +424,7 @@ that belong to this page:
 | Nginx patch facts | version, OpenSSL, date of the binary, who may write the directory | earlier versions |
 | Nginx feature directives | which directives are set that make an advisory relevant | 2026-12-07.2 |
 | Nginx service parameters | wrapper and its version, `Application`, `AppDirectory`, `AppParameters`, redirection of the console output, account, start mode, recovery, "points to a link". Values of environment variables are not printed. Since 2026-12-07.5 also who may write the wrapper program and its directory. | 2026-12-07.3 |
-| Nginx log files | size per log directory, live logs, rotated files, scheduled tasks with nginx in the action and whether they run under the service account. One summary line: `rotation;task`, `rotation;rotated files only` or `rotation;none` | 2026-12-07.3 |
+| Nginx log files | size per log directory, live logs, rotated files, scheduled tasks with nginx in the action and whether they run under the service account. One summary line: `rotation;task`, `rotation;rotated files only` or `rotation;none`. Since 2026-12-07.7 also the error log of the last 14 days: lines per level (`errors;...`) and the ten most frequent messages as patterns (`errtop;...`), without client address, request and file names. Not yet run on Windows | 2026-12-07.3 |
 
 The two blocks of 2026-12-07.3 and the addition of 2026-12-07.5 have been run
 with PowerShell 7 on Linux only, where the service block is empty. Their

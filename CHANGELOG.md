@@ -18,6 +18,21 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   the Reports Builder server); existing 12.2.1.x environments on Linux and Windows Server are
   analysed and get a patch recommendation. `09-Install/README.md` section 9 corrected to OL 9.
   Marker **open** added to the marker table of [80-FMW-Architecture/README.md](80-FMW-Architecture/README.md).
+- **Collector reads the Nginx error log** (bash 2026-12-07.6, PowerShell 2026-12-07.7): block
+  `Nginx log files` of `61_webserver.txt` now carries the lines per level of the last 14 days and
+  the ten most frequent messages as patterns (without client address, request and file names;
+  the upstream target stays), so a large `error.log` can be judged without asking for the file
+  ([tools/README.md](70-Customer-Projects/tools/README.md), [nginx_windows.md](80-FMW-Architecture/nginx_windows.md)
+  section 5). The patch report shows them as a table. Tested with a synthetic log on Linux, not
+  yet on Windows.
+- **Customer tools – the output directory is found again** (PowerShell lib 2026-12-07.6, collector
+  2026-12-07.6; bash collectors create a given directory). Reported from a customer run: without
+  `-OutBase` the files landed in the `%TEMP%` of the remote desktop session, and a directory given
+  with `-OutBase` had to exist. Now: without the parameter the Windows tools write to `out\` next
+  to the script (created; inside a git work tree `%TEMP%` as before), a given directory is created,
+  and every script prints `Output directory: <path>` at the start
+  ([tools/powershell/README.md](70-Customer-Projects/tools/powershell/README.md), "Where the output
+  goes"). Run with PowerShell 7 on Linux, not yet on Windows.
 - **Customer tools – a call without parameters collects everything** (collector / export
   2026-12-07.1, bash + PowerShell; reason: the tools are run by a colleague on the customer
   host, every option to explain is a source of incomplete collections):

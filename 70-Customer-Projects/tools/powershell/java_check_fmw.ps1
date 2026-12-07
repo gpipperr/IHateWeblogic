@@ -35,7 +35,9 @@
 .PARAMETER DomainHome
   WebLogic domain (default: domain-registry.xml, running WebLogic).
 .PARAMETER OutBase
-  Directory of the log file (default TEMP).
+  Output directory (default: 'out' next to the script, created when missing;
+  inside a git work tree the TEMP directory of the user). A directory given
+  here is created when it does not exist. The script prints the directory.
 .EXAMPLE
   powershell.exe -ExecutionPolicy Bypass -File .\java_check_fmw.ps1
 .NOTES
@@ -46,17 +48,18 @@
 param(
     [string] $OracleHome = $env:ORACLE_HOME,
     [string] $DomainHome = $env:DOMAIN_HOME,
-    [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
+    [string] $OutBase = "",
     [switch] $Version,
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-07.2"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
 if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing next to $PSCommandPath" -ForegroundColor Red; exit 2 }
 . $lib
+$OutBase = ihwt-outbase $OutBase $PSBoundParameters.ContainsKey("OutBase") $PSScriptRoot; if (-not $OutBase) { exit 2 }
 
 $LOG = Join-Path $OutBase ("java_check_{0}_{1}.log" -f [Environment]::MachineName, (Get-Date -Format "yyyyMMdd_HHmmss"))
 try { ihwt-write-file $LOG @() } catch { $LOG = "" }

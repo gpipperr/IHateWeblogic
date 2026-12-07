@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.5"
+$IHWT_PS_LIB_VERSION = "2026-12-07.7"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -150,6 +150,49 @@ function ihwt-procs {
                                CommandLine = $Matches[5]; ExecutablePath = $exe; CreationDate = $st
                                WorkingSetSize = [long]$Matches[3] * 1024; PrivatePageCount = [long]0 }
         } })
+}
+
+#------------------------------------------------------------------------------
+# Output directory of a tool (2026-12-07.6)
+#   ihwt-outbase GIVEN EXPLICIT SCRIPTDIR -> full path, "" when it cannot be used
+#   -OutBase given : that directory, created when it does not exist
+#   not given      : "out" next to the script (created); inside a git work tree
+#                    or when it cannot be written: the TEMP of the user
+#   Says on the console where the output goes - a TEMP of a remote desktop
+#   session (...\Temp\2) is hard to find afterwards and is emptied at logoff.
+#------------------------------------------------------------------------------
+function ihwt-outbase {
+    param([string] $Given, [bool] $Explicit, [string] $ScriptDir)
+    $why = ""; $dir = ""
+    if ($Explicit -and $Given) { $dir = $Given; $why = "-OutBase" }
+    else {
+        $ingit = $false
+        if ($ScriptDir -and (Get-Command git -ErrorAction SilentlyContinue)) {
+            $null = (& git -C $ScriptDir rev-parse --show-toplevel 2>$null); if ($LASTEXITCODE -eq 0) { $ingit = $true }
+        }
+        if ($ScriptDir -and -not $ingit) { $dir = Join-Path $ScriptDir "out"; $why = "default: 'out' next to the script" }
+    }
+    if ($dir) {
+        try {
+            if (-not (Test-Path -LiteralPath $dir -PathType Container)) {
+                New-Item -ItemType Directory -Path $dir -Force -ErrorAction Stop | Out-Null
+                if (Test-Path -LiteralPath $dir -PathType Container) { Write-Host "Output directory created: $dir" }
+            }
+            $probe = Join-Path $dir (".ihwt_write_test_{0}" -f $PID)
+            [IO.File]::WriteAllText($probe, "x"); Remove-Item -LiteralPath $probe -Force -ErrorAction SilentlyContinue
+            $dir = (Resolve-Path -LiteralPath $dir -ErrorAction Stop).Path
+        } catch {
+            if ($Explicit) { Write-Host "Output directory cannot be created or written: $dir - $($_.Exception.Message)" -ForegroundColor Red; return "" }
+            Write-Host "Cannot write to $dir - using the TEMP directory of this user instead" -ForegroundColor Yellow
+            $dir = ""
+        }
+    }
+    if (-not $dir) {
+        $dir = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }); $why = "TEMP of this user - use -OutBase DIR for a fixed place"
+        try { $dir = (Resolve-Path -LiteralPath $dir -ErrorAction Stop).Path } catch { Write-Host "Output directory does not exist: $dir" -ForegroundColor Red; return "" }
+    }
+    Write-Host "Output directory: $dir ($why)"
+    return $dir
 }
 
 #------------------------------------------------------------------------------
@@ -947,6 +990,66 @@ function ihwt-outbound-proxy {
     return ($res -join "`n")
 }
 
+# ihwt-nginx-error-pattern MESSAGE - one line of the Nginx error log (without time and level)
+# -> its pattern: process / connection numbers, client, request, host and every quoted
+# value (paths, URLs with parameters) are removed, only the upstream target (scheme://host:port)
+# stays. So equal causes count as one and no request data leaves the host. (2026-12-07.7)
+function ihwt-nginx-error-pattern {
+    param([string] $Msg)
+    $m = $Msg -replace '^\d+#\d+: ', '' -replace '^\*\d+ ', ''
+    $up = ""; if ($m -match 'upstream: "([a-z]+://[^/"]+)') { $up = $Matches[1] }
+    $m = $m -replace ', client: .*$', ''
+    $m = $m -replace '"[^"]*"', '"..."'
+    $m = $m -replace '[A-Za-z]:[\\/]\S+', '<path>' -replace '(^|\s)/[^\s/]+/\S+', '$1<path>'
+    $m = $m -replace '\b\d{1,3}(\.\d{1,3}){3}(:\d+)?\b', '<ip>'
+    $m = $m -replace '\b[0-9a-fA-F]{12,}\b', '<id>'
+    if ($up) { $m = "$m | upstream $up" }
+    $m = ($m -replace ';', ',').Trim()
+    if ($m.Length -gt 220) { $m = $m.Substring(0, 220) + "..." }
+    return $m
+}
+# ihwt-nginx-error-top FILES [DAYS] - the error logs of Nginx, last DAYS days (default 14,
+# IHWT_NGX_ERR_DAYS): lines per level and the 10 most frequent patterns of the levels
+# emerg / alert / crit / error / warn. A file larger than 64 MB is read from its end only.
+# Read-only; the file is opened shared (Nginx keeps writing).
+function ihwt-nginx-error-top {
+    param($Files, [int] $Days = 0)
+    if ($Days -le 0) { $Days = 14; if ("$env:IHWT_NGX_ERR_DAYS" -match '^\d+$' -and [int]$env:IHWT_NGX_ERR_DAYS -gt 0) { $Days = [int]$env:IHWT_NGX_ERR_DAYS } }
+    $res = New-Object System.Collections.Generic.List[string]
+    $cut = (Get-Date).AddDays(-$Days).ToString('yyyy\/MM\/dd HH\:mm\:ss', [Globalization.CultureInfo]::InvariantCulture)
+    $top = @{}; $last = @{}; $max = 64MB
+    foreach ($f in @($Files)) {
+        if (-not $f) { continue }
+        $lev = @{}; $n = 0; $scan = [long]0
+        try {
+            $fs = New-Object IO.FileStream($f, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::ReadWrite)
+            try {
+                if ($fs.Length -gt $max) { [void]$fs.Seek(-$max, [IO.SeekOrigin]::End) }
+                $scan = $fs.Length - $fs.Position
+                $sr = New-Object IO.StreamReader($fs)
+                while ($null -ne ($l = $sr.ReadLine())) {
+                    if ($l.Length -lt 24 -or $l -notmatch '^(\d{4}/\d\d/\d\d \d\d:\d\d:\d\d) \[(\w+)\] (.*)$') { continue }
+                    $ts = $Matches[1]; $lv = $Matches[2]; $msg = $Matches[3]
+                    if ([string]::CompareOrdinal($ts, $cut) -lt 0) { continue }
+                    $n++
+                    if ($lev.ContainsKey($lv)) { $lev[$lv]++ } else { $lev[$lv] = 1 }
+                    if ($lv -notmatch '^(emerg|alert|crit|error|warn)$') { continue }
+                    $k = "$lv;" + (ihwt-nginx-error-pattern $msg)
+                    if ($top.ContainsKey($k)) { $top[$k]++ } else { $top[$k] = 1 }
+                    $last[$k] = $ts
+                }
+            } finally { $fs.Dispose() }
+        } catch { $res.Add("errors;$f;not readable as $([Environment]::UserName)"); continue }
+        $lv_s = (@($lev.Keys | Sort-Object | ForEach-Object { "$_=$($lev[$_])" }) -join ',')
+        $res.Add(("errors;{0};days={1};scanned_bytes={2};lines={3};levels={4}" -f $f, $Days, $scan, $n, $(if ($lv_s) { $lv_s } else { "-" })))
+    }
+    foreach ($k in @($top.Keys | Sort-Object @{ Expression = { $top[$_] }; Descending = $true }, @{ Expression = { $_ } } | Select-Object -First 10)) {
+        $i = $k.IndexOf(';')
+        $res.Add(("errtop;{0};{1};{2};{3}" -f $top[$k], $k.Substring(0, $i), ($last[$k] -replace '/', '-'), $k.Substring($i + 1)))
+    }
+    return $res.ToArray()
+}
+
 # ihwt-nginx-logs INSTALLS FLAT [SERVICE_LINES] - Nginx log files and their rotation, "key;value"
 # lines, the keys of ihwt_nginx_logs (bash) (2026-12-07.3). Windows: nobody rotates by itself -
 # a scheduled task has to (tools/powershell/rotate_logs_nginx.ps1), and it must run under the
@@ -955,6 +1058,8 @@ function ihwt-outbound-proxy {
 #   file;<path>;<bytes>;<last write>                     the live *.log files
 #   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
 #   rotation;<task|rotated files only|logrotate|none>;<detail>
+#   errors;<file>;days=<n>;scanned_bytes=<n>;lines=<n>;levels=<level>=<n>,...   (2026-12-07.7)
+#   errtop;<count>;<level>;<last seen>;<pattern>          the 10 most frequent patterns
 function ihwt-nginx-logs {
     param($Installs, $Flat, $Svc = @())
     $res = New-Object System.Collections.Generic.List[string]
@@ -981,6 +1086,12 @@ function ihwt-nginx-logs {
             $res.Add(("file;{0};{1};{2}" -f $f.FullName, $f.Length, $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))); if ($f.Length -gt $biggest) { $biggest = $f.Length }
         }
     }
+    $errf = New-Object System.Collections.Generic.List[string]
+    foreach ($d in $dirs) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        foreach ($f in @(Get-ChildItem -LiteralPath $d -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '(?i)error' -and $_.Name -match '\.log$' -and $_.Name -notmatch $rot_re } | Sort-Object LastWriteTime -Descending | Select-Object -First 5)) { $errf.Add($f.FullName) }
+    }
+    foreach ($l in @(ihwt-nginx-error-top $errf.ToArray())) { $res.Add($l) }
     if ($IHWT_ON_WINDOWS) {
         $acct = ""; foreach ($l in @($Svc)) { if ($l -like 'account;*') { $acct = $l.Substring(8); break } }
         $ua = ($acct -split '[\\@]')[$(if ($acct -match '@') { 0 } else { -1 })]

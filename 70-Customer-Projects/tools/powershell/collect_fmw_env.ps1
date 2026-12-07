@@ -51,7 +51,9 @@
   Default: $env:DOMAIN_HOME, <OracleHome>\domain-registry.xml, running AdminServer.
 
 .PARAMETER OutBase
-  Base directory of the output (default: $env:TEMP).
+  Output directory (default: 'out' next to the script, created when missing;
+  inside a git work tree the TEMP directory of the user). A directory given
+  here is created when it does not exist. The script prints the directory.
 
 .PARAMETER Quick
   Without "opatch lsinventory -details" and "-bugs_fixed" (slow, large).
@@ -104,7 +106,7 @@
 param(
     [string] $OracleHome = $env:ORACLE_HOME,
     [string] $DomainHome = $env:DOMAIN_HOME,
-    [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
+    [string] $OutBase = "",
     [switch] $Quick,
     [switch] $NoLogs,
     # default since 2026-12-07 - accepted and ignored
@@ -121,7 +123,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.5"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.7"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -130,7 +132,7 @@ if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing 
 . $lib
 $host_name  = [Environment]::MachineName
 $ts         = Get-Date -Format "yyyyMMdd_HHmmss"
-try { $OutBase = (Resolve-Path -LiteralPath $OutBase -ErrorAction Stop).Path } catch { Write-Host "Output directory does not exist: $OutBase" -ForegroundColor Red; exit 2 }
+$OutBase = ihwt-outbase $OutBase $PSBoundParameters.ContainsKey("OutBase") $PSScriptRoot; if (-not $OutBase) { exit 2 }
 $NAME       = "fmw_collect_{0}_{1}" -f $host_name, $ts
 $OUT        = Join-Path $OutBase $NAME
 # customer data (host names, IPs, paths) never into a git work tree
