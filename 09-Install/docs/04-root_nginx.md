@@ -19,6 +19,10 @@ description: "Install Nginx as the only external entry point for Oracle Forms & 
 Install Nginx and generate a reverse proxy configuration that forwards external HTTPS requests
 to WebLogic managed servers (Forms, Reports, AdminServer).
 
+Background – role of Nginx, Linux package vs Windows build, who patches it, the security
+advisories of nginx.org and which directive makes them relevant:
+[nginx_architecture.md](../../80-FMW-Architecture/nginx_architecture.md).
+
 WebLogic listens **only on `127.0.0.1`** — Nginx is the sole external entry point.
 SSL termination happens at Nginx; WebLogic sees plain HTTP internally.
 

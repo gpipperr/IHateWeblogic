@@ -462,6 +462,13 @@ WebLogic-deployed ORDS at a customer; verify
 
 ## Monitoring (phase 9)
 
+- [ ] **Nginx version / directive check for library hosts and wlsmon** (background and the advisory tables:
+  [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md); done 2026-12-07 for customer hosts: collector block
+  "Nginx feature directives", patch report with the advisory list of nginx.org): a check under `02-Checks/`
+  (Linux package: open OS advisories for nginx / openssl + restart pending; own build: version against
+  `NGINX_VERSION_MIN_STABLE` / `_MAINLINE` of `oracle_software_version.conf`; directives per advisory via
+  `nginx -T`), the same as a status field of the wlsmon JSON (11-wlsmon is paused), and `server_tokens off` in
+  `nginx-wls.conf.template` (not set today).
 - [ ] **11-wlsmon – lightweight runtime monitor** (concept:
   [11-wlsmon/docs/01-wlsmon_concept.md](11-wlsmon/docs/01-wlsmon_concept.md);
   operations: [11-wlsmon/docs/04-wlsmon_operations.md](11-wlsmon/docs/04-wlsmon_operations.md)).

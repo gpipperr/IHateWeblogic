@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-07.1"
+IHWT_LIB_VERSION="2026-12-07.2"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -812,6 +812,46 @@ ihwt_dnf_cache_age() {
 
 # ihwt_epoch_of_pid PID - start time of a process as epoch (readable without root)
 ihwt_epoch_of_pid() { local t; t="$(ps -o lstart= -p "$1" 2>/dev/null)"; [ -n "$t" ] && date -d "$t" +%s 2>/dev/null; }
+
+# ihwt_nginx_features - stdin: flattened Nginx configuration (ihwt_webtier_flatten nginx ...)
+# -> "key;yes (<n> line(s))" / "key;no" for the directives a security advisory of nginx.org
+# depends on (80-FMW-Architecture/nginx_architecture.md section 5). Comment lines do not count.
+# Read-only, no value of a directive is printed. (2026-12-07.2)
+ihwt_nginx_features() {
+    local f k r n; f="$(grep -vE '^[[:space:]]*#' 2>/dev/null)"
+    while IFS='|' read -r k r; do
+        [ -n "$k" ] || continue
+        n="$(printf '%s\n' "$f" | grep -cE -- "$r")"
+        if [ "${n:-0}" -gt 0 ]; then printf '%s;yes (%s line(s))\n' "$k" "$n"; else printf '%s;no\n' "$k"; fi
+    done <<'IHWT_NGX_RULES'
+http2|(^|[;{])[[:space:]]*http2[[:space:]]+on|(^|[;{])[[:space:]]*listen[[:space:]][^;]*[[:space:]]http2([[:space:];]|$)
+http3_quic|(^|[;{])[[:space:]]*http3[[:space:]]+on|(^|[;{])[[:space:]]*listen[[:space:]][^;]*[[:space:]]quic([[:space:];]|$)
+ssl_early_data|(^|[;{])[[:space:]]*ssl_early_data[[:space:]]+on
+tls13_named|(^|[;{])[[:space:]]*ssl_protocols[[:space:]][^;]*TLSv1\.3
+ssl_protocols_set|(^|[;{])[[:space:]]*ssl_protocols[[:space:]]
+ssl_listener|(^|[;{])[[:space:]]*listen[[:space:]][^;]*[[:space:]]ssl([[:space:];]|$)
+ssl_session_tickets_off|(^|[;{])[[:space:]]*ssl_session_tickets[[:space:]]+off
+resolver|(^|[;{])[[:space:]]*resolver[[:space:]]
+alias|(^|[;{])[[:space:]]*alias[[:space:]]
+try_files|(^|[;{])[[:space:]]*try_files[[:space:]]
+rewrite|(^|[;{])[[:space:]]*rewrite[[:space:]]
+rewrite_module|(^|[;{])[[:space:]]*(rewrite|if|set|return)[[:space:](]
+map|(^|[;{])[[:space:]]*map[[:space:]]
+aio|(^|[;{])[[:space:]]*aio[[:space:]]+(on|threads)
+ssi|(^|[;{])[[:space:]]*ssi[[:space:]]+on
+stream|(^|[;{])[[:space:]]*stream[[:space:]]*\{
+ssl_preread|(^|[;{])[[:space:]]*ssl_preread[[:space:]]+on
+mail|(^|[;{])[[:space:]]*mail[[:space:]]*\{
+proxy_protocol|proxy_protocol
+charset|(^|[;{])[[:space:]]*charset[[:space:]]
+slice|(^|[;{])[[:space:]]*slice[[:space:]]
+dav|(^|[;{])[[:space:]]*dav_methods[[:space:]]
+mp4|(^|[;{])[[:space:]]*mp4[[:space:]]*;
+scgi_uwsgi|(^|[;{])[[:space:]]*(scgi_pass|uwsgi_pass)[[:space:]]
+grpc_proxy_v2|(^|[;{])[[:space:]]*grpc_pass[[:space:]]|(^|[;{])[[:space:]]*proxy_http_version[[:space:]]+2
+proxy_ssl_upstream|(^|[;{])[[:space:]]*(proxy_pass|grpc_pass)[[:space:]]+(https|grpcs)://
+IHWT_NGX_RULES
+}
 
 # ihwt_nginx_patch [ADVISORY_LIST] - patch facts of the Nginx of this host
 # (the library builds on Nginx in front of WebLogic), one "key;value" per line.

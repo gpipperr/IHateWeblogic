@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.1"
+$IHWT_PS_LIB_VERSION = "2026-12-07.2"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -793,6 +793,45 @@ function ihwt-certificates {
 }
 
 #------------------------------------------------------------------------------
+# ihwt-nginx-features LINES - flattened Nginx configuration -> "key;yes (<n> line(s))" / "key;no"
+# for the directives a security advisory of nginx.org depends on (the keys of ihwt_nginx_features,
+# bash; 80-FMW-Architecture/nginx_architecture.md section 5). Comment lines do not count. (2026-12-07.2)
+function ihwt-nginx-features {
+    param($Lines)
+    $f = @($Lines | Where-Object { $_ -notmatch '^\s*#' })
+    $rules = @(
+        @('http2', '(^|[;{])\s*http2\s+on|(^|[;{])\s*listen\s[^;]*\shttp2([\s;]|$)'),
+        @('http3_quic', '(^|[;{])\s*http3\s+on|(^|[;{])\s*listen\s[^;]*\squic([\s;]|$)'),
+        @('ssl_early_data', '(^|[;{])\s*ssl_early_data\s+on'),
+        @('tls13_named', '(^|[;{])\s*ssl_protocols\s[^;]*TLSv1\.3'),
+        @('ssl_protocols_set', '(^|[;{])\s*ssl_protocols\s'),
+        @('ssl_listener', '(^|[;{])\s*listen\s[^;]*\sssl([\s;]|$)'),
+        @('ssl_session_tickets_off', '(^|[;{])\s*ssl_session_tickets\s+off'),
+        @('resolver', '(^|[;{])\s*resolver\s'),
+        @('alias', '(^|[;{])\s*alias\s'),
+        @('try_files', '(^|[;{])\s*try_files\s'),
+        @('rewrite', '(^|[;{])\s*rewrite\s'),
+        @('rewrite_module', '(^|[;{])\s*(rewrite|if|set|return)[\s(]'),
+        @('map', '(^|[;{])\s*map\s'),
+        @('aio', '(^|[;{])\s*aio\s+(on|threads)'),
+        @('ssi', '(^|[;{])\s*ssi\s+on'),
+        @('stream', '(^|[;{])\s*stream\s*\{'),
+        @('ssl_preread', '(^|[;{])\s*ssl_preread\s+on'),
+        @('mail', '(^|[;{])\s*mail\s*\{'),
+        @('proxy_protocol', 'proxy_protocol'),
+        @('charset', '(^|[;{])\s*charset\s'),
+        @('slice', '(^|[;{])\s*slice\s'),
+        @('dav', '(^|[;{])\s*dav_methods\s'),
+        @('mp4', '(^|[;{])\s*mp4\s*;'),
+        @('scgi_uwsgi', '(^|[;{])\s*(scgi_pass|uwsgi_pass)\s'),
+        @('grpc_proxy_v2', '(^|[;{])\s*grpc_pass\s|(^|[;{])\s*proxy_http_version\s+2'),
+        @('proxy_ssl_upstream', '(^|[;{])\s*(proxy_pass|grpc_pass)\s+(https|grpcs)://')
+    )
+    foreach ($r in $rules) {
+        $n = @($f | Where-Object { $_ -cmatch $r[1] }).Count
+        if ($n) { "{0};yes ({1} line(s))" -f $r[0], $n } else { "{0};no" -f $r[0] }
+    }
+}
 # Nginx patch facts - "key;value" lines, the keys of ihwt_nginx_patch (bash)
 # plus the Windows keys (Nginx on Windows is installed by hand: no package
 # manager, OpenSSL linked statically into nginx.exe)

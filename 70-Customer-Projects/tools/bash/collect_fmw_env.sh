@@ -71,7 +71,7 @@
 
 set -u
 umask 077
-VERSION="2026-12-07.1"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-07.2"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -578,6 +578,10 @@ fact "Apache ProxyPass routes" "$(printf '%s\n' "$_wtflat" | grep -ciE '^[[:spac
 # (version, OpenSSL, package / origin / stream, update, advisories, restart)
 _ngx="$(ihwt_nginx_patch "$IHWT_ADV_LIST")"
 { printf '### Nginx patch facts (key;value)\n%s\n\n' "$_ngx"; } >> "$OUT/61_webserver.txt"
+# directives a security advisory of nginx.org depends on (2026-12-07.2) - only the Nginx configurations
+_ngxflat="$(for e in "${WT_FOUND[@]}"; do [ "${e%%;*}" = nginx ] && ihwt_webtier_flatten nginx "${e#*;}"; done)"
+[ -n "$_ngxflat" ] && { printf '### Nginx feature directives (key;value)\n'; printf '%s\n' "$_ngxflat" | ihwt_nginx_features; printf '\n'; } >> "$OUT/61_webserver.txt"
+unset _ngxflat
 _nv() { printf '%s\n' "$_ngx" | sed -n "s/^$1;//p" | head -1; }
 if [ "$(_nv installed)" = yes ]; then
     fact "Nginx" "$(_nv version) ($(_nv package)); origin $(_nv origin); stream $(_nv module_stream)"

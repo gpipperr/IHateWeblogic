@@ -203,7 +203,8 @@ grep -l em_fmwconsole.ear $ORACLE_HOME/.patch_storage/*/original_patch/etc/confi
   `DEV_STB`, `DEV_OPSS`, `DEV_IAU_APPEND`/`_VIEWER`, `DEV_WLS`,
   `DEV_WLS_RUNTIME`.
 - WebLogic listens on `localhost` only (`WLS_LISTEN_ADDRESS=localhost`) –
-  clients reach it only through NGINX ([`09-Install/docs/00-root_os_network.md`](../09-Install/docs/00-root_os_network.md)).
+  clients reach it only through NGINX ([nginx_architecture.md](nginx_architecture.md): role, patching,
+  security; [`09-Install/docs/00-root_os_network.md`](../09-Install/docs/00-root_os_network.md)).
   Since 2026-10-23 also the rest is loopback-only: the SSL demo listen ports
   9501 / 9512 are off, Coherence and the Reports ORB use `127.0.0.1`
   ([clone_golden_image.md](clone_golden_image.md), [`02-Checks/clone_check.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/02-Checks/clone_check.sh));

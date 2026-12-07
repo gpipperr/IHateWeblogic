@@ -79,6 +79,14 @@ Inputs: `cycle.info` (cycle id, URL), the current
      the patch numbers come from there (tabs WebLogic Server 14.1.2.0, FMW
      Infrastructure 14.1.2.0, Forms and Reports 14.1.2.0, Proxy Plug-In)
    - Java: CPU patch-availability document of the cycle, JDK patch numbers
+   - **Nginx** (not an Oracle product, no KA1182 line – since Dec 2026):
+     <https://nginx.org/en/security_advisories.html> – new fixed version since
+     the last cycle? Then `NGINX_VERSION_MIN_STABLE` / `_MAINLINE` in
+     `oracle_software_version.conf`, the advisory rule list of the customer
+     patch analysis (`rules/nginx_advisories.txt`: cve;vulnerable;fixed
+     in;feature;severity;topic) and the tables of
+     [nginx_architecture.md](../80-FMW-Architecture/nginx_architecture.md);
+     Linux packages: the OS advisories decide, the version number does not
    - expected patches: area, product, platform (**Generic** or Linux x86-64 /
      Microsoft Windows x64), number if already known (else "from KA1182"),
      why (CVE / superseding the current one)

@@ -25,6 +25,16 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **Nginx – own architecture page and a real patch check for hand-installed Nginx**
+  ([nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md)): role, basics, **Linux
+  package vs Windows zip** (who patches, backports vs "the version is the patch level", OpenSSL
+  linked into `nginx.exe`), release lines, update per platform, the advisories of nginx.org of
+  October / November 2026 with the directive that makes each one relevant, sources.
+  `NGINX_VERSION_MIN_STABLE="1.30.8"` / `NGINX_VERSION_MIN_MAINLINE="1.31.10"` in
+  `oracle_software_version.conf`; collectors 2026-12-07.2 (bash + PowerShell): new block
+  `Nginx feature directives` in `61_webserver.txt`; the customer patch report rates a
+  hand-installed Nginx by its version against the advisory list of nginx.org and says per CVE
+  whether it is relevant with the directives of the host; cycle skill: Nginx advisories per cycle.
 - **`java_check_fmw` 2026-12-07.1 – three false FAILs on Windows / JDK 8** (seen on a
   12.2.1.19 Windows host): the `JAVA_HOME` of `oui\.globalEnv.properties` is unescaped before the
   directory test (Java properties write `C\:\\oracle\\java\\...` – was "DIRECTORY MISSING"); the

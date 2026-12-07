@@ -121,7 +121,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.2"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -655,6 +655,9 @@ ihwt-block 61_webserver.txt "Nginx load_module lines" (((@($wt_flat | Where-Obje
 # (no package manager, OpenSSL linked statically into nginx.exe)
 $ngx = @(ihwt-nginx-patch $ngx_inst)
 ihwt-block 61_webserver.txt "Nginx patch facts (key;value)" (($ngx -join "`n"))
+# directives a security advisory of nginx.org depends on (2026-12-07.2) - only the Nginx configurations
+$ngx_flat = @(); foreach ($e in $wt_found) { $t, $m = $e -split ';', 2; if ($t -eq 'nginx') { $ngx_flat += @(ihwt-webtier-flatten $t $m) } }
+if ($ngx_flat.Count) { ihwt-block 61_webserver.txt "Nginx feature directives (key;value)" ((@(ihwt-nginx-features $ngx_flat)) -join "`n") }
 $nv = { param($k) $l = @($ngx | Where-Object { $_ -like "${k};*" } | Select-Object -First 1); if ($l.Count) { $l[0].Substring($k.Length + 1) } else { "" } }
 if ((& $nv "installed") -eq "yes") {
     ihwt-fact "Nginx" ("{0} ({1}); origin {2}; {3}" -f (& $nv "version"), (& $nv "binary"), (& $nv "origin"), (& $nv "line"))
