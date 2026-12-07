@@ -41,11 +41,14 @@ Independent community project – not affiliated with Oracle. See
 
 > **Work in Progress** – This library is under active development.
 
-**`[███████████████████░]` ~97 % complete** (state 2026-11-20) – phases 1–7
+**`[███████████████████░]` ~97 % complete** (state 2026-12-07) – phases 1–7
 are implemented and the whole install chain is live-tested end-to-end incl.
 the smoke test; phase 9 got its runtime monitor
 ([11-wlsmon](11-wlsmon/README.md), one host live on the test host
-2026-11-20); phase table, how the ~97 % is estimated and what ran live at
+2026-11-20). The automation (scripted installation, patching, checks) is for
+Forms & Reports **14.1.2**; existing **12.2.1.x** environments on Linux and
+Windows are analysed and get a patch recommendation, they are not installed
+by script. Phase table, how the ~97 % is estimated and what ran live at
 customers: [docs/project_status.md](docs/project_status.md).
 
 ## Target Picture – Forms and APEX side by side – the main idea behind this installation
