@@ -5,7 +5,7 @@ description: "Why IHateWeblogic exists: the meaning of the name, the intention, 
 
 
 
-# IHateWeblogic – Oracle Forms & Reports Diagnostic Script Library
+# IHateWeblogic – Oracle Forms & Reports script library: install, patch, diagnose, monitor
 
 <p align="center">Made by <a href="https://www.pipperr.info/" target="_blank" rel="noopener"><img src="assets/IHateWeblogic_logo.png" alt="IHateWeblogic logo" width="160"></a> Gunther & Claude</p>
 
@@ -50,6 +50,11 @@ This library focuses on:
   WebLogic, Forms/Reports, OPatch and the JDK, with backup and rollback
 - **Security** – hardening of WebLogic, Reports and Nginx, encrypted credentials,
   certificate management, CVE inventory against the Oracle advisories
+- **Monitoring** – daily watch of the Oracle advisories and CVE sources,
+  certificate expiry, the analysis of each Oracle patch cycle, and a runtime
+  monitor for a Forms & Reports host (`11-wlsmon/`)
+- **Reports development** – the Reports Builder 14.1.2 on a central Windows
+  server and the deployment of reports with Git (`14-ReportsBuilder/`)
 - **Diagnosis** after installation and in running environments
 - **Configuration validation** against the Oracle documentation
 - **Bug hunting and root cause analysis**
@@ -57,13 +62,26 @@ This library focuses on:
 
 ### Target Environment
 
+**14c is the future, and that is where the automation is.** The scripted
+installation, configuration, patching and the checks of this library are
+built and tested for:
+
 - Oracle Forms 14c / Reports 12c (technically 14c naming but Reports is still 12c codebase)
 - Oracle WebLogic 14c (FMW 14.1.2), Oracle JDK 21
-- Oracle Linux 8 / 9, Nginx as the only entry
+- **Oracle Linux 9**, Nginx as the only entry. Oracle Linux 8 is not
+  supported by this library for Forms & Reports 14c.
+- Windows for 14c only as **Windows Server 2025**, and only for the Reports
+  Builder server (`14-ReportsBuilder/`). The server installation by script
+  is Linux only.
 - Repository database Oracle 19c (local, `60-RCU-DB-19c/`) or 26ai
 - Oracle APEX + ORDS beside Forms (`12-APEX-Ords/`)
-- Existing 12.2.1.x installations: analysis and manual patch cookbooks with
-  standalone tools (`70-Customer-Projects/`)
+
+**Existing 12.2.1.x installations are analysed, not installed.** For 12c the
+library reads the state of an environment with standalone, read-only tools
+and gives the patch recommendation for the current Oracle patch cycle, as a
+report and a manual step list (`70-Customer-Projects/`). This is done on the
+platform the customer runs, Linux or Windows Server. There is no scripted
+installation or patching for 12c.
 
 ## Why Forms & Reports still matter – an appeal
 
@@ -161,7 +179,9 @@ Release years: 12.2.1 October 2015
 
 ## License
 
-Copyright 2024 Gunther Pipperr – <https://pipperr.de>
+Copyright 2024–2026 Gunther Pipperr – <https://pipperr.de>
+
+Builds on the author's articles on [pipperr.de](https://www.pipperr.de), published since 1998.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

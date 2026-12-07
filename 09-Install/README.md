@@ -574,10 +574,11 @@ otherwise display the command for manual execution.
 
 ---
 
-## 9. System Requirements (FMW 14.1.2 on OL 8 / OL 9)
+## 9. System Requirements (FMW 14.1.2 on OL 9)
 
-> IHateWeblogic targets **Oracle Linux 8 and Oracle Linux 9**.
-> OL7 is end-of-life and not covered by these scripts.
+> IHateWeblogic targets **Oracle Linux 9** for Forms & Reports 14.1.2.
+> Oracle Linux 8 is not supported by this library (the scripts are built and
+> tested on OL 9 only); OL7 is end-of-life.
 
 ### 9.1 Hardware – WebLogic / Forms / Reports server (no database on this host)
 
