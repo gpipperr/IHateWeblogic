@@ -181,7 +181,7 @@ Release years: 12.2.1 October 2015
 
 Copyright 2024–2026 Gunther Pipperr – <https://pipperr.de>
 
-Builds on the author's articles on [pipperr.de](https://www.pipperr.de), published since 1998.
+Builds on the author's Oracle articles and talks, published since 2006 (today on [pipperr.de](https://www.pipperr.de)).
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.
