@@ -25,6 +25,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **Customer reports – status and migration separated, clean Linux / Windows wording**
+  (analysis scripts, private repository): the Forms & Reports report is now a pure **status
+  report** of the existing environment; the 14c target mapping moved into an own, fourth report
+  (`fmw_migration_14c_*`, written only with `--migration`). One template per report with
+  platform blocks instead of one template per OS; findings name the action for the existing
+  environment per platform (no library scripts, no Linux commands on a Windows host).
+  [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) lists the reports.
 - **Nginx – own architecture page and a real patch check for hand-installed Nginx**
   ([nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md)): role, basics, **Linux
   package vs Windows zip** (who patches, backports vs "the version is the patch level", OpenSSL

@@ -113,13 +113,14 @@ hand - `ihw_import/path_map.txt` holds a proposal for every path, section
 ## 3. Phase B – analysis and customer report (step 1)
 
 On our side: the analysis scripts are not part of this repository (private
-repository, not needed at the customer). They turn the two archives into two
-reports:
+repository, not needed at the customer). They turn the two archives into the
+reports (file names: `<report>_<customer>_<server>_<date>.md`):
 
 | Report | Content | Light |
 |---|---|---|
-| `patch_analyse_<customer>_<date>.md` (from the collection) | what is installed where, patch level against the cycle, Java, OS security advisories (number), Nginx in detail, how to patch | patch light (cycle met / partly / not) |
-| `fmw_forms_reports_status_<customer>_<date>.md` (export + collection) | the whole configuration, security, memory and load profile, the 14c target mapping, findings; the patch level only as one line with the numbers | security light per area, overall = worst area |
+| `patch_analyse_*` (from the collection) | what is installed where, patch level against the cycle, Java, OS security advisories (number), Nginx in detail, how to patch | patch light (cycle met / partly / not) |
+| `fmw_forms_reports_status_*` (export + collection) | **state of the existing environment**: the whole configuration, security, memory and load profile, licence indicators, findings with what to do there; the patch level only as one line with the numbers | security light per area, overall = worst area |
+| `fmw_migration_14c_*` (same run, only with `--migration` of the analysis – since 2026-12-07) | **what the move to 14.1.2 with this library needs**: where each part goes, the values for `environment.conf`, web tier routes, Reports engine recommendation, font replacements, jars / Java 21, Windows → Linux path map, every finding with its 14c action | – |
 
 The reports contain host names and paths. They go **only** to the customer
 (as PDF).
