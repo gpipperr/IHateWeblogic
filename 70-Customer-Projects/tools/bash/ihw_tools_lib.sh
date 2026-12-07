@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-11-30.2"
+IHWT_LIB_VERSION="2026-12-07.1"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -687,11 +687,17 @@ ihwt_load_profile() {
         ihwt_rs_list "$dh" | awk -F';' '$2!="servlet" {print $1}' | sort -u | while read -r rs; do
             ihwt_rs_running "$rs" || continue
             code="$(_ihwt_rw getserverinfo "$rs" "$load/reports_${rs}_serverinfo.xml")"
+            # reports_access.txt (2026-12-07): who asked and what the servlet answered - never the password
+            _au="${IHWT_RWAUTH_USER:-}"; [ -z "$_au" ] && { [ -n "${IHWT_RWAUTH:-}" ] && _au="${IHWT_RWAUTH%%/*}" || _au="none"; }
             if ! grep -q '<serverInfo' "$load/reports_${rs}_serverinfo.xml" 2>/dev/null; then
                 printf '%s;getserverinfo;HTTP %s - no serverInfo (secured server: --rw-auth USER)\n' "$rs" "$code" >> "$load/reports_not_collected.txt"
+                _rep="$(grep -oE 'REP-[0-9]+' "$load/reports_${rs}_serverinfo.xml" 2>/dev/null | head -1)"
+                printf '%s;auth=%s;getserverinfo=%s%s;serverinfo=no;showjobs=-;jobs=0\n' "$rs" "$_au" "$code" "${_rep:+ $_rep}" >> "$load/reports_access.txt"
                 rm -f "$load/reports_${rs}_serverinfo.xml"; continue
             fi
-            _ihwt_rw showjobs "$rs" "$load/.sj.xml" "queuetype=past&count=1000" >/dev/null
+            _sjc="$(_ihwt_rw showjobs "$rs" "$load/.sj.xml" "queuetype=past&count=1000")"
+            printf '%s;auth=%s;getserverinfo=%s;serverinfo=yes;showjobs=%s;jobs=%s\n' "$rs" "$_au" "$code" "${_sjc:--}" \
+                "$(tr '\n' ' ' < "$load/.sj.xml" 2>/dev/null | grep -o '<job ' | wc -l)" >> "$load/reports_access.txt"
             # one line per past job: server;id;report;status;started_epoch;seconds (no owner, no parameters)
             tr '\n' ' ' < "$load/.sj.xml" | sed 's/<job /\n<job /g' | awk -v s="$rs" '
                 function ep(t,   a, m, p, h) { # "Nov 3, 2026, 3:32:15/PM"

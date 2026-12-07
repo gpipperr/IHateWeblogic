@@ -34,22 +34,30 @@
 #            The archive is ENCRYPTED by default (ZIP + openssl AES-256, the
 #            passphrase is asked twice at the start): masked, but it holds host
 #            names, IPs and paths of the customer.
-# Call     : ./collect_fmw_env.sh [-o ORACLE_HOME] [-d DOMAIN_HOME] [-t OUTBASE]
-#                                 [--full] [--logs] [--no-encrypt] [--keep]
-#                                 [--no-load] [--load-days N] [--rw-auth USER]
+# Call     : ./collect_fmw_env.sh          <- standard call, collects everything
+#            ./collect_fmw_env.sh [-o ORACLE_HOME] [-d DOMAIN_HOME] [-t OUTBASE]
+#                                 [--quick] [--no-logs] [--no-encrypt] [--keep]
+#                                 [--no-load] [--load-days N]
+#                                 [--rw-auth USER | --no-rw-auth]
 #            -o / -d  default: environment, $ORACLE_HOME/domain-registry.xml,
 #                     /oracle/product/mw, /u01/app/oracle/fmw …
 #            -t       base directory of the output (default /tmp)
-#            --full   also "opatch lsinventory -details" and "-bugs_fixed"
-#                     (slow, large – needed for bug / CVE questions)
-#            --logs   also the error lines of the server logs (last 200)
+#            --quick  without "opatch lsinventory -details" / "-bugs_fixed"
+#                     (default since 2026-12-07: collected - bug / CVE questions)
+#            --no-logs  without the error lines of the server logs (last 200)
 #            --no-encrypt  plain ZIP (still masked) - e.g. without a terminal
 #            --keep   keep the output directory next to the archive
 #            --no-load  no load profile (default: aggregated counts of the
 #                     last --load-days N days, default 90 - load/)
-#            --rw-auth USER  Reports admin for getserverinfo / showjobs of a
-#                     secured Reports server (password asked hidden; or
-#                     IHW_RW_AUTH=user/password in the environment)
+#            --rw-auth USER  Reports monitor / admin user for getserverinfo /
+#                     showjobs (password asked hidden; or
+#                     IHW_RW_AUTH=user/password in the environment).
+#                     Without it and with a running Reports server the
+#                     user is ASKED in a terminal - Enter skips: the web
+#                     commands are then tested WITHOUT login and the result
+#                     is recorded (load/reports_access.txt).
+#            --no-rw-auth  never ask - test without login
+#            (--full / --logs: default now, accepted and ignored)
 # Runs as  : the software owner of the Oracle Home (oracle), not root
 # Output   : <OUTBASE>/fmw_collect_<host>_<yyyymmdd_hhmmss>.zip.enc (+ .sha256)
 #            decrypt: openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -md sha256 \
@@ -63,27 +71,29 @@
 
 set -u
 umask 077
-VERSION="2026-11-30.1"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-07.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
 . "$_IHWT_DIR/ihw_tools_lib.sh" || { printf 'ihw_tools_lib.sh missing next to %s\n' "$0" >&2; exit 2; }
 
-OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"; FULL=false; LOGS=false
+OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"; FULL=true; LOGS=true; RW_ASK=true; OLDOPT=""
 ENCRYPT=true; KEEP=false; LOADP=true; LOAD_DAYS=90; RW_AUTH_USER=""; IHWT_RWAUTH="${IHW_RW_AUTH:-}"
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) OH="${2:-}"; shift ;;
         -d) DH="${2:-}"; shift ;;
         -t) OUTBASE="${2:-/tmp}"; shift ;;
-        --full) FULL=true ;;
-        --logs) LOGS=true ;;
+        --full|--logs) OLDOPT="$OLDOPT $1" ;;   # default since 2026-12-07
+        --quick) FULL=false ;;
+        --no-logs) LOGS=false ;;
+        --no-rw-auth) RW_ASK=false ;;
         --no-encrypt) ENCRYPT=false ;;
         --keep) KEEP=true ;;
         --no-load) LOADP=false ;;
         --load-days) LOAD_DAYS="${2:-90}"; shift ;;
         --rw-auth) RW_AUTH_USER="${2:-}"; shift ;;
-        -h|--help) sed -n '2,47p' "$0"; printf 'Version: %s\n' "$VERSION"; exit 0 ;;
+        -h|--help) sed -n '2,69p' "$0"; printf 'Version: %s\n' "$VERSION"; exit 0 ;;
         -V|--version) printf '%s\n' "$VERSION"; exit 0 ;;
         *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -146,6 +156,7 @@ say()  { printf '  %s\n' "$*"; }
 
 say "collect_fmw_env.sh version $VERSION"
 say "Output: $OUT"
+[ -n "$OLDOPT" ] && say "note:$OLDOPT is the default now - option ignored"
 
 # --- locate ORACLE_HOME / DOMAIN_HOME ------------------------------------------
 if [ -z "$OH" ] || [ ! -d "$OH/OPatch" ]; then
@@ -163,6 +174,26 @@ if [ -z "$DH" ]; then
     DH="$(ps -eo args 2>/dev/null | sed -n 's/.*-Dweblogic\.RootDirectory=\([^ ]*\).*/\1/p' | head -1)"
 fi
 [ -n "$DH" ] && [ ! -f "$DH/config/config.xml" ] && { printf 'DOMAIN_HOME %s has no config.xml – use -d\n' "$DH" >&2; DH=""; }
+
+# --- Reports monitor user: ask once when a Reports server runs (2026-12-07) -----
+# Enter = skip -> the web commands are tested without login, result recorded
+RW_AUTH_MODE="none"
+[ -n "$IHWT_RWAUTH" ] && RW_AUTH_MODE="${IHWT_RWAUTH%%/*}"
+if $LOADP && [ -n "$DH" ] && [ -z "$IHWT_RWAUTH" ] && $RW_ASK && [ -t 0 ]; then
+    _rsrun="$(ihwt_rs_list "$DH" | awk -F';' '$2!="servlet" {print $1}' | sort -u | while read -r _r; do ihwt_rs_running "$_r" && printf '%s ' "$_r"; done)"
+    if [ -n "$_rsrun" ]; then
+        printf '  Reports server running: %s\n' "$_rsrun"
+        printf '  Monitor user for rwservlet (getserverinfo / showjobs) - Enter = skip, test without login: '
+        read -r _ru
+        if [ -n "$_ru" ]; then
+            read -r -s -p "  Password of $_ru: " _rp; printf '\n'
+            IHWT_RWAUTH="$_ru/$_rp"; RW_AUTH_MODE="$_ru"; unset _rp
+        fi
+        unset _ru
+    fi
+    unset _rsrun
+fi
+export IHWT_RWAUTH_USER="$RW_AUTH_MODE"
 
 {
     printf 'FMW environment collection – %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
@@ -632,6 +663,14 @@ say "8/9 Load profile"
 if $LOADP && [ -n "$DH" ]; then
     ihwt_load_profile "$DH" "$OUT/load" "$LOAD_DAYS"
     fact "Load profile" "load/ (last $LOAD_DAYS days, aggregated)"
+    if [ -s "$OUT/load/reports_access.txt" ]; then
+        fact "Reports rwservlet access" "$(awk -F';' '{ a=$2; sub(/^auth=/,"",a); si=$4; sub(/^serverinfo=/,"",si); c=$3; sub(/^getserverinfo=/,"",c)
+            who=(a=="none") ? "without login" : "with user " a
+            res=(si=="yes") ? ((a=="none") ? "serverInfo delivered (web commands open)" : "ok") : "refused (HTTP " c "), not collected"
+            printf "%s%s: %s -> %s", (NR>1 ? "; " : ""), $1, who, res }' "$OUT/load/reports_access.txt")"
+    else
+        fact "Reports rwservlet access" "not tested (no running Reports server)"
+    fi
 else
     fact "Load profile" "not collected ($($LOADP && printf 'no DOMAIN_HOME' || printf '--no-load'))"
 fi

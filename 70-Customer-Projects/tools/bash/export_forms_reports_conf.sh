@@ -34,13 +34,17 @@
 #            unless git ignores it.
 #            No IHateWeblogic library - bash + coreutils + openssl and the
 #            shared helpers ihw_tools_lib.sh next to this script.
-# Call     : ./export_forms_reports_conf.sh [-o ORACLE_HOME] [-d DOMAIN_HOME]
-#                 [-t OUTDIR] [--masked] [--no-fonts] [--keep] [--jar-dir DIR]...
+# Call     : ./export_forms_reports_conf.sh      <- standard call
+#            ./export_forms_reports_conf.sh [-o ORACLE_HOME] [-d DOMAIN_HOME]
+#                 [-t OUTDIR] [--masked] [--fonts] [--keep] [--jar-dir DIR]...
 #            -o / -d    default: environment, domain-registry.xml, process,
 #                       /oracle/product/mw, /u01/app/oracle/fmw ...
 #            -t         output directory (default /tmp)
 #            --masked   mask passwords, do not encrypt
-#            --no-fonts do not copy font files (only list them)
+#            --fonts    also COPY the customer font files (migration: barcode
+#                       / corporate fonts). Default since 2026-12-07: fonts are
+#                       only listed (ihw_import/fonts.txt) - the originals are
+#                       not needed for an analysis. (--no-fonts: accepted, ignored)
 #            --keep     keep the unpacked staging directory
 #            --jar-dir  directory with client jars that archive= names by URL
 #                       path outside /forms/java (e.g. /frmopt/lib/x.jar) -
@@ -63,22 +67,23 @@ umask 077
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
 . "$_IHWT_DIR/ihw_tools_lib.sh" || { printf 'ihw_tools_lib.sh missing next to %s\n' "$0" >&2; exit 2; }
-VERSION="2026-11-26.2"   # bump on every change – shown in the report
+VERSION="2026-12-07.1"   # bump on every change – shown in the report
 
 OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"
-MASKED=false; FONTS=true; KEEP=false; MOVED=""; JAR_DIRS=()
+MASKED=false; FONTS=false; KEEP=false; MOVED=""; JAR_DIRS=()
 while [ $# -gt 0 ]; do
     case "$1" in
         -o) OH="${2:-}"; shift ;;
         -d) DH="${2:-}"; shift ;;
         -t) OUTBASE="${2:-/tmp}"; shift ;;
         --masked)   MASKED=true ;;
-        --no-fonts) FONTS=false ;;
+        --fonts)    FONTS=true ;;
+        --no-fonts) FONTS=false ;;              # default since 2026-12-07
         --keep)     KEEP=true ;;
         --jar-dir)  JAR_DIRS+=("${2:-}"); shift ;;
         --no-load)  MOVED="$MOVED $1" ;;
         --load-days|--rw-auth) MOVED="$MOVED $1"; shift ;;
-        -h|--help)  sed -n '2,52p' "$0"; printf 'Version: %s\n' "$VERSION"; exit 0 ;;
+        -h|--help)  sed -n '2,57p' "$0"; printf 'Version: %s\n' "$VERSION"; exit 0 ;;
         -V|--version) printf '%s\n' "$VERSION"; exit 0 ;;
         *) printf 'Unknown option: %s\n' "$1" >&2; exit 2 ;;
     esac
@@ -514,7 +519,7 @@ for fd in "${FONT_DIRS[@]}"; do
             _store "$ff" fonts "ihw_import/custom_fonts_dir/$fb"
             printf '%s;%s;%s;%s;ihw_import/custom_fonts_dir/\n' "$fb" "$(stat -c %s "$ff")" "$fd" "$fc" >> "$FONTS_TXT"
         else
-            printf '%s;%s;%s;%s;no (--no-fonts)\n' "$fb" "$(stat -c %s "$ff")" "$fd" "$fc" >> "$FONTS_TXT"
+            printf '%s;%s;%s;%s;no (listed only - --fonts copies)\n' "$fb" "$(stat -c %s "$ff")" "$fd" "$fc" >> "$FONTS_TXT"
         fi
     done < <(find "$fd" -maxdepth 1 -type f \( -iname '*.ttf' -o -iname '*.ttc' -o -iname '*.otf' \) 2>/dev/null | sort)
 done

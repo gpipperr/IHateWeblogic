@@ -254,9 +254,14 @@ SCHRITT 4: Gibt es schon eine Umgebung?
 
   collect_fmw_env.sh -t $ORACLE_BASE/install --keep
 
-  # Erwartet: Abfrage einer Passphrase (zweimal), am Ende der Pfad der
-  # verschluesselten Datei fmw_collect_<host>_<zeit>.zip.enc und des
-  # Ausgabeordners (nur lesend, Kennwoerter werden maskiert)
+  # Ohne weitere Optionen - das Skript sammelt alles (ab 2026-12-07.1).
+  # Erwartet: Abfrage einer Passphrase (zweimal). Laeuft ein Reports-
+  # Server, danach die Frage nach dem Monitor-Benutzer fuer das rwservlet:
+  # Name + Kennwort (versteckt), oder nur ENTER = ueberspringen (dann
+  # wird ohne Anmeldung getestet und das Ergebnis protokolliert).
+  # Am Ende der Pfad der verschluesselten Datei
+  # fmw_collect_<host>_<zeit>.zip.enc und des Ausgabeordners (nur
+  # lesend, Kennwoerter werden maskiert)
 
   ls -td $ORACLE_BASE/install/fmw_collect_*/ | head -1
 
@@ -286,7 +291,8 @@ SCHRITT 4: Gibt es schon eine Umgebung?
   # Erwartet: Abfrage einer Passphrase (zweimal), am Ende der Pfad der
   # Datei ihw_export_<host>_<zeit>.zip.enc - wie oben mitnehmen, die
   # Passphrase getrennt uebermitteln. Bei uns entsteht daraus der
-  # Forms & Reports Status-Bericht.
+  # Forms & Reports Status-Bericht. Schriften werden nur aufgelistet;
+  # sollen eigene Schriften (Barcode ...) mit umziehen: Option --fonts.
 
   # Laufen auf dem Host auch ORDS / APEX? 00_summary.txt der Sammlung oben
   # zeigt es in der Zeile "ORDS / APEX". Wenn "found":

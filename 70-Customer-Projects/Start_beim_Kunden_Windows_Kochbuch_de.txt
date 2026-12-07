@@ -174,9 +174,14 @@ SCHRITT 3: Java pruefen  (als Administrator, System laeuft)
 SCHRITT 4: Zustand sammeln  (als Administrator, System laeuft)
 =====================================================
 
-  powershell.exe -ExecutionPolicy Bypass -File .\collect_fmw_env.ps1 -OutBase $OUT -Logs
+  powershell.exe -ExecutionPolicy Bypass -File .\collect_fmw_env.ps1 -OutBase $OUT
+  # Ohne weitere Optionen - das Skript sammelt alles (ab 2026-12-07.1).
   # Fragt zweimal nach einer Passphrase (versteckt) - dieselbe fuer alle
   # Archive dieses Besuchs nehmen und GETRENNT mitteilen (Telefon).
+  # Laeuft ein Reports-Server, fragt es danach nach dem Monitor-Benutzer
+  # fuer das rwservlet: Name + Kennwort (versteckt) eingeben, oder nur
+  # ENTER = ueberspringen (dann wird ohne Anmeldung getestet und das
+  # Ergebnis protokolliert).
   # Dauert 1-5 Minuten (OPatch liest das Inventar, Lastprofil 90 Tage).
   # Erwartet am Ende:
   #   Archive : D:\oracle\tools\out\fmw_collect_<host>_<zeit>.zip.enc (... KB)
@@ -190,8 +195,9 @@ SCHRITT 5: Konfiguration exportieren  (als Administrator)
 
   powershell.exe -ExecutionPolicy Bypass -File .\export_forms_reports_conf.ps1 -OutBase $OUT
   # Gleiche Passphrase wie in SCHRITT 4. Dauert ca. 1 Minute.
-  # Kopiert Forms-/Reports-/Domain-Konfiguration, eigene JARs der
-  # formsweb.cfg, Schriften. Passwoerter der Konfiguration sind im
+  # Kopiert Forms-/Reports-/Domain-Konfiguration und eigene JARs der
+  # formsweb.cfg; Schriften werden nur aufgelistet (nicht kopiert).
+  # Passwoerter der Konfiguration sind im
   # verschluesselten Archiv ENTHALTEN (fuer den Neuaufbau).
   # Soll nichts davon das Haus verlassen: zusaetzlich  -Masked
   # Erwartet am Ende:

@@ -53,12 +53,20 @@
 .PARAMETER OutBase
   Base directory of the output (default: $env:TEMP).
 
+.PARAMETER Quick
+  Without "opatch lsinventory -details" and "-bugs_fixed" (slow, large).
+  Default since 2026-12-07: collected.
+
+.PARAMETER NoLogs
+  Without the error lines of the server logs (last 200) and the errors of the
+  Windows event logs Application / System of the last 7 days.
+  Default since 2026-12-07: collected.
+
 .PARAMETER Full
-  Also "opatch lsinventory -details" and "-bugs_fixed" (slow, large).
+  Default now - accepted and ignored.
 
 .PARAMETER Logs
-  Also the error lines of the server logs (last 200) and the errors of the
-  Windows event logs Application / System of the last 7 days.
+  Default now - accepted and ignored.
 
 .PARAMETER NoEncrypt
   Plain ZIP (still masked) instead of the encrypted .zip.enc.
@@ -73,14 +81,20 @@
   Period of the load profile in days (default 90).
 
 .PARAMETER RwAuth
-  Reports admin user for getserverinfo / showjobs of a secured Reports server
-  (the password is asked hidden; or IHW_RW_AUTH=user/password in the environment).
+  Reports monitor / admin user for getserverinfo / showjobs (the password is
+  asked hidden; or IHW_RW_AUTH=user/password in the environment). Without it
+  and with a running Reports server the user is ASKED - Enter skips: the web
+  commands are then tested WITHOUT login and the result is recorded
+  (load/reports_access.txt).
+
+.PARAMETER NoRwAuth
+  Never ask for the Reports user - test without login.
 
 .EXAMPLE
   powershell.exe -ExecutionPolicy Bypass -File .\collect_fmw_env.ps1
 
 .EXAMPLE
-  .\collect_fmw_env.ps1 -OracleHome D:\Oracle\Middleware\Oracle_Home -DomainHome D:\Oracle\user_projects\domains\fr_domain -Logs
+  .\collect_fmw_env.ps1 -OracleHome D:\Oracle\Middleware\Oracle_Home -DomainHome D:\Oracle\user_projects\domains\fr_domain
 
 .NOTES
   Runs as the software owner of the Oracle Home or an administrator.
@@ -91,6 +105,9 @@ param(
     [string] $OracleHome = $env:ORACLE_HOME,
     [string] $DomainHome = $env:DOMAIN_HOME,
     [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
+    [switch] $Quick,
+    [switch] $NoLogs,
+    # default since 2026-12-07 - accepted and ignored
     [switch] $Full,
     [switch] $Logs,
     [switch] $NoEncrypt,
@@ -98,12 +115,13 @@ param(
     [switch] $NoLoad,
     [int] $LoadDays = 90,
     [string] $RwAuth = "",
+    [switch] $NoRwAuth,
     [switch] $Version,
     [Alias("h")] [switch] $Help
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.3"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -149,6 +167,28 @@ if (-not $homes.OH) { Write-Host "ORACLE_HOME not found - use -OracleHome" -Fore
 if ($DomainHome -and -not $homes.DH) { Write-Host "DOMAIN_HOME $DomainHome has no config.xml - use -DomainHome" -ForegroundColor Yellow }
 $OracleHome = $homes.OH; $DomainHome = $homes.DH
 $OH = $OracleHome; $DH = $DomainHome
+if ($Full -or $Logs) { ihwt-say "note: -Full / -Logs are the default now - option ignored" }
+# everything is collected by default (2026-12-07) - the old opt-in names stay the inner switches
+$Full = -not $Quick; $Logs = -not $NoLogs
+
+# --- Reports monitor user: ask once when a Reports server runs (2026-12-07) -----
+# Enter = skip -> the web commands are tested without login, result recorded
+$RW_AUTH_MODE = $(if ($RWAUTH) { ($RWAUTH -split '/', 2)[0] } else { "none" })
+$rw_interactive = $false
+try { $rw_interactive = ([Environment]::UserInteractive -and -not [Console]::IsInputRedirected) } catch { }
+if (-not $NoLoad -and $DH -and -not $RWAUTH -and -not $NoRwAuth -and $rw_interactive) {
+    $rsrun = @(ihwt-rs-list $DH | Where-Object { $_.Type -ne 'servlet' } | ForEach-Object { $_.Name } | Sort-Object -Unique |
+               Where-Object { $n = $_; @($procs | Where-Object { "$($_.CommandLine)" -match "rwserver.*\bserver=$([regex]::Escape($n))(\s|$)" }).Count })
+    if ($rsrun.Count) {
+        Write-Host ("  Reports server running: {0}" -f ($rsrun -join ' '))
+        $ru = Read-Host "  Monitor user for rwservlet (getserverinfo / showjobs) - Enter = skip, test without login"
+        if ($ru) {
+            $sp = Read-Host -AsSecureString "  Password of $ru"
+            $RWAUTH = "$ru/" + [Runtime.InteropServices.Marshal]::PtrToStringBSTR([Runtime.InteropServices.Marshal]::SecureStringToBSTR($sp))
+            $RW_AUTH_MODE = $ru
+        }
+    }
+}
 
 ihwt-write-file $SUM @(
     ("FMW environment collection {0} {1}" -f [char]0x2013, (Get-Date -Format "yyyy-MM-dd HH:mm:ss zzz")),   # en dash like bash (ASCII source for PS 5.1)
@@ -679,6 +719,15 @@ ihwt-say "8/9 Load profile"
 if (-not $NoLoad -and $DH) {
     ihwt-load-profile $DH (Join-Path $OUT "load") $LoadDays $procs $RWAUTH
     ihwt-fact "Load profile" "load/ (last $LoadDays days, aggregated)"
+    $raf = Join-Path (Join-Path $OUT "load") "reports_access.txt"
+    if (Test-Path -LiteralPath $raf) {
+        $ral = @(Get-Content -LiteralPath $raf | Where-Object { $_ } | ForEach-Object {
+            $c = $_ -split ';'; $a = $c[1] -replace '^auth=', ''; $si = $c[3] -replace '^serverinfo=', ''; $gc = $c[2] -replace '^getserverinfo=', ''
+            $who = $(if ($a -eq 'none') { "without login" } else { "with user $a" })
+            $res = $(if ($si -eq 'yes') { $(if ($a -eq 'none') { "serverInfo delivered (web commands open)" } else { "ok" }) } else { "refused (HTTP $gc), not collected" })
+            "{0}: {1} -> {2}" -f $c[0], $who, $res })
+        ihwt-fact "Reports rwservlet access" ($ral -join '; ')
+    } else { ihwt-fact "Reports rwservlet access" "not tested (no running Reports server)" }
 } else {
     ihwt-fact "Load profile" ("not collected ({0})" -f $(if ($NoLoad) { "-NoLoad" } else { "no DOMAIN_HOME" }))
 }

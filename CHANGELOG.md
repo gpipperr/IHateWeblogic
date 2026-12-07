@@ -8,6 +8,24 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-07
+
+- **Customer tools – a call without parameters collects everything** (collector / export
+  2026-12-07.1, bash + PowerShell; reason: the tools are run by a colleague on the customer
+  host, every option to explain is a source of incomplete collections):
+  - `collect_fmw_env`: `opatch lsinventory -details` / `-bugs_fixed` and the error lines of the
+    server logs (Windows: + event log) are collected **by default**; new opt-outs `--quick` /
+    `-Quick` and `--no-logs` / `-NoLogs`; `--full` / `--logs` / `-Full` / `-Logs` accepted and ignored;
+  - Reports monitor user: with a running Reports server the collector **asks** for the user
+    (Enter = skip; `--rw-auth USER` / `IHW_RW_AUTH` as before, `--no-rw-auth` never asks). Skipped
+    or without a terminal the web commands `getserverinfo` / `showjobs` are called **without
+    login** and the answer is recorded – `load/reports_access.txt` and the fact
+    "Reports rwservlet access" in `00_summary.txt`;
+  - `export_forms_reports_conf`: fonts are only **listed** (`ihw_import/fonts.txt`); `--fonts` /
+    `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
+  - start cookbooks (Linux / Windows), tools READMEs and
+    [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+
 ## 2026-11-30
 
 - **Customer tools – web tier parser and ORDS collector** (found with the ORDS

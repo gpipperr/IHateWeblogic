@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-11-30.5"
+$IHWT_PS_LIB_VERSION = "2026-12-07.1"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1128,17 +1128,26 @@ function ihwt-load-profile {
     # --- Reports: getserverinfo + past jobs of every RUNNING server (POST, authid never in a URL)
     $port = "9002"; $x = $null; try { [xml]$x = [IO.File]::ReadAllText((ihwt-jp @($DH, "config", "config.xml"))) } catch { }
     if ($x) { foreach ($s in @($x.domain.server)) { if ("$($s.name)" -match 'REPORTS' -and $s.PSObject.Properties['listen-port']) { $port = "$($s.'listen-port')"; break } } }
-    $url = "http://127.0.0.1:$port/reports/rwservlet"; $nc = @(); $jobs = @()
+    $url = "http://127.0.0.1:$port/reports/rwservlet"; $nc = @(); $jobs = @(); $acc = @()
+    # reports_access.txt (2026-12-07): who asked and what the servlet answered - never the password
+    $au = $(if ($RwAuth) { ($RwAuth -split '/', 2)[0] } else { "none" })
     foreach ($rs in @(ihwt-rs-list $DH | Where-Object { $_.Type -ne 'servlet' } | ForEach-Object { $_.Name } | Sort-Object -Unique)) {
         if (-not @($Procs | Where-Object { "$($_.CommandLine)" -match "rwserver.*\bserver=$([regex]::Escape($rs))(\s|$)" }).Count) { continue }
         $body = @{ server = $rs; statusformat = "XML" }; if ($RwAuth) { $body.authid = $RwAuth }
         $siXml = $null; $code = "-"
         try { $resp = Invoke-WebRequest -Uri "$url/getserverinfo" -Method Post -Body $body -UseBasicParsing -TimeoutSec 60; $siXml = $resp.Content; $code = $resp.StatusCode }
         catch { $code = $(if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { "- ($($_.Exception.Message))" }) }
-        if ("$siXml" -notmatch '<serverInfo') { $nc += "$rs;getserverinfo;HTTP $code - no serverInfo (secured server: -RwAuth USER)"; continue }
+        if ("$siXml" -notmatch '<serverInfo') {
+            $nc += "$rs;getserverinfo;HTTP $code - no serverInfo (secured server: -RwAuth USER)"
+            $repc = $(if ("$siXml" -match '(REP-[0-9]+)') { " $($Matches[1])" } else { "" })
+            $acc += "$rs;auth=$au;getserverinfo=$code$repc;serverinfo=no;showjobs=-;jobs=0"; continue
+        }
         ihwt-write-file (Join-Path $Load "reports_${rs}_serverinfo.xml") $siXml
         $body.queuetype = "past"; $body.count = "1000"; $sj = ""
-        try { $sj = (Invoke-WebRequest -Uri "$url/showjobs" -Method Post -Body $body -UseBasicParsing -TimeoutSec 60).Content } catch { }
+        $sjc = "-"
+        try { $rsj = Invoke-WebRequest -Uri "$url/showjobs" -Method Post -Body $body -UseBasicParsing -TimeoutSec 60; $sj = $rsj.Content; $sjc = $rsj.StatusCode }
+        catch { $sjc = $(if ($_.Exception.PSObject.Properties['Response'] -and $_.Exception.Response) { [int]$_.Exception.Response.StatusCode } else { "-" }) }
+        $acc += "$rs;auth=$au;getserverinfo=$code;serverinfo=yes;showjobs=$sjc;jobs=$([regex]::Matches("$sj", '<job ').Count)"
         $ep = { param($t) try { [long]([datetimeoffset]([datetime]::ParseExact($t, 'MMM d, yyyy, h:mm:ss/tt', [Globalization.CultureInfo]::InvariantCulture))).ToUnixTimeSeconds() } catch { "" } }
         foreach ($m in [regex]::Matches("$sj", '<job [\s\S]*?</job>')) { $j = $m.Value
             $id = if ($j -match '<job id="([^"]*)"') { $Matches[1] } else { "-" }
@@ -1150,6 +1159,7 @@ function ihwt-load-profile {
     }
     $RwAuth = ""
     if ($nc.Count) { ihwt-write-file (Join-Path $Load "reports_not_collected.txt") $nc }
+    if ($acc.Count) { ihwt-write-file (Join-Path $Load "reports_access.txt") $acc }
     if ($jobs.Count) { ihwt-write-file (Join-Path $Load "reports_jobs.csv") $jobs }
     $up = ""
     if ($IHWT_ON_WINDOWS) { $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue; if ($os) { $up = "up {0:%d} days, {0:%h} hours" -f ((Get-Date) - $os.LastBootUpTime) } }

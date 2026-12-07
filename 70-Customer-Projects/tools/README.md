@@ -115,11 +115,14 @@ but with host names, IPs and paths of the customer.
 # as the software owner of the Oracle Home (oracle), not root - from the
 # unpacked tools ZIP (needs ihw_tools_lib.sh next to it)
 cd $ORACLE_BASE/tools
-./collect_fmw_env.sh                    # auto-detect, passphrase asked twice at the start
+./collect_fmw_env.sh                    # STANDARD CALL: auto-detect, collects everything (since 2026-12-07.1),
+                                        # passphrase asked twice; with a running Reports server it asks for
+                                        # the monitor user (Enter = skip, test without login)
 ./collect_fmw_env.sh --no-encrypt       # plain ZIP (still masked) - e.g. without a terminal
 ./collect_fmw_env.sh -o /oracle/product/mw -d /oracle/user_projects/domains/fr_domain
-./collect_fmw_env.sh --full             # + opatch lsinventory -details / -bugs_fixed
-./collect_fmw_env.sh --logs             # + error lines of the server logs (last 200)
+./collect_fmw_env.sh --quick            # without opatch lsinventory -details / -bugs_fixed (slow home)
+./collect_fmw_env.sh --no-logs          # without the error lines of the server logs
+./collect_fmw_env.sh --no-rw-auth       # never ask for the Reports monitor user
 ```
 
 | Option | Meaning |
@@ -127,13 +130,15 @@ cd $ORACLE_BASE/tools
 | `-o DIR` | Oracle Home (default: `$ORACLE_HOME`, then `/oracle/product/mw`, `/u01/app/oracle/fmw`, …) |
 | `-d DIR` | domain home (default: `$DOMAIN_HOME`, `$ORACLE_HOME/domain-registry.xml`, the running AdminServer) |
 | `-t DIR` | base directory of the output (default `/tmp`) |
-| `--full` | large inventory output – for bug / CVE questions (`-bugs_fixed`) |
-| `--logs` | error / FRM- / REP- / ORA- lines of the server logs |
+| `--quick` | skip the large inventory output (`opatch lsinventory -details` / `-bugs_fixed`, `32_opatch_details.txt`) – **collected by default** since 2026-12-07.1 (bug / CVE questions, proof of a fallback patch) |
+| `--no-logs` | skip the error / FRM- / REP- / ORA- lines of the server logs (`71_log_errors.txt`) – **collected by default** |
+| `--full`, `--logs` | the default now – accepted and ignored (old cookbooks keep working) |
+| `--no-rw-auth` | never ask for the Reports monitor user (see `--rw-auth`) – the web commands are tested without login |
 | `--no-encrypt` | plain `.zip` instead of `.zip.enc` (the content is masked in both cases) |
 | `--keep` | keep the output directory next to the archive |
 | `--no-load` | no load profile (default: on – `load/`, see [export_forms_reports_conf.sh](#export_forms_reports_confsh) for the files) |
 | `--load-days N` | period of the load profile (access logs / sar files changed in the last N days, default 90) |
-| `--rw-auth USER` | Reports admin (`<identifier>`) for `getserverinfo` / `showjobs` of a **secured** Reports server – password asked hidden at the start; non-interactive: `IHW_RW_AUTH=user/password` in the environment. Passed to curl only via a config on stdin (never on the command line) |
+| `--rw-auth USER` | Reports admin (`<identifier>`) for `getserverinfo` / `showjobs` of a **secured** Reports server – password asked hidden at the start; non-interactive: `IHW_RW_AUTH=user/password` in the environment. Passed to curl only via a config on stdin (never on the command line) **Without the option** (since 2026-12-07.1) the collector asks for the user when a Reports server is running and a terminal is there – Enter skips; then (and without a terminal, or with `--no-rw-auth`) the two web commands are called **without login** and the answer is recorded: `load/reports_access.txt` (`server;auth=<none\|user>;getserverinfo=<HTTP>;serverinfo=<yes\|no>;showjobs=<HTTP>;jobs=<n>`) and the fact "Reports rwservlet access" in `00_summary.txt`. An answer without login is a security finding of the analysis. |
 
 **Since 2026-11-16.3:**
 
@@ -196,7 +201,7 @@ Check the version first: `./collect_fmw_env.sh -V` (also the first line of
 `00_summary.txt`) – it must match the version in the repository.
 
 Result: `/tmp/fmw_collect_<host>_<timestamp>.zip.enc` (about 130 KB
-without `--full`); `00_summary.txt` holds the key facts, every other file one
+with `--quick`, about 1 MB with the inventory details); `00_summary.txt` holds the key facts, every other file one
 area (`10_os`, `20_java`, `30_inventory`, `31_opatch`, `33_components`,
 `34_other_homes`, `35_opatch_prereq`, `40_domain`, `41_other_domains`, `43_ohs` (default
 `index.html`, WebGate), `44_forms_client`, `45_licence`, `46_security` (domain secrets, realm, owner), `50_processes`, `51_forms_memory`, `60_net`,
@@ -792,7 +797,7 @@ cd $ORACLE_BASE/tools
 | `-o DIR` / `-d DIR` | Oracle Home / domain home (default: environment, `domain-registry.xml`, running process, known paths – as `collect_fmw_env.sh`) |
 | `-t DIR` | output directory (default `/tmp`); inside a git work tree it is **refused** unless git ignores the path |
 | `--masked` | mask passwords in every file, archive not encrypted |
-| `--no-fonts` | list the font files only, do not copy them |
+| `--fonts` | also **copy** the customer font files (migration: barcode / corporate fonts → `ihw_import/custom_fonts_dir/`). Default since 2026-12-07.1: fonts are only **listed** (`ihw_import/fonts.txt` with class and 14c replacement) – an analysis does not need the originals. `--no-fonts` is accepted and ignored |
 | `--keep` | keep the unpacked staging directory (delete it yourself – customer data) |
 | `--jar-dir DIR` | directory with client jars that `archive=` names by a **URL path** outside `/forms/java` (e.g. `/frmopt/lib/x.jar`, served by another web location) – searched by file name, by the path below the first URL segment (`lib/x.jar`) and by the full path, repeatable. Since 2026-11-26.1 the export first looks in the document roots and aliases of the web servers on the host (OHS `DocumentRoot` / `Alias` of every instance – default `instances/<n>/htdocs` –, Apache, Nginx `root` / `location … alias`); `--jar-dir` is needed only when they do not hold the jar. Not found: listed as `URL_PATH` in `ihw_import/jars.txt` |
 

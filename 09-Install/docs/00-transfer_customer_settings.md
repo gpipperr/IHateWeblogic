@@ -98,8 +98,12 @@ hand - `ihw_import/path_map.txt` holds a proposal for every path, section
 - **Both runs are needed:** the collection is the input of the patch
   analysis, the export plus the collection the input of the environment
   analysis.
-- **Secured Reports server:** with `--rw-auth <user>` the collector also asks
-  `getserverinfo` / `showjobs` (password asked hidden).
+- **Secured Reports server:** the collector asks for the monitor user when a
+  Reports server is running (`--rw-auth <user>` passes it, password asked
+  hidden) and reads `getserverinfo` / `showjobs`; skipped = tested without
+  login, the result is recorded.
+- **Customer fonts:** since 2026-12-07.1 the export only lists fonts – run it
+  with `--fonts` when the font files (barcode, corporate fonts) have to move.
 - **Load profile:** the collector counts the application starts of the last
   90 days (before 2026-11-16 the export did). This is the basis of the
   "unused section" decisions.

@@ -84,14 +84,17 @@ on a Windows host (Windows PowerShell 5.1 path).
 
 ## collect_fmw_env.ps1
 
+Since 2026-12-07.1 a call **without parameters** collects everything: inventory details and log errors are on by default (`-Full` / `-Logs` are accepted and ignored), the export only lists fonts (`-Fonts` copies them, `-NoFonts` ignored), and with a running Reports server the collector asks for the monitor user - Enter skips, the web commands are then tested without login and the result is recorded (`load/reports_access.txt`, fact "Reports rwservlet access").
+
 ```powershell
-.\collect_fmw_env.ps1                                  # auto-detect ORACLE_HOME / DOMAIN_HOME
+.\collect_fmw_env.ps1                                  # STANDARD CALL: auto-detect, collects everything (2026-12-07.1)
 .\collect_fmw_env.ps1 -OracleHome D:\Oracle\Middleware\Oracle_Home -DomainHome D:\Oracle\user_projects\domains\fr_domain
-.\collect_fmw_env.ps1 -Full                            # + opatch lsinventory -details / -bugs_fixed
-.\collect_fmw_env.ps1 -Logs                            # + error lines of the server logs + Windows event log (7 days)
+.\collect_fmw_env.ps1 -Quick                           # without opatch lsinventory -details / -bugs_fixed
+.\collect_fmw_env.ps1 -NoLogs                          # without error lines of the server logs + Windows event log
 .\collect_fmw_env.ps1 -OutBase D:\temp                 # default: $env:TEMP
 .\collect_fmw_env.ps1 -NoEncrypt                       # plain ZIP (still masked)
-.\collect_fmw_env.ps1 -RwAuth rwadmin                  # secured Reports server: password asked hidden
+.\collect_fmw_env.ps1 -RwAuth rwadmin                  # Reports monitor user: password asked hidden
+.\collect_fmw_env.ps1 -NoRwAuth                        # never ask - test the web commands without login
 .\collect_fmw_env.ps1 -NoLoad                          # no load profile (default: last 90 days, -LoadDays N)
 ```
 
@@ -130,7 +133,7 @@ plus `72_eventlog.txt`).
 | Oracle Net | `TNS_ADMIN` from the session, the machine environment and `HKLM\SOFTWARE\Oracle\KEY_*` (file list only) |
 | Web tier | owner of the ports 80 / 443 / 7777 / 4443 / 8080 / 8443, IIS (`W3SVC`, sites / bindings, WebLogic `iisproxy.ini`), OHS instances, Apache, **Nginx** (below) – routing and rated directives in the format of the bash version |
 | Load profile | Forms / Reports access logs aggregated like bash, `getserverinfo` / `showjobs` per POST; no `sar` on Windows (CPU / memory history "not collected") |
-| Logs (`-Logs`) | also the event log `Application` / `System`, level Critical / Error, last 7 days (max 300) |
+| Logs (default, off with `-NoLogs`) | also the event log `Application` / `System`, level Critical / Error, last 7 days (max 300) |
 | Java4Shell (2026-11-18.1) | `20_java.txt` `java4shell;…` lines + fact `Java4Shell CVE-2026-114938`, same format as bash (`ihwt-java4shell`). CPU features: Windows has no API for AVX-512 BW / VBMI, so the **bundled JVM** is asked (`java -Xlog:os+cpu -version`, Java 11+ – the features the OS really enables), else .NET 8 (`System.Runtime.Intrinsics.X86`, PowerShell 7.4+), else `IsProcessorFeaturePresent` (AVX-512 F only, the rest `?` → `vulnerable=unknown`); extra column `source=jvm|dotnet|win32`. `reports.bat` (or `.cmd`) and a machine variable `REPORTS_JVM_OPTIONS` are checked; the environment of the native `rwserver.exe` is not readable on Windows → `flag=unknown` (engines: command line) |
 | Security facts (2026-11-19.1) | `46_security.txt` `security;…` lines + facts like bash (`ihwt-security`; identical lines on the test host with pwsh). Windows: the mode field is `acl` (readers beyond owner / SYSTEM / Administrators in field 7) or `acl-world` (Users / Authenticated Users / Everyone may read = world-readable); owner groups = local Administrators / `ORA_*DBA` of the account, database = a running `OracleService*`; `umask` n/a; ORDS version from the `ords.war` entries (.NET `ZipFile`) |
 | Forms runtime crashes (2026-11-24.1) | `72_forms_crashes.txt` + `dumps\` + facts like bash (`ihwt-frmweb-dump`, identical lines to `ihwt_frmweb_dump` on the test host with pwsh): library paths of the Forms env files – on Windows the `PATH` entries (frmweb finds `jvm.dll` of the Java importer through `PATH`; a missing JDK directory = WARN in the analysis), `LD_*` for a Linux env file; crashes / preload errors per day from `formsapp-diagnostic*.log`; `frmweb_dump_*` in the instance trace directories and `FORMS_TRACE_DIR` – summary per dump, newest 10 copied (1 MB cap, masked). Not yet confirmed on a real Windows host whether `frmweb.exe` writes `frmweb_dump_<pid>` with the same name / format |
@@ -192,7 +195,7 @@ the run had admin rights.
 .\export_forms_reports_conf.ps1                     # auto-detect, encrypted archive (passphrase asked twice)
 .\export_forms_reports_conf.ps1 -OracleHome D:\Oracle\Middleware\Oracle_Home -DomainHome D:\Oracle\user_projects\domains\fr_domain
 .\export_forms_reports_conf.ps1 -Masked             # passwords masked, not encrypted - for an analysis
-.\export_forms_reports_conf.ps1 -NoFonts -Keep      # list fonts only, keep the staging directory
+.\export_forms_reports_conf.ps1 -Fonts -Keep        # also COPY the customer fonts (default: listed only), keep staging
 .\export_forms_reports_conf.ps1 -JarDir D:\web\app   # jars of archive=/app/x.jar (URL path outside /forms/java) - only when not
                                                     # below a DocumentRoot / Alias / Nginx root of the host (searched first)
 ```

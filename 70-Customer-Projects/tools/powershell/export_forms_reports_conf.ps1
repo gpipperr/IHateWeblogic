@@ -55,8 +55,10 @@
 .PARAMETER Masked
   Mask passwords and do not encrypt (shareable for an analysis).
 
-.PARAMETER NoFonts
-  Do not copy font files (only list them).
+.PARAMETER CopyFonts
+  (alias -Fonts) Also COPY the customer font files (migration: barcode / corporate fonts).
+  Default since 2026-12-07: fonts are only listed (ihw_import/fonts.txt) -
+  the originals are not needed for an analysis. (-NoFonts: accepted, ignored)
 
 .PARAMETER Keep
   Keep the unpacked staging directory.
@@ -85,6 +87,9 @@ param(
     [string] $DomainHome = $env:DOMAIN_HOME,
     [string] $OutBase = $(if ($env:TEMP) { $env:TEMP } else { "/tmp" }),
     [switch] $Masked,
+    # -Fonts (the name $Fonts is taken by the font list $FONTS - PowerShell is case-insensitive)
+    [Alias("Fonts")] [switch] $CopyFonts,
+    # default since 2026-12-07 - accepted and ignored
     [switch] $NoFonts,
     [switch] $Keep,
     [string[]] $JarDir = @(),
@@ -97,7 +102,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.2"   # bump on every change - shown in the report
+$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change - shown in the report
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -575,10 +580,10 @@ foreach ($fd in $FONT_DIRS) {
             if ($own -match 'TrustedInstaller' -and $cls -ne "ms") { continue }
         }
         if ($cls -eq "ms" -and $IHWT_ON_WINDOWS) { $FONTS.Add("$fb;$($ff.Length);$fd;$fc;no (Microsoft font $ND Windows licence, listed only)"); continue }
-        if (-not $NoFonts) {
+        if ($CopyFonts) {
             [void](_store $ff.FullName fonts "ihw_import/custom_fonts_dir/$fb")
             $FONTS.Add("$fb;$($ff.Length);$fd;$fc;ihw_import/custom_fonts_dir/")
-        } else { $FONTS.Add("$fb;$($ff.Length);$fd;$fc;no (-NoFonts)") }
+        } else { $FONTS.Add("$fb;$($ff.Length);$fd;$fc;no (listed only - -Fonts copies)") }
     }
 }
 
