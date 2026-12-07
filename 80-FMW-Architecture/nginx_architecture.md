@@ -83,22 +83,38 @@ For a Forms / Reports environment with some hundred users the Windows build is
 enough as a reverse proxy. The point is not the performance but that **nobody
 notices when it gets old**.
 
-**The test host shows it** (**confirmed (live)** 2026-12-07, `dnf updateinfo
-list --security` and `info` from the dnf cache of that day, `rpm -q --changelog nginx`):
+**The test host shows it** (**confirmed (live)** 2026-12-07 – before and after
+the update of that day; `dnf updateinfo list --security` / `info` from the dnf
+cache, `rpm -q --changelog nginx`, `nginx -v` / `-V`):
 
-| | |
-|---|---|
-| installed | `nginx-1.20.1-28.0.1.el9_8.6`, built 2026-09-11; `openssl-3.5.8-2.0.1.el9_8` |
-| open advisories for nginx | **3**: ELSA-2026-98529 (Important, 2026-11-19), ELSA-2026-500651 (Important, 2026-11-20), ELSA-2026-100748 (**Critical**, 2026-11-23) |
-| what they bring | the fixes of October / November 2026 as backports – among them CVE-2026-123007, -123633, -123634, -113425, -118899, -97205, -15176 – and earlier ones of 2026 |
-| open advisory for openssl | ELSA-2026-98484 (Moderate) → `openssl-3.5.9` |
-| fixed package | `nginx-1.20.1-32.0.2.el9_9.2` |
+| | Before (morning) | After `dnf update --security 'nginx*' 'openssl*'` + restart (11:02) |
+|---|---|---|
+| Package | `nginx-1.20.1-28.0.1.el9_8.6`, built 2026-09-11 | `nginx-1.20.1-32.0.2.el9_9.2`, built 2026-11-23 |
+| `nginx -v` | `nginx/1.20.1` | `nginx/1.20.1` – **unchanged** |
+| OpenSSL | `openssl-3.5.8-2.0.1.el9_8` | `openssl-3.5.9-1.0.1.el9_9`; `nginx -V`: OpenSSL 3.5.9 |
+| Open advisories for nginx | **3**: ELSA-2026-98529 (Important, 2026-11-19), ELSA-2026-500651 (Important, 2026-11-20), ELSA-2026-100748 (**Critical**, 2026-11-23) | **none** |
+| Open advisory for openssl | ELSA-2026-98484 (Moderate) | none |
+| CVEs named in the package changelog | 15, none of October / November 2026 | 22 – added: CVE-2026-123007, -123633, -123634, -113425, -118899, -97205, -15176 |
+| Forms URL through Nginx after the restart | – | HTTP 200 |
 
-The installed and the fixed package are both "1.20.1": only the release part
-(`-28…` / `-32…`) and the advisories tell them apart. The changelog of the
-installed package names 15 CVEs up to its build date and none of October /
-November – the host is **not** patched for them until `dnf update --security
-'nginx*' 'openssl*'` and a restart of Nginx.
+What the example says:
+
+- **`nginx -v` is the same before and after** ("1.20.1"). Only the release part
+  of the package (`-28…` / `-32…`), the advisories and the changelog tell a
+  patched host from an unpatched one. A version compare against nginx.org
+  would call both hosts hopelessly old – and both verdicts would be wrong in a
+  different way.
+- The host was **not** patched for the November fixes for two weeks although
+  the package was in the repository: nobody ran the update. "The OS patches
+  it" means "the OS *can* patch it" – the open advisories are what a check has
+  to read (collector block *Nginx patch facts*, customer patch report).
+- Not every advisory of nginx.org shows up in the package: the changelog does
+  not name the HTTP/3, `ssl_early_data` or session-ticket CVEs – features
+  that came after 1.20 (section 5.1, column "Vulnerable"). For the others
+  that it does not name (CVE-2026-125283, -123640) no OS advisory is open
+  either; whether the distribution rates 1.20.1 as not affected is not stated
+  in the package (**assumption**).
+- A **restart** after the update: the OpenSSL library changed (section 2).
 
 ## 4. Patching
 
@@ -235,8 +251,8 @@ or the OS advisory is open (Linux package, section 3).
 For the test host (OS package based on 1.20.1) this means: by the upstream
 range CVE-2026-97629 and CVE-2026-93479 do not apply, the base version is older
 than the first vulnerable one. CVE-2026-118899 is inside the range; there the
-OS advisory decides – ELSA-2026-100748 names it and is open on the test host
-(section 3).
+OS advisory decides – ELSA-2026-100748 names it; it was open on the test host
+until the update of 2026-12-07 (section 3).
 
 A customer configuration can differ. The collector reads the directives
 (section 6) and the patch report says per CVE "relevant here: yes / no".
