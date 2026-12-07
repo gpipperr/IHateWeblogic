@@ -10,6 +10,14 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-07
 
+- **Scope stated: 14c is the target of the automation, 12c is analysed** –
+  [docs/project_status.md](docs/project_status.md) (state 2026-12-07), the README status paragraph and
+  [IHateWeblogic.md](IHateWeblogic.md) (title, focus list with monitoring and Reports development,
+  target environment): scripted installation, patching and checks for Forms & Reports 14.1.2 on
+  **Oracle Linux 9** (Oracle Linux 8 is not supported; Windows for 14c only Windows Server 2025 for
+  the Reports Builder server); existing 12.2.1.x environments on Linux and Windows Server are
+  analysed and get a patch recommendation. `09-Install/README.md` section 9 corrected to OL 9.
+  Marker **open** added to the marker table of [80-FMW-Architecture/README.md](80-FMW-Architecture/README.md).
 - **Customer tools – a call without parameters collects everything** (collector / export
   2026-12-07.1, bash + PowerShell; reason: the tools are run by a colleague on the customer
   host, every option to explain is a source of incomplete collections):
@@ -78,6 +86,31 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   path scan of `*.properties` files unescapes too (was a cut "/jdk1.8.0_nnn - MISSING"); the JVM
   library of a bundled JDK 8 is looked up below `jre\` (`jre\bin\server\jvm.dll`, Linux
   `jre/lib/amd64/server/libjvm.so` – bash twin fixed as well).
+
+## 2026-12-03
+
+- **Audit temp jars `component_event.xlf*.jar`** – what writes them into `java.io.tmpdir`
+  (OPSS / IAU, `deleteOnExit`), why they pile up on Windows and after hard stops, cleanup:
+  [weblogic_middleware_architecture.md §7](80-FMW-Architecture/weblogic_middleware_architecture.md#temporary-files-outside-the-domain-javaiotmpdir).
+- **Patch-cycle analysis: Linux and Windows availability per platform patch** – rule from CSPU Nov
+  2026 (Forms / Reports QPRs without a Windows file, fallback patches) in
+  [patch_cycle_analysis_skill.md](10-Monitoring/patch_cycle_analysis_skill.md).
+- **`mos_patch_download` 2026-12-03.1 (sh + ps1)** – rows of the patch list with a malformed
+  `dir` / `sha256` / `aru` column are rejected (a `;` in a description had shifted the columns).
+
+## 2026-12-02
+
+- **ORDS REST interfaces – new page** [ords_rest_interface.md](80-FMW-Architecture/ords_rest_interface.md):
+  APEX 26.2 without the REST Workshop, SQL Developer Web needs three ORDS switches (all or nothing,
+  measured on the test host), sign-in pitfalls, the `ORDS_METADATA` views, export of the modules,
+  assessment REST Workshop vs SQL Developer Web, precautions for every ORDS upgrade; pool wallet
+  password handling.
+- **12-APEX-Ords README: second APEX version on the same host** – the image prefix pitfall and its fix.
+
+## 2026-12-01
+
+- **Docs: no local data paths in public documents**, sources cited instead; naming rule for
+  customer cookbooks (cycle and date in the name); README / TODO cleaned of finished items.
 
 ## 2026-11-30
 

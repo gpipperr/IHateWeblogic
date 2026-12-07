@@ -110,6 +110,7 @@ Ways in:
 | install Forms & Reports 14c from an empty host | [09-Install/README.md](09-Install/README.md) – the install chain; overview: [lifecycle](docs/forms_reports_installation_steps.md#lifecycle-overview) |
 | patch a running installation (monthly CPU / CSPU) | [07-Maintenance/docs/02-patching.md](07-Maintenance/docs/02-patching.md) – the steps per cycle; current patch numbers: [00-patch-references.md](09-Install/docs/00-patch-references.md) |
 | check and harden security | [80-FMW-Architecture/security_overview.md](80-FMW-Architecture/security_overview.md) – patch cycle, hardening by layer with fix + check scripts, residual risks |
+| get the patch recommendation for an existing 12.2.1.x environment (Linux or Windows Server) | the tools ZIP – [70-Customer-Projects/tools](70-Customer-Projects/tools/README.md): read-only collectors; the result is a report and a manual step list, no scripted patching for 12c |
 | understand why it behaves that way | [80-FMW-Architecture/](80-FMW-Architecture/README.md) – background articles with diagrams |
 | watch the running environment (traffic light, heap, sessions, Reports queue, logs) | [11-wlsmon](11-wlsmon/README.md) – runtime monitor, three install scripts; operation: [04-wlsmon_operations.md](11-wlsmon/docs/04-wlsmon_operations.md) |
 | fix a known problem | DB login `ORA-12154` / `ORA-12162`: [tns_admin_check.sh](02-Checks/README.md#tns_admin_checksh) · fonts in PDF / HTML parameter form: [04-ReportsFonts §11](04-ReportsFonts/README.md#11-troubleshooting) · Reports slow, jobs waiting: [05-ReportsPerformance](05-ReportsPerformance/README.md) · Forms sessions dropped, timeouts: [06-FormsDiag](06-FormsDiag/README.md) |
@@ -168,7 +169,10 @@ scripts and the residual risks.
 > lockout, Java4Shell mitigation (2026-11-18), the runtime monitor 11-wlsmon
 > on one host (2026-11-20); at customers the PowerShell tools on Windows Server
 > and the ORDS / APEX CSPU cookbook (2026-11-30), the `libzrc` rebuild +
-> Forms relink of a broken OL 9 home (2026-12-01) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
+> Forms relink of a broken OL 9 home (2026-12-01), the collectors and the patch
+> analysis on three Windows Server hosts with Forms & Reports 12.2.1.19
+> (2026-12-03 / 2026-12-06; the collector additions of 2026-12-07 have run on
+> Linux only) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
 > [`80-FMW-Architecture/`](80-FMW-Architecture/README.md). Details of every
 > fix: `git log`; what is still open: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 > Use with caution and verify output before applying any changes (`--apply`).
@@ -563,6 +567,9 @@ IHateWeblogic/
 │   ├── em_principal_search_libovd.md – EM "Add Principal" empty, libOVD lock
 │   ├── apex_architecture.md         – APEX: request path, 26.2 accounts, f?p= -> SYS wrapper, removal, export
 │   ├── ords_architecture.md         – ORDS: Jetty, APEXlang compiler, config levels, proxy right, features + risks
+│   ├── ords_rest_interface.md       – REST modules after APEX 26.2 (REST Workshop gone), SQL Developer Web, ORDS_METADATA views, export
+│   ├── nginx_architecture.md        – Nginx in front of WebLogic: role, Linux package vs Windows zip, patching, advisories of nginx.org
+│   ├── nginx_windows.md             – Nginx on Windows: layout with a link, service with NSSM, log rotation
 │   │                                      (CONNECT THROUGH), REST / OAuth2, APEX session in REST, history
 │   ├── clone_golden_image.md        – loopback-only installation, hardening checklist, what holds the
 │   │                                      host name, RCU local vs. external (way 3 reassociate),
@@ -644,6 +651,7 @@ IHateWeblogic/
     │       ├── collect_ords_apex.ps1         – ORDS / APEX collector (NSSM / WinSW / Procrun services)
     │       ├── java_check_fmw.ps1            – Java / link check (services, junctions, jvm.dll)
     │       ├── reports_network_scan_fmw.ps1  – Reports multicast scan + own port per environment
+    │       ├── rotate_logs_nginx.ps1         – rotate, zip and expire the Nginx logs on Windows (read-only without -Apply)
     │       ├── update_tools_from_git.ps1     – self-update of the tools directory
     │       ├── mos_patch_download.ps1        – MOS download of a patch CSV (Windows platform 233P)
     │       ├── ihw_tools_lib.ps1             – shared functions of the PowerShell tools

@@ -1,6 +1,6 @@
 # IHateWeblogic – Open Items / TODO
 
-Only what is still open (state 2026-12-01). Everything finished is described
+Only what is still open (state 2026-12-07). Everything finished is described
 in the folder READMEs, in [CHANGELOG.md](CHANGELOG.md) and in `git log`; the
 review of 2026-10-19/20 is summarised in each README ("Review 2026-10-19").
 Overview and status: [docs/project_status.md](docs/project_status.md#project-status).
@@ -9,12 +9,8 @@ Overview and status: [docs/project_status.md](docs/project_status.md#project-sta
 
 Assessment: idea very good, implementation and quality good (three customer
 environments live), visuals good since the SVG diagrams, completion good for a
-1.0 – publication hygiene done 2026-11-11.
-
-Done 2026-11-10 / 11 (details in [CHANGELOG.md](CHANGELOG.md)): 0 demo-data
-naming, 1 git history (stays), 2 disclaimer, 3 compact README, 4 release
-`v1.0.0`, 5 lint gate (CI runs green on every push), 7 `CONTRIBUTING.md` +
-pre-commit hook, 9 `render_ascii` + SVG cache-busting. Open:
+1.0. Points 0 to 5, 7 and 9 of the list are done (2026-11-10 / 11,
+[CHANGELOG.md](CHANGELOG.md)). Open:
 
 - [ ] **6. Showcase** (`status.sh`, `clone_check`, analysis PDF page, smoke
   test) + blog article on pipperr.de linked both ways.
@@ -300,37 +296,22 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
     signals on Windows - the collector counts "is terminating due to signal")?
     Then extend the pattern; also the `PATH` check (jvm.dll);
   - `collect_ords_apex.ps1`: ORDS as NSSM / WinSW service (parent chain
-    java -> cmd -> nssm), Windows Firewall rules; NSSM services hide the
-    real program (2026-12-03, customer: nginx as NSSM 2.24 service,
-    `Win32_Service.PathName` = nssm.exe only) – read
-    `HKLM\SYSTEM\CurrentControlSet\Services\<svc>\Parameters`
-    (`Application`, `AppDirectory`, `AppParameters`) for every service whose
-    PathName ends in nssm.exe, report the service account (LocalSystem =
-    hardening WARN) and resolve links in the application path (nginx /
-    Tomcat / JDK installed as versioned folders behind a link);
+    java -> cmd -> nssm), Windows Firewall rules; for an ORDS / Tomcat
+    service behind NSSM report the service account and resolve links in the
+    application path as the Nginx block does since 2026-12-07.3;
   - `fmw_patch_env.ps1`: 8.3 short names (`MIDDLE~1`) resolved to the long
     path (tested on Linux only);
   - CIM / registry / event log / IIS / ACL parts of collector and export.
   Also open: MOS search pattern for the top frames (`ifz*` / `kgh*` + call
   stack signature) in the analysis text.
-- [ ] **Collectors: record the outbound proxy** (2026-12-03, customer run: the
-  browser downloads through an auto-config / PAC proxy, PowerShell and
-  `curl.exe` fail with "connection closed"). The collectors should write the
-  proxy the server really uses, so the cookbooks can be built with the right
-  download path (`-Proxy` vs. browser / `-Zip`) from the start:
-  - Windows (`collect_fmw_env.ps1` / `collect_ords_apex.ps1`):
-    `[System.Net.WebRequest]::GetSystemWebProxy().GetProxy('https://download.oracle.com')`
-    (and for `github.com`, `updates.oracle.com`) – returns the proxy URI
-    resolved from the PAC file, or the target URL itself = no proxy; plus
-    `netsh winhttp show proxy` and the `AutoConfigURL` / `ProxyServer` values
-    under `HKCU\...\Internet Settings`;
-  - Linux (`collect_fmw_env.sh` / `collect_ords_apex.sh`): `http(s)_proxy` /
-    `no_proxy` of the oracle user, `/etc/dnf/dnf.conf` `proxy=`;
-  - optional reachability test without download (`curl -I`, short timeout)
-    for download.oracle.com / updates.oracle.com / github.com;
-  - analysis: one line "outbound: direct / proxy <host:port> / none" and the
-    hint for the cookbook (getMOSPatch passes host:port only – a proxy with
-    Windows authentication needs the browser download).
+- [ ] **Outgoing proxy in the collectors – rest** (block `Outgoing proxy` in `60_net.txt` done
+  2026-12-07.4 for `collect_fmw_env.sh` / `.ps1`, patch report line done; settings only): first run of
+  the Windows sources (WinHTTP, WinINET, Java processes) on a Windows server; a proxy that comes from an
+  auto-config (PAC) file is reported as its URL only, not resolved (the customer case of 2026-12-03:
+  browser through PAC, PowerShell and `curl.exe` fail) – decide whether the collector may resolve it
+  (`GetSystemWebProxy().GetProxy(...)` fetches the PAC file = a connection); the same block in
+  `collect_ords_apex.sh` / `.ps1`; hint in the report that getMOSPatch passes host:port only (a proxy
+  with Windows authentication needs the browser download).
 - [ ] **ORDS / APEX collector – open points** (`collect_ords_apex.sh` /
   `.ps1` 2026-11-27.1, tested on the test host standalone ORDS 26.3.1 +
   fakes; a Windows Tomcat 9 / Procrun ORDS at a customer 2026-11-30): a
@@ -346,8 +327,8 @@ WebLogic-deployed ORDS at a customer; verify
   check; live on the test host 2026-11-18: engines start, smoke test OK).
   Open: test on an **AVX-512 VBMI host** (engines start, report OK,
   `UseBASE64Intrinsics=false` at runtime); roll out at the 14c customers
-  (`13- --apply` + Reports server restart); on Windows see "First Windows
-  customer run" (CPU source `jvm`, `reports.bat`).
+  (`13- --apply` + Reports server restart); on Windows see "PowerShell tools
+  on Windows – rest" above (CPU source `jvm`, `reports.bat`).
 - [ ] **Java4Shell: remove `-XX:-UseBASE64Intrinsics` again** as soon as
   Oracle ships a patch for the bundled JDK (`oracle_common/jdk` ≥ 17.0.21.1 –
   watch KA1182 every cycle, see "FMW-bundled JDK" below). Then: patch the
@@ -462,19 +443,18 @@ WebLogic-deployed ORDS at a customer; verify
 
 ## Monitoring (phase 9)
 
-- [ ] **`rotate_logs_nginx.ps1` and the collector blocks "Nginx service parameters" / "Nginx log files": first
-  run on a real Windows server** (written 2026-12-07; tested with `pwsh` on Linux against sample files and a
-  stand-in for `nginx -s reopen`; the Windows-only code - NSSM registry values, `sc qfailure`, scheduled tasks,
-  owner of the Nginx master, the real reopen event - has not run yet): check the output of one customer host,
-  the "same account" stop of the tool, and the task from
-  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) (SYSTEM and a named account).
+- [ ] **Nginx on Windows – first run on a real Windows server** (written 2026-12-07, tested with `pwsh` on
+  Linux only): `rotate_logs_nginx.ps1` (the "same account" stop, the real `nginx -s reopen`, the task from
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) as SYSTEM and as a named account) and the collector
+  blocks "Nginx service parameters" (NSSM registry values, `sc qfailure`, write rights on the wrapper since
+  2026-12-07.5) and "Nginx log files" (scheduled tasks). The open points of the page are in its section 6.
+  Tool gap: a renamed log that is still open after 120 seconds stays unpacked, later runs do not pack it.
 - [ ] **Nginx version / directive check for library hosts and wlsmon** (background and the advisory tables:
   [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md); done 2026-12-07 for customer hosts: collector block
   "Nginx feature directives", patch report with the advisory list of nginx.org): a check under `02-Checks/`
   (Linux package: open OS advisories for nginx / openssl + restart pending; own build: version against
   `NGINX_VERSION_MIN_STABLE` / `_MAINLINE` of `oracle_software_version.conf`; directives per advisory via
-  `nginx -T`), the same as a status field of the wlsmon JSON (11-wlsmon is paused). Done 2026-12-07:
-  `server_tokens off` in `nginx-wls.conf.template` + check in `04-root_nginx.sh` (test host: `Server: nginx`).
+  `nginx -T`), the same as a status field of the wlsmon JSON (11-wlsmon is paused).
 - [ ] **11-wlsmon – lightweight runtime monitor** (concept:
   [11-wlsmon/docs/01-wlsmon_concept.md](11-wlsmon/docs/01-wlsmon_concept.md);
   operations: [11-wlsmon/docs/04-wlsmon_operations.md](11-wlsmon/docs/04-wlsmon_operations.md)).
@@ -524,6 +504,15 @@ WebLogic-deployed ORDS at a customer; verify
 - [ ] Notification for the cron checks (`cert_expiry_check.sh` writes to
   the journal `ihw-cert` today; mail / monitoring hook with the monitoring
   concept).
+
+## Documentation
+
+- [ ] **Review of all documentation pages after the patches of the current cycle are through** (decided
+  2026-12-07): do the findings in the pages still fit; apply the documentation rules first used for
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) (markers strict, gaps as **open**, procedures with
+  check and way back); source footers "All links checked (HTTP 200, title matches)" of eight older pages;
+  pages that still name Oracle Linux 8 as tested (`09-Install/docs/01-root_install_packages.md`,
+  `04-ReportsFonts/README.md`) – the library supports Oracle Linux 9 only for 14c.
 
 ## Watch / generic follow-ups
 
@@ -586,10 +575,8 @@ feedback) are kept locally per customer (not in the repository).
 - [ ] **Watch MOS KB873815 / Bug 38892485** (Forms relink fails after a
   Reports QPR on OL9, `libzrc.so` vs. glibc 2.34): workaround in
   `06-oracle_patch_forms_reports.sh` stays until Oracle ships a fix.
-  Customer tool `check_fix_libzrc_glibc.sh` (check / `--show` / `--apply`):
-  first `--apply` on a broken customer home done 2026-12-01 (`libzrc.so.0`
-  rebuilt, `dejvm` / `frmweb` relinked, check 0 FAIL) – the Forms QPR on that
-  home is still to be applied.
+  Customer tool `check_fix_libzrc_glibc.sh`: the Forms QPR on the customer
+  home repaired with it on 2026-12-01 is still to be applied.
 - [ ] **Watch Bug 39868225 / MOS KB924687** (REP-50125 NullPointerException
   in `Utility.getOrbProperties` after Reports QPR 39600348): our
   `-DORBWaitForResponseTimeout` in `REPORTS_JVM_OPTIONS` (`13-`, since
