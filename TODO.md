@@ -44,6 +44,23 @@ pre-commit hook, 9 `render_ascii` + SVG cache-busting. Open:
 The findings of the cookbook style rewrite (2026-11-04) are fixed (`git log`).
 Still open:
 
+- [ ] **Patch cookbooks – findings of the first Windows 12.2.1.19 run (CSPU Nov 2026, feedback 2026-12-04)**,
+  to carry into the Linux / Windows cookbook templates and the cookbook skill:
+  - JDK step: say **there** "do not start the domain after the JDK switch before the LibOVD bundle is in"
+    (JDK >= 8u331 without it: console / EM fail) – the hint in the LibOVD step alone came too late;
+  - unpack loop: filter `*.zip` (not `p*.zip` – some ZIPs were skipped), files only, check the exit code of
+    `tar` / `unzip` per file, compare the number of directories with the number of ZIPs;
+  - Windows: unpack the WLS SPB into a short path (e.g. `C:\OracleSoftware`) from the start, keep it until the
+    acceptance (SPB rollback needs it); the path-length check (> 240 characters) gives false alarms – information
+    only, no stop;
+  - Windows JDK link: `mklink /D` (symbolic link) works as well as a junction – accept both, read the new JDK
+    path again from the log file before the link is set (window may have changed);
+  - create the backup directory before the first `Copy-Item` (else a FILE of that name is created); all
+    `opatch prereq` calls with `2>&1`; download an ADF conflict-fix one-off in advance (no internet in the window);
+  - a WebGate bundle supersedes older WebGate one-offs – expected "will be rolled back", not a conflict;
+  - Node Manager without SSL: `startComponent` / `stopComponent` can fail to connect – fallback WLST
+    `nmConnect(..., nmType='plain')` + `nmStart` / `nmKill(serverType='ReportsServerComponent')`; cause to verify
+    (the domain export showed `nm-type` Plain).
 - [ ] `cmdkey` / `userid=` report runs as POST (Reports cookbook 9.8 / 9.11,
   Font step 7 test PDF via `destype=cache`) on a customer host.
 - [ ] Windows Builder: German `mklink` / `setx` messages, `rwconverter
@@ -239,6 +256,15 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
   `opatch util cleanup`.
 
 ## Scripts
+
+- [ ] **Collectors: jars in `DOMAIN_HOME/lib` + EM logging failure** (customer case 2026-12-04: a foreign
+  `log4j-1.2.17.jar` in `DOMAIN_HOME/lib` – on the class path of **every** server – broke FMW Control:
+  `/em` answers "Service is not fully initialized yet", AdminServer log "Exception while initialilizing logging
+  system ... EMLoggingService.initLoggingSystem", MOS Doc ID 2874016.1; neither collector saw it):
+  `collect_fmw_env.sh` / `.ps1` list `DOMAIN_HOME/lib` (name, size, date) and count the EM pattern in the
+  AdminServer log; environment analysis: WARN for any jar there (class path of all servers, not patched by
+  OPatch), stronger for log4j 1.x (unsupported, known CVEs), WARN "EM not usable" for the log pattern;
+  `02-Checks/` check for library domains; one paragraph in the architecture doc (§7, what `DOMAIN_HOME/lib` does).
 
 - [ ] **Audit temp jars `component_event.xlf*.jar` in `java.io.tmpdir`** (found 2026-12-03 on a
   Windows customer host, `%TEMP%`, a few per domain restart; cause and cleanup in
