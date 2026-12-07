@@ -34,7 +34,7 @@
 # License  : Apache 2.0
 # =============================================================================
 set -u
-VERSION="2026-11-26.1"   # bump on every change
+VERSION="2026-12-07.1"   # bump on every change
 
 OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"
 while [ $# -gt 0 ]; do
@@ -171,7 +171,11 @@ if [ -d "$BUNDLED" ]; then
         *) warn "bundled JDK is $bv - not the release FMW ships (14.1.2: Oracle JDK 17, 12.2.1.x: 8)"
            fixit "oracle_common/jdk holds $bv - check whether it was overwritten / bent" ;;
     esac
-    for f in bin/java lib/server/libjvm.so; do
+    # JDK 9+: lib/server/libjvm.so - JDK 8 (FMW 12.2.1.x): jre/lib/amd64/server (2026-12-07.1)
+    _lj="lib/server/libjvm.so"
+    for _c in lib/server/libjvm.so jre/lib/amd64/server/libjvm.so jre/lib/server/libjvm.so; do [ -e "$BUNDLED/$_c" ] && { _lj="$_c"; break; }; done
+    case "$bv" in 1.8*) [ -e "$BUNDLED/$_lj" ] || _lj="jre/lib/amd64/server/libjvm.so" ;; esac
+    for f in bin/java "$_lj"; do
         if [ -L "$BUNDLED/$f" ]; then fail "oracle_common/jdk/$f is a link -> $(readlink -f "$BUNDLED/$f")"; fixit "oracle_common/jdk/$f is a link"
         elif [ ! -e "$BUNDLED/$f" ]; then fail "oracle_common/jdk/$f missing"; fixit "oracle_common/jdk/$f missing"
         else ok "oracle_common/jdk/$f present"; fi

@@ -51,7 +51,7 @@ param(
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -133,7 +133,8 @@ function _litval {
     return $r
 }
 _cfgjdk "session JAVA_HOME" "$env:JAVA_HOME"
-_cfgjdk "oui\.globalEnv.properties (WLST, OPatch)" (_litval (ihwt-jp @($OH, "oui", ".globalEnv.properties")) "JAVA_HOME")
+# a Java properties file: C\:\\oracle\\java\\jdk... (escaped ':' and '\') - unescape before the directory test (2026-12-07.1)
+_cfgjdk "oui\.globalEnv.properties (WLST, OPatch)" (ihwt-prop (_litval (ihwt-jp @($OH, "oui", ".globalEnv.properties")) "JAVA_HOME"))
 if ($DH) {
     foreach ($s in @("setDomainEnv", "setNMJavaHome")) {
         foreach ($ext in @(".cmd", ".sh")) {
@@ -196,7 +197,11 @@ if (ihwt-isdir $BUNDLED) {
     if ($bv -match '^17\..*Oracle') { ok "bundled JDK is Oracle JDK 17 (FMW 14.1.2 ships 17.0.x)" }
     elseif ($bv -match '^1\.8.*Oracle') { ok "bundled JDK is Oracle JDK 8 (FMW 12.2.1.x)" }
     else { warn "bundled JDK is $bv - not the release FMW ships (14.1.2: Oracle JDK 17, 12.2.1.x: 8)"; fixit "oracle_common\jdk holds $bv - check whether it was overwritten / bent" }
-    $jvm = if ($IHWT_ON_WINDOWS) { ihwt-jp @($BUNDLED, "bin", "server", "jvm.dll") } else { ihwt-jp @($BUNDLED, "lib", "server", "libjvm.so") }
+    # JDK 9+: bin\server\jvm.dll / lib/server/libjvm.so - JDK 8: below jre\ (jre\bin\server, jre/lib/amd64/server) (2026-12-07.1)
+    $jvmc = if ($IHWT_ON_WINDOWS) { @((ihwt-jp @($BUNDLED, "bin", "server", "jvm.dll")), (ihwt-jp @($BUNDLED, "jre", "bin", "server", "jvm.dll"))) }
+            else { @((ihwt-jp @($BUNDLED, "lib", "server", "libjvm.so")), (ihwt-jp @($BUNDLED, "jre", "lib", "amd64", "server", "libjvm.so")), (ihwt-jp @($BUNDLED, "jre", "lib", "server", "libjvm.so"))) }
+    $jvmf = @($jvmc | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1)
+    $jvm = if ($jvmf.Count) { $jvmf[0] } elseif ($bv -match '^1\.8') { $jvmc[1] } else { $jvmc[0] }
     foreach ($f in @((_javabin $BUNDLED), $jvm)) {
         $n = $f.Substring($BUNDLED.Length).TrimStart('\', '/')
         if (_islink $f) { fail "oracle_common\jdk\$n is a link -> $(_real $f)"; fixit "oracle_common\jdk\$n is a link" }
@@ -302,6 +307,8 @@ foreach ($f in $files) {
     foreach ($l in @(_ihwt-lines $f)) {
         $ln++
         if ($l -match '^\s*(#|@?rem(\s|$)|::)') { continue }   # also @REM of .cmd files
+        # Java properties files escape ':' and '\' (C\:\\oracle\\java) - unescape, else only the tail "/jdk..." is found (2026-12-07.1)
+        if ($f -match '\.properties$') { $l = $l -replace '\\([\\:=])', '$1' }
         $x = $l -replace '%ORACLE_HOME%|\$\{ORACLE_HOME\}|\$ORACLE_HOME|\$\{MW_HOME\}', $ohf -replace '%DOMAIN_HOME%|\$\{DOMAIN_HOME\}|\$DOMAIN_HOME', $dhf
         $x = ihwt-fwd $x
         foreach ($m in [regex]::Matches($x, '(?:[A-Za-z]:)?(?:/[A-Za-z0-9._@ -]*[A-Za-z0-9._@-])+')) {

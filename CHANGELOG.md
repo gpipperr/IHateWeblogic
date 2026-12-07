@@ -25,6 +25,12 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **`java_check_fmw` 2026-12-07.1 – three false FAILs on Windows / JDK 8** (seen on a
+  12.2.1.19 Windows host): the `JAVA_HOME` of `oui\.globalEnv.properties` is unescaped before the
+  directory test (Java properties write `C\:\\oracle\\java\\...` – was "DIRECTORY MISSING"); the
+  path scan of `*.properties` files unescapes too (was a cut "/jdk1.8.0_nnn - MISSING"); the JVM
+  library of a bundled JDK 8 is looked up below `jre\` (`jre\bin\server\jvm.dll`, Linux
+  `jre/lib/amd64/server/libjvm.so` – bash twin fixed as well).
 
 ## 2026-11-30
 
