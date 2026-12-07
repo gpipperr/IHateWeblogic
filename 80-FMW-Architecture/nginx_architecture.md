@@ -7,7 +7,7 @@ description: "Nginx as the web tier of Oracle Forms & Reports on WebLogic: role,
 
 Nginx is the web tier of every environment this library builds and of most
 environments it analyses: TLS ends there, WebLogic stays on the loopback
-interface. This page is the one place for the background – the install steps
+interface. This page is the one place for the background. The install steps
 are in [`09-Install/docs/04-root_nginx.md`](../09-Install/docs/04-root_nginx.md)
 and [`05-root_nginx_ssl.md`](../09-Install/docs/05-root_nginx_ssl.md), the
 security model of the whole stack in [security_overview.md](security_overview.md).
@@ -21,29 +21,34 @@ Statements are marked as described in [README.md](README.md)
 ## 1. Role in this library
 
 ```
- Browser / Forms client                          one host
+ Browser / Forms client                                        one host
         |  https :443 (http :80 -> redirect)
         v
- +--------------------------------------+
- |  Nginx  (TLS end, routing, access)   |
- +---+----------+-----------+-----------+
-     | /forms   | /reports  | /em /console (admin networks only)
-     v          v           v
-  WLS_FORMS  WLS_REPORTS  AdminServer        127.0.0.1:9001 / 9002 / 7001
-     | /ords, /i/ (static)      | /formsWeb/ (static client bundle)
-     v                          v
-  ORDS 127.0.0.1:8081        files on disk
+ +------------------------------------------------------------------------+
+ |  Nginx  (TLS end, routing, access)                                     |
+ +---+----------+-----------+----------------+---------------+------------+
+     | /forms   | /reports  | /em /console   | /ords, /i/    | /formsWeb/
+     |          |           | (admin         | (static)      | (static client
+     |          |           |  networks only)|               |  bundle)
+     v          v           v                v               v
+  WLS_FORMS  WLS_REPORTS  AdminServer      ORDS            files on disk
+  :9001      :9002        :7001            :8081
+
+  all upstream ports on 127.0.0.1
 ```
 
-- Nginx is the **only** process that listens on the network; WebLogic, ORDS
-  and the Reports server bind to `127.0.0.1`
+- Nginx is the **only** process of the middleware stack that listens on the
+  network; WebLogic, ORDS and the Reports server bind to `127.0.0.1`
   ([weblogic_middleware_architecture.md §2](weblogic_middleware_architecture.md#2-big-picture)).
+  Other services of the host, such as sshd, are outside this page.
   A WebLogic port reachable past Nginx is a finding of the checks and reports.
 - It replaces the Oracle HTTP Server (OHS): the OHS binaries stay in the Oracle
   Home and are patched with the Oracle cycle, but no OHS instance runs
   ([weblogic_middleware_architecture.md §3.7](weblogic_middleware_architecture.md#37-infrastructure-components-in-every-home--installed-deployed-reachable)).
-- Nginx is **not an Oracle product**: no Oracle patch, no line in KA1182. Who
-  patches it depends on how it was installed – section 3.
+- Nginx is **not an Oracle product**: no Oracle patch, and no line in KA1182,
+  the My Oracle Support note that lists the patches every Fusion Middleware
+  home needs per patch cycle ([oracle_patch_basics.md §1](oracle_patch_basics.md#1-the-cycle)).
+  Who patches it depends on how it was installed: section 3.
 
 ## 2. Basics
 
@@ -51,36 +56,56 @@ Statements are marked as described in [README.md](README.md)
 |---|---|
 | Processes | one **master** (reads the configuration, owns the listen sockets, root / service account) and **worker** processes (handle the requests, unprivileged user on Linux) |
 | Configuration | `nginx.conf` + `include` files; this library: `/etc/nginx/conf.d/oracle-wls.conf` and `/etc/nginx/oracle-wls.d/*.conf` (one file per application: ORDS, wlsmon ...). `server` blocks are chosen by listen address + `server_name`, `location` blocks by the longest prefix / first matching regex |
-| Inheritance trap | `proxy_set_header` of a `server` is inherited by a `location` **only if that location sets none itself** – one single line in a location drops all inherited headers ([04-root_nginx.md](../09-Install/docs/04-root_nginx.md)) |
+| Inheritance trap | `proxy_set_header` of a `server` is inherited by a `location` **only if that location sets none itself**: one single line in a location drops all inherited headers ([04-root_nginx.md](../09-Install/docs/04-root_nginx.md)) |
 | Test / show | `nginx -t` (syntax + files), `nginx -T` (the configuration with all includes), `nginx -V` (version, OpenSSL it was **built** with and **runs** with, modules) |
-| Reload vs restart | `reload` starts new workers with the new configuration; a new **binary** or a new **OpenSSL library** needs a **restart** – after an OpenSSL update a reload keeps the old library in memory |
-| Logs | `access.log` / `error.log`; the library's format adds upstream times (`urt`, `uct`) – [04-root_nginx.md](../09-Install/docs/04-root_nginx.md) |
+| Reload vs restart | `reload` starts new workers with the new configuration; a new **binary** or a new **OpenSSL library** needs a **restart**. After an OpenSSL update a reload keeps the old library in memory |
+| Logs | `access.log` / `error.log`; the library's format adds upstream times (`urt`, `uct`), see [04-root_nginx.md](../09-Install/docs/04-root_nginx.md) |
 
 ## 3. Linux and Windows – two different products to operate
+
+"Collector" on this page means the scripts `collect_fmw_env.sh` / `.ps1`
+(section 6).
 
 | | Linux (Oracle Linux 9, this library) | Windows (customer environments) |
 |---|---|---|
 | Source | OS package `nginx` (AppStream) | zip of nginx.org, unpacked by hand |
-| Who patches | the OS: `dnf update` / `dnf update --security` | **nobody** – only when somebody replaces the directory |
-| Version number | old on purpose: the distribution **backports** fixes. Test host 2026-12-07: `nginx-1.20.1-28.0.1.el9_8.6` – "1.20.1" says nothing about the patch level (**confirmed (live)**) | the version **is** the patch level |
+| Who patches | the OS: `dnf update` / `dnf update --security` | **nobody**, only when somebody replaces the directory |
+| Version number | old on purpose: the distribution **backports** fixes. Test host 2026-12-07: `nginx-1.20.1-28.0.1.el9_8.6`. "1.20.1" says nothing about the patch level (**confirmed (live)**) | the version **is** the patch level |
 | How to know it is safe | open security advisories of the OS for `nginx*` / `openssl*` (collector, `dnf updateinfo`) | compare the version with the fixed versions of nginx.org (section 5) |
-| OpenSSL | shared library of the OS – patched with `openssl*`, Nginx needs a restart | **linked into `nginx.exe`** – an OpenSSL fix arrives only with a new Nginx build |
-| Start | systemd unit `nginx.service` | no service of its own: a wrapper (NSSM, WinSW). NSSM hides the program – `Win32_Service.PathName` shows `nssm.exe`, the real path is in `HKLM\SYSTEM\CurrentControlSet\Services\<service>\Parameters` (**confirmed (live)** 2026-12-03) |
-| Account | master root, workers `nginx` | the service account – often `LocalSystem` (more than needed) |
+| OpenSSL | shared library of the OS, patched with `openssl*`; Nginx needs a restart | **linked into `nginx.exe`**: an OpenSSL fix arrives only with a new Nginx build |
+| Start | systemd unit `nginx.service` | no service of its own: a wrapper (NSSM, WinSW). NSSM hides the program: `Win32_Service.PathName` shows `nssm.exe`, the real path is in `HKLM\SYSTEM\CurrentControlSet\Services\<service>\Parameters` (**confirmed (live)** 2026-12-03) |
+| Account | master root, workers `nginx` | the service account, often `LocalSystem` (more than needed) |
 | Layout | `/etc/nginx`, `/var/log/nginx`, `/usr/share/nginx` | one directory with `conf\`, `logs\`, `html\`, `temp\`; good practice: versioned directory `C:\srv\nginx-<version>` and a link `C:\srv\nginx` the service points to |
 | Limits | – | nginx.org calls the Windows version a **beta**: only `select()` / `poll()`, only one worker does the work, **no UDP and so no QUIC / HTTP/3**; "high performance and scalability should not be expected" (**documented**, nginx.org "nginx for Windows") |
-| Update | `dnf update 'nginx*' 'openssl*'`, `nginx -t`, `systemctl restart nginx` | side by side – section 4 |
+| Update | `dnf update 'nginx*' 'openssl*'`, `nginx -t`, `systemctl restart nginx` | side by side, see section 4 |
 
 For a Forms / Reports environment with some hundred users the Windows build is
-enough as a reverse proxy; the point is not the performance but that **nobody
+enough as a reverse proxy. The point is not the performance but that **nobody
 notices when it gets old**.
+
+**The test host shows it** (**confirmed (live)** 2026-12-07, `dnf updateinfo
+list --security` and `info` from the dnf cache of that day, `rpm -q --changelog nginx`):
+
+| | |
+|---|---|
+| installed | `nginx-1.20.1-28.0.1.el9_8.6`, built 2026-09-11; `openssl-3.5.8-2.0.1.el9_8` |
+| open advisories for nginx | **3**: ELSA-2026-98529 (Important, 2026-11-19), ELSA-2026-500651 (Important, 2026-11-20), ELSA-2026-100748 (**Critical**, 2026-11-23) |
+| what they bring | the fixes of October / November 2026 as backports – among them CVE-2026-123007, -123633, -123634, -113425, -118899, -97205, -15176 – and earlier ones of 2026 |
+| open advisory for openssl | ELSA-2026-98484 (Moderate) → `openssl-3.5.9` |
+| fixed package | `nginx-1.20.1-32.0.2.el9_9.2` |
+
+The installed and the fixed package are both "1.20.1": only the release part
+(`-28…` / `-32…`) and the advisories tell them apart. The changelog of the
+installed package names 15 CVEs up to its build date and none of October /
+November – the host is **not** patched for them until `dnf update --security
+'nginx*' 'openssl*'` and a restart of Nginx.
 
 ## 4. Patching
 
 **Release lines** (**documented**, nginx.org): *stable* = even minor version
 (1.28, 1.30), gets only important fixes; *mainline* = odd minor (1.29, 1.31),
 gets everything first. Production: stable. A stable line is **replaced** by the
-next one (1.28 → 1.30) – the old line gets no more fixes: of the advisories of
+next one (1.28 → 1.30) and the old line gets no more fixes: of the advisories of
 October / November 2026 none was fixed in 1.28.x.
 
 **Minimum versions** (state 2026-12-07, set per patch cycle in
@@ -92,26 +117,34 @@ October / November 2026 none was fixed in 1.28.x.
 | stable | **1.30.8** | 2026-11-23, closes CVE-2026-132779; 1.30.7 (2026-11-18) the ten CVEs of that day |
 | mainline | **1.31.10** | same fixes |
 
-They decide only where the version decides (Windows zip, own build). For the
-Linux package the advisories of the OS decide.
+The minimum versions apply only to a Windows zip and to an own build. For the
+Linux package the advisories of the OS decide (section 3).
 
 **Update on Windows** (administrator, maintenance window; all applications behind
 Nginx are away for about a minute; the customer cookbooks carry the commands):
 
-1. download the current stable zip of nginx.org. There is no checksum file,
-   only a PGP signature – compare `Get-FileHash nginx.exe` with a host where
-   the same version is already checked;
+1. download the current stable zip **and its PGP signature** from nginx.org
+   (link "pgp" next to the zip, `nginx-<version>.zip.asc`) and verify it with
+   the nginx signing keys, for example with Gpg4win:
+   `gpg --verify nginx-<version>.zip.asc nginx-<version>.zip`. There is no
+   checksum file. After the verification note `Get-FileHash` of the zip; this
+   hash is enough to check the copies for further hosts;
 2. unpack it **next to** the old directory (`C:\srv\nginx-<version>`);
-3. copy `conf\` (keep the delivered one as `conf_default`), own pages of
-   `html\` and own directories (certificates only if they live inside);
-4. `nginx.exe -t -p <new directory>\` – the configuration is valid with the
-   new version, nothing is switched yet;
-5. stop the service, switch the link (`cmd /c rmdir` + `mklink /D` – never
+3. in the new directory rename the delivered `conf\` to `conf_default`, then
+   copy the own `conf\`, the own pages of `html\` and own directories from the
+   old directory (certificates only if they live inside);
+4. `nginx.exe -t -p <new directory>\`: the configuration is valid with the
+   new version, nothing is switched yet. Absolute paths in the configuration
+   that go through the link (`C:\srv\nginx\...`) still point to the old
+   directory in this test;
+5. stop the service, switch the link (`cmd /c rmdir` + `mklink /D`, never
    `Remove-Item` on a link), start the service. The service wrapper stays
    untouched because it points to the link;
 6. check: `nginx -v`, start time of the process, the Forms / Reports / ORDS
-   URLs through Nginx, `error.log`;
-7. way back: switch the link to the old directory; delete it after the acceptance.
+   URLs through Nginx, `error.log`. The new directory starts with an empty
+   `logs\`; the logs up to the switch stay in the old directory;
+7. way back: switch the link to the old directory. After the acceptance save
+   the old `logs\` (archive or copy), then delete the old directory.
 
 **Update on Linux:** `dnf update --security 'nginx*' 'openssl*'`, `nginx -t`,
 `systemctl restart nginx` (restart, not reload, when `openssl` changed).
@@ -126,11 +159,12 @@ advisory list of the customer patch analysis when a new fixed version exists.
 ### 5.1 Advisories of nginx.org, October / November 2026
 
 Source: nginx.org security advisories (vulnerable range, fixed in), read
-2026-12-07. The page gives neither date nor severity – dates from the nginx.org
-news, "critical" = CVSS v4.0 9.2 as rated by F5 and repeated by CERT-EU 2026-022
-(**documented**). No advisory is Windows specific; the code base is the same,
-so they apply to the Linux and the Windows build alike (except QUIC / HTTP/3,
-which the Windows build does not have).
+2026-12-07. The page gives neither date nor severity; the dates are from the
+nginx.org news. "critical" = CVSS v4.0 **9.2** as rated by F5, quoted by SecPod
+and Wiz. CERT-EU 2026-022 and Cisco give **8.1** for the same CVEs (Cisco:
+CVSS v3.1) (**documented**). No advisory is Windows specific; the code base is
+the same, so they apply to the Linux and the Windows build alike (except
+QUIC / HTTP/3, which the Windows build does not have).
 
 | Release | CVE | Topic | Vulnerable | Relevant when |
 |---|---|---|---|---|
@@ -146,15 +180,34 @@ which the Windows build does not have).
 | | CVE-2026-123640 | validation in `ssl_preread` | 1.15.2 – 1.31.8 | `ssl_preread on` |
 | | CVE-2026-120993 | NULL pointer with PROXY protocol v2 | 1.31.4 – 1.31.8 | mainline only, `proxy_protocol` |
 | 1.30.6 / 1.31.7 (2026-10-14) | CVE-2026-15176 | buffer overflow, `alias` with `rewrite` | 0.1.29 – 1.31.6 | both in one location |
-| | CVE-2026-93479 | buffer overflow in script evaluation | 1.30.0 – 1.30.5, 1.31.2 – 1.31.6 | `rewrite` / `if` / `set` |
-| | CVE-2026-95101 | request body injection in HTTP/3 | 1.25.0 – 1.31.6 | QUIC listener |
-| | CVE-2026-97629 | session forgery with TLS session tickets | 1.23.2 – 1.31.6 | session tickets (default on) |
-| | CVE-2026-97205 | use-after-free with AIO | 0.8.11 – 1.31.6 | `aio` |
+| | CVE-2026-93479 | buffer overflow in script evaluation | 1.30.0 – 1.30.5, 1.31.2 – 1.31.6 | `rewrite` / `if` / `set` (**assumption**) |
+| | CVE-2026-95101 | request body injection in HTTP/3 | 1.25.0 – 1.31.6 | QUIC listener (not on Windows) |
+| | CVE-2026-97629 | session forgery with TLS session tickets | 1.23.2 – 1.31.6 | session tickets (default on); the nginx.org news name the **key rotation** of the tickets. Whether the default alone is enough: **assumption**, read the F5 advisory |
+| | CVE-2026-97205 | use-after-free with AIO | 0.8.11 – 1.31.6 | `aio`; the nginx.org news name it together with the SSI module (**assumption**: `aio` alone is enough) |
 
-The advisory page lists more (21 further CVEs of 2026 before October). An
-Nginx **1.28.2** – a Windows build of February 2026, found on customer hosts in
-December 2026 – is inside the vulnerable range of **32** advisories
-(**confirmed (live)** 2026-12-07, rule list of the customer patch analysis).
+Reading the word "critical": for CVE-2026-123633 Unit 42 describes a denial of
+service; code execution according to F5 only when ASLR is switched off or
+bypassed (**documented**, Unit 42).
+
+The advisory page lists more (21 further CVEs of 2026 before October, 37 in
+2026 altogether). An Nginx **1.28.2**, a Windows build of February 2026, was
+found on customer hosts in December 2026. The rule list of the customer patch
+analysis (section 6: the advisories of nginx.org of 2024 – 2026 with their
+ranges and the fix per release line) counts **32** open advisories for it
+(**confirmed (live)** 2026-12-07, recounted):
+
+- **31 of the 37 of 2026.** Not counted: CVE-2026-120993, -93479, -90439,
+  -42530, -42926 (ranges of other release lines) and CVE-2026-1642 (fixed in
+  1.28.2).
+- **1 of 2025:** CVE-2025-53859 (buffer overread in the mail SMTP module,
+  vulnerable 0.7.22 – 1.29.0). nginx.org names only the mainline fix
+  (1.29.1+), no stable one, so by the range 1.28.2 is inside. Whether the 1.28
+  line got the fix is not stated (**assumption** – it counts as open until
+  nginx.org says otherwise); it needs the `mail` module, which a reverse proxy
+  for WebLogic does not use.
+
+The count is a pure version compare; which of them matter on a host depends on
+the directives (column "Relevant when" above, section 5.2).
 
 Workarounds until the update (**documented**, vendor advisories in section 7):
 HTTP/2 off (`http2 off`, no `http2` on `listen`) for CVE-2026-123007 / -123633;
@@ -163,42 +216,53 @@ no QUIC listener for the HTTP/3 ones; `ssl_early_data off` (the default).
 ### 5.2 What the template of this library uses
 
 [`09-Install/nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template)
-(**confirmed (live)** 2026-12-07, feature scan of the collector on the test host):
+(**confirmed (live)** 2026-12-07, feature scan of the collector on the test host).
+
+The table says which feature opens a path. A CVE applies only when, in
+addition, the version is inside its vulnerable range (Windows zip, own build)
+or the OS advisory is open (Linux package, section 3).
 
 | Feature | In the template | Consequence |
 |---|---|---|
 | HTTP/2, HTTP/3, `ssl_early_data`, `resolver`, `stream`, `mail`, `aio`, `ssi` | **not used** | the critical CVEs of November 2026 have no path here |
-| TLS | `ssl_protocols TLSv1.2 TLSv1.3` | CVE-2026-118899 (TLS 1.3 request body) applies |
-| `alias` | yes – Forms client bundle, static files (7 lines) | relevant only together with `try_files` / `rewrite` in the same location – none in the template |
-| rewrite module (`return`, `if`, `set`) | yes | CVE-2026-93479 applies to 1.30.0 – 1.30.5 |
-| session tickets | default (on) | CVE-2026-97629 applies |
+| TLS | `ssl_protocols TLSv1.2 TLSv1.3` | path for CVE-2026-118899 (TLS 1.3 request body, from 1.13.0) |
+| `alias` | yes: Forms client bundle, static files (7 lines) | relevant only together with `try_files` / `rewrite` in the same location; none in the template |
+| rewrite module (`return`, `if`, `set`) | yes | path for CVE-2026-93479, only in 1.30.0 – 1.30.5 and 1.31.2 – 1.31.6 |
+| session tickets | default (on) | path for CVE-2026-97629 (from 1.23.2; see the assumption in 5.1) |
 | Headers to WebLogic | `X-Forwarded-For` overwritten, `WL-Proxy-*` / `X-WebLogic-*` of the client stripped | a client cannot fake its address or WebLogic plug-in headers |
 | Admin paths | `/console`, `/em`, Reports web commands only from `ADMIN_IP_RANGE` | [81-reports_rwservlet_security.md](../09-Install/docs/81-reports_rwservlet_security.md) |
 
-A customer configuration can differ – the collector reads the directives
+For the test host (OS package based on 1.20.1) this means: by the upstream
+range CVE-2026-97629 and CVE-2026-93479 do not apply, the base version is older
+than the first vulnerable one. CVE-2026-118899 is inside the range; there the
+OS advisory decides – ELSA-2026-100748 names it and is open on the test host
+(section 3).
+
+A customer configuration can differ. The collector reads the directives
 (section 6) and the patch report says per CVE "relevant here: yes / no".
 
 ### 5.3 Windows extras
 
-- service account: not `LocalSystem` – a normal account with read rights on the
-  Nginx directory and write rights on `logs\` / `temp\`;
+- service account: not `LocalSystem`, but a normal account with read rights on
+  the Nginx directory and write rights on `logs\` / `temp\`;
 - the Nginx directory and the private key writable only for administrators and
   that account (the collector lists who may write);
-- no second, older copy next to the active one after the acceptance – an old
+- no second, older copy next to the active one after the acceptance: an old
   copy can be started by mistake and is never patched;
-- `server_tokens off` (hides the version in error pages and the `Server` header).
+- `server_tokens off` (hides the version in error pages and the `Server`
+  header). Not Windows specific, it holds for the Linux hosts as well.
 
 ## 6. What checks it
 
 | Where | What |
 |---|---|
 | [`09-Install/04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh) | installed configuration against the template (without `--apply`) |
-| Collector `collect_fmw_env.sh` / `.ps1`, file `61_webserver.txt` | routes, TLS settings; block **Nginx patch facts** (version, release line, origin – OS package / own build / manual install Windows, OpenSSL, binary date, service, who may write, restart pending); block **Nginx feature directives** (since 2026-12-07.2: `http2`, `http3_quic`, `ssl_early_data`, TLS 1.3, `resolver`, `alias`, `try_files`, rewrite module, session tickets, `aio`, `ssi`, `stream`, `mail` ... – yes / no, never a value) |
-| Customer patch report, sections 6.2 and 8.4 | Linux package: open OS advisories for nginx / openssl. Installed by hand: the version against the advisory list of nginx.org – a table "CVE, topic, fixed in, severity, relevant here" and the update steps for the platform |
+| Collector `collect_fmw_env.sh` / `.ps1`, file `61_webserver.txt` | routes, TLS settings; block **Nginx patch facts** (version, release line, origin: OS package / own build / manual install Windows, OpenSSL, binary date, service, who may write, restart pending); block **Nginx feature directives** (since collector version 2026-12-07.2: `http2`, `http3_quic`, `ssl_early_data`, TLS 1.3, `resolver`, `alias`, `try_files`, rewrite module, session tickets, `aio`, `ssi`, `stream`, `mail` ...; yes / no, never a value) |
+| Customer patch report, sections 6.2 and 8.4 | Linux package: open OS advisories for nginx / openssl. Installed by hand: the version against the advisory list of nginx.org (the "rule list"): a table "CVE, topic, fixed in, severity, relevant here" and the update steps for the platform |
 | Environment report, "Architecture at a glance" | routes, certificates, which WebLogic port is reachable past Nginx |
 
 Open: the same version / directive check for library hosts under `02-Checks/`
-and as a status field of `11-wlsmon` – [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
+and as a status field of `11-wlsmon`, see [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
 ## 7. Sources
 
@@ -208,7 +272,7 @@ All links checked 2026-12-07 (HTTP 200, title matches).
 
 - Security advisories (vulnerable range, fixed in): <https://nginx.org/en/security_advisories.html>
 - News (release dates): <https://nginx.org/>
-- Download (current stable / mainline, Windows zip): <https://nginx.org/en/download.html>
+- Download (current stable / mainline, Windows zip and PGP signature): <https://nginx.org/en/download.html>
 - nginx for Windows (known issues, beta status): <https://nginx.org/en/docs/windows.html>
 
 **CERTs and vendors (severity, workarounds)**
@@ -223,8 +287,8 @@ All links checked 2026-12-07 (HTTP 200, title matches).
 
 **Related documents in this repository**
 
-- [`09-Install/docs/04-root_nginx.md`](../09-Install/docs/04-root_nginx.md), [`05-root_nginx_ssl.md`](../09-Install/docs/05-root_nginx_ssl.md) – install, template, log format, certificates
-- [security_overview.md](security_overview.md) – security model, hardening by layer
-- [certificates_trust_stores.md](certificates_trust_stores.md) – certificates of the web tier
-- [ords_architecture.md](ords_architecture.md) – ORDS / APEX behind the same Nginx
-- [oracle_patch_basics.md](oracle_patch_basics.md) – what the Oracle cycle patches (and what not)
+- [`09-Install/docs/04-root_nginx.md`](../09-Install/docs/04-root_nginx.md), [`05-root_nginx_ssl.md`](../09-Install/docs/05-root_nginx_ssl.md): install, template, log format, certificates
+- [security_overview.md](security_overview.md): security model, hardening by layer
+- [certificates_trust_stores.md](certificates_trust_stores.md): certificates of the web tier
+- [ords_architecture.md](ords_architecture.md): ORDS / APEX behind the same Nginx
+- [oracle_patch_basics.md](oracle_patch_basics.md): what the Oracle cycle patches (and what not)
