@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.3"
+$IHWT_PS_LIB_VERSION = "2026-12-07.4"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -851,6 +851,88 @@ function ihwt-nginx-service {
 #   file;<path>;<bytes>;<last write>                     the live *.log files
 #   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
 #   rotation;<task|rotated files only|logrotate|none>;<detail>
+# Outgoing proxy of the host (2026-12-07.4): where would a download from this host go?
+# Read-only, NO connection is opened and no PAC file is fetched - only settings are read:
+#   proxy;<source>;<key>;<value>      (value = rest of the line, may contain ';')
+#   summary;<n> proxy value(s): ... | none found
+# Sources: environment (process / user / machine), WinHTTP (netsh, text in the OS language),
+# WinINET of THIS user and of the machine / policy, Java (domain scripts, net.properties of
+# the JDKs, running java processes). Credentials inside a proxy URL are masked.
+function ihwt-outbound-proxy {
+    param([string] $DomainHome = "", [string[]] $JavaHomes = @())
+    $res = New-Object System.Collections.Generic.List[string]
+    $hits = New-Object System.Collections.Generic.List[string]
+    $jre = '-D(?:https?|ftp)\.(?:proxyHost|proxyPort|nonProxyHosts)=[^\s"]+'
+    function _px_add { param([string] $Src, [string] $Key, [string] $Val, [bool] $Hit = $false)
+        $v = ("$Val".Trim() -replace '(://)[^/@\s]+@', '$1***MASKED***@')
+        if (-not $v) { return }
+        $row = "proxy;$Src;$Key;$v"
+        if (-not $res.Contains($row)) { $res.Add($row) }
+        $hv = $(if ($Key -eq 'java') { ($v -replace '^[A-Za-z.]+\s*=\s*', '') } else { $v })
+        if ($Hit -and $hv -and -not $hits.Contains($hv)) { $hits.Add($hv) }
+    }
+    foreach ($sc in @('Process', 'User', 'Machine')) {
+        foreach ($n in @('HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'NO_PROXY')) {
+            $v = ""; try { $v = [Environment]::GetEnvironmentVariable($n, $sc) } catch { }
+            if ($v) { _px_add "environment ($sc)" $n $v ($n -ne 'NO_PROXY') }
+        }
+        foreach ($n in @('JAVA_TOOL_OPTIONS', '_JAVA_OPTIONS', 'JAVA_OPTIONS')) {
+            $v = ""; try { $v = [Environment]::GetEnvironmentVariable($n, $sc) } catch { }
+            if ($v) { foreach ($m in [regex]::Matches($v, $jre)) { _px_add "environment $n ($sc)" "java" ($m.Value -replace '^-D', '') ($m.Value -cmatch '\.proxyHost=') } }
+        }
+    }
+    if ($IHWT_ON_WINDOWS) {
+        try {
+            $r = ihwt-exec "$env:SystemRoot\System32\netsh.exe" @("winhttp", "show", "proxy") -TimeoutSec 30
+            foreach ($l in ("$($r.Out)" -split "`n")) { $t = $l.Trim(); if ($t) { _px_add "WinHTTP (netsh winhttp show proxy)" "line" $t ($t -match '[:=]\s*\S*[A-Za-z0-9\]]:\d{2,5}') } }
+        } catch { _px_add "WinHTTP (netsh winhttp show proxy)" "line" "not readable: $($_.Exception.Message)" }
+        $keys = @(
+            @("WinINET (this user: $([Environment]::UserName))", 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'),
+            @("WinINET (machine)", 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Internet Settings'),
+            @("WinINET (policy, machine)", 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CurrentVersion\Internet Settings'),
+            @("WinINET (policy, this user)", 'HKCU:\Software\Policies\Microsoft\Windows\CurrentVersion\Internet Settings'))
+        foreach ($k in $keys) {
+            $p = Get-ItemProperty -LiteralPath $k[1] -ErrorAction SilentlyContinue
+            if (-not $p) { continue }
+            $en = $(if ($p.PSObject.Properties['ProxyEnable']) { "$($p.ProxyEnable)" } else { "" })
+            foreach ($n in @('ProxyEnable', 'ProxyServer', 'ProxyOverride', 'AutoConfigURL', 'ProxySettingsPerUser')) {
+                if (-not $p.PSObject.Properties[$n]) { continue }
+                $hit = (($n -eq 'ProxyServer' -and $en -eq '1') -or $n -eq 'AutoConfigURL')
+                _px_add $k[0] $n "$($p.$n)" $hit
+            }
+        }
+    }
+    if ($DomainHome) {
+        foreach ($n in @('setDomainEnv', 'setUserOverrides', 'setStartupEnv', 'startWebLogic')) {
+            foreach ($e in @('.cmd', '.sh')) {
+                $f = Join-Path (Join-Path $DomainHome "bin") "$n$e"
+                if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+                $tx = ""; try { $tx = ((Get-Content -LiteralPath $f -ErrorAction Stop | Where-Object { $_ -notmatch '^\s*(#|@?rem\b|::)' }) -join "`n") } catch { }
+                foreach ($m in [regex]::Matches($tx, $jre)) { _px_add $f "java" ($m.Value -replace '^-D', '') ($m.Value -cmatch '\.proxyHost=') }
+            }
+        }
+    }
+    foreach ($j in @($JavaHomes | Where-Object { $_ } | Sort-Object -Unique)) {
+        foreach ($rel in @('conf', 'jre\lib', 'lib')) {
+            $f = Join-Path (Join-Path $j $rel) "net.properties"
+            if (-not (Test-Path -LiteralPath $f -PathType Leaf)) { continue }
+            try {
+                foreach ($l in (Get-Content -LiteralPath $f -ErrorAction Stop)) {
+                    if ($l -match '^\s*((https?|ftp)\.proxy(Host|Port)\s*=.*|java\.net\.useSystemProxies\s*=\s*true.*)$') { _px_add $f "java" $l ($l -cmatch '\.proxyHost\s*=') }
+                }
+            } catch { }
+        }
+    }
+    try {
+        $jp = @()
+        if ($IHWT_ON_WINDOWS) { $jp = @(Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" -ErrorAction SilentlyContinue | ForEach-Object { "$($_.CommandLine)" }) }
+        foreach ($c in $jp) { foreach ($m in [regex]::Matches($c, $jre)) { _px_add "running java processes" "java" ($m.Value -replace '^-D', '') ($m.Value -cmatch '\.proxyHost=') } }
+    } catch { }
+    if ($hits.Count) { $res.Add(("summary;{0} proxy value(s): {1}" -f $hits.Count, ($hits -join ', '))) }
+    else { $res.Add("summary;none found (environment, WinHTTP, WinINET of this user / machine / policy, Java) - a transparent proxy or a firewall rule is not visible from the host") }
+    return ($res -join "`n")
+}
+
 function ihwt-nginx-logs {
     param($Installs, $Flat, $Svc = @())
     $res = New-Object System.Collections.Generic.List[string]

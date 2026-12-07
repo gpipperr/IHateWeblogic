@@ -71,7 +71,7 @@
 
 set -u
 umask 077
-VERSION="2026-12-07.3"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-07.4"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -544,6 +544,10 @@ say "6/9 Oracle Net / web tier"
 runsh 60_net.txt "tnsnames.ora / sqlnet.ora / ldap.ora (list only - content: export)" \
     "for d in '${TNS_ADMIN:-}' '$DH/config/fmwconfig' '$OH/network/admin'; do [ -n \"\$d\" ] && [ -d \"\$d\" ] && find \"\$d\" -maxdepth 4 -type f \\( -name tnsnames.ora -o -name sqlnet.ora -o -name ldap.ora \\) -printf '%TY-%Tm-%Td %TH:%TM %8s %p\\n' 2>/dev/null; done | sort -u | head -20"
 fact "TNS_ADMIN (environment)" "${TNS_ADMIN:-not set}"
+# outgoing proxy (2026-12-07.4): settings only, no connection - for the download part of a cookbook
+_px="$(ihwt_outbound_proxy "$DH" "${J1:-}" "$BJ" "${JAVA_HOME:-}")"
+{ printf '### Outgoing proxy (proxy;source;key;value - settings only, no connection opened)\n%s\n### rc=0\n\n' "$_px"; } >> "$OUT/60_net.txt"
+fact "Outgoing proxy" "$(printf '%s\n' "$_px" | sed -n 's/^summary;//p')"
 runsh 60_net.txt "Web server in front (nginx / httpd / OHS)" \
     "command -v nginx httpd apachectl 2>/dev/null; ls -d /etc/nginx /etc/httpd '$DH'/config/fmwconfig/components/OHS 2>/dev/null"
 # OS web servers in front of WebLogic (configuration is usually world-readable;

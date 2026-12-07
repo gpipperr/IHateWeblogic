@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-07.3"
+IHWT_LIB_VERSION="2026-12-07.4"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -814,6 +814,57 @@ ihwt_dnf_cache_age() {
 ihwt_epoch_of_pid() { local t; t="$(ps -o lstart= -p "$1" 2>/dev/null)"; [ -n "$t" ] && date -d "$t" +%s 2>/dev/null; }
 
 # ihwt_nginx_logs - stdin: flattened Nginx configuration -> "key;value" lines about the
+# Outgoing proxy of the host (2026-12-07.4): where would a download from this host go?
+# Read-only, NO connection is opened - only settings are read:
+#   proxy;<source>;<key>;<value>      (value = rest of the line, may contain ';')
+#   summary;<n> proxy value(s): ... | none found
+# Sources: environment of this user, shell profiles, dnf / yum / wget / curl / git, Java
+# (domain scripts, net.properties of the JDKs, running java processes).
+# Credentials inside a proxy URL (http://user:pw@host) are masked. A transparent proxy or a
+# firewall rule is not visible from the host.
+# ihwt_outbound_proxy DOMAIN_HOME [JAVA_HOME ...]
+ihwt_outbound_proxy() {
+    local dh="${1:-}" n v f j l rows hits
+    [ $# -gt 0 ] && shift
+    rows="$( {
+        for n in http_proxy https_proxy ftp_proxy all_proxy no_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY NO_PROXY; do
+            v="${!n:-}"; [ -n "$v" ] && printf 'proxy;environment (this user);%s;%s\n' "$n" "$v"
+        done
+        for n in JAVA_TOOL_OPTIONS _JAVA_OPTIONS JAVA_OPTIONS; do
+            v="${!n:-}"; [ -n "$v" ] && printf '%s\n' "$v" | grep -oE -- '-D(https?|ftp|socks)[.]?[A-Za-z]*(proxyHost|proxyPort|nonProxyHosts|ProxyHost|ProxyPort)=[^[:space:]"]+' | sed "s|^-D|proxy;environment $n;java;|"
+        done
+        for f in /etc/environment /etc/profile /etc/profile.d/*.sh /etc/bashrc "$HOME/.bash_profile" "$HOME/.bashrc" "$HOME/.profile"; do
+            [ -r "$f" ] || continue
+            grep -iE '^[[:space:]]*(export[[:space:]]+)?(https?|ftp|all|no)_proxy[[:space:]]*=' "$f" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e "s|^|proxy;$f;line;|"
+        done
+        for f in /etc/dnf/dnf.conf /etc/yum.conf /etc/yum.repos.d/*.repo /etc/wgetrc "$HOME/.wgetrc" "$HOME/.curlrc"; do
+            [ -r "$f" ] || continue
+            grep -iE '^[[:space:]]*(proxy|https?_proxy|use_proxy)[[:space:]]*[=[:space:]]' "$f" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e "s|^|proxy;$f;line;|"
+        done
+        v="$(git config --global --get http.proxy 2>/dev/null)"; [ -n "$v" ] && printf 'proxy;git config --global;http.proxy;%s\n' "$v"
+        if [ -n "$dh" ] && [ -d "$dh/bin" ]; then
+            for f in "$dh"/bin/setDomainEnv.sh "$dh"/bin/setUserOverrides.sh "$dh"/bin/setStartupEnv.sh "$dh"/bin/startWebLogic.sh; do
+                [ -r "$f" ] || continue
+                grep -vE '^[[:space:]]*#' "$f" 2>/dev/null | grep -oE -- '-D(https?|ftp)[.](proxyHost|proxyPort|nonProxyHosts)=[^[:space:]"]+' | sort -u | sed "s|^-D|proxy;$f;java;|"
+            done
+        fi
+        for j in "$@"; do
+            [ -n "$j" ] || continue
+            for f in "$j/conf/net.properties" "$j/jre/lib/net.properties" "$j/lib/net.properties"; do
+                [ -r "$f" ] || continue
+                grep -E '^[[:space:]]*((https?|ftp)[.]proxy(Host|Port)|java[.]net[.]useSystemProxies[[:space:]]*=[[:space:]]*true)' "$f" 2>/dev/null | sed -e 's/^[[:space:]]*//' -e "s|^|proxy;$f;java;|"
+            done
+        done
+        ps -eo comm=,args= 2>/dev/null | awk '$1 ~ /^java/' | grep -oE -- '-D(https?|ftp)[.](proxyHost|proxyPort|nonProxyHosts)=[^[:space:]"]+' | sort -u | sed 's|^-D|proxy;running java processes;java;|'
+    } | sed -E 's#(://)[^/@[:space:]]+@#\1***MASKED***@#g' | awk '!seen[$0]++' )"
+    [ -n "$rows" ] && printf '%s\n' "$rows"
+    hits="$(printf '%s\n' "$rows" | awk -F';' 'NF>=4 { k=tolower($3); v=$0; sub(/^[^;]*;[^;]*;[^;]*;/, "", v)
+        if (k ~ /no_proxy|nonproxyhosts|use_proxy/ || v ~ /^(no_proxy|NO_PROXY|export[ \t]+(no_proxy|NO_PROXY)|use_proxy)/ || v ~ /nonProxyHosts|useSystemProxies|proxyPort/) next
+        sub(/^(export[ \t]+)?[A-Za-z_.]+[ \t]*=[ \t]*/, "", v); gsub(/["\047]/, "", v); if (v != "" && !s[v]++) { n++; o = o (o == "" ? "" : ", ") v } }
+        END { if (n) printf "%d proxy value(s): %s", n, o }')"
+    printf 'summary;%s\n' "${hits:-none found (environment, profiles, dnf / yum / wget / curl / git, Java) - a transparent proxy or a firewall rule is not visible from the host}"
+}
+
 # Nginx log files and their rotation (2026-12-07.3). Linux: the rotation comes with the OS
 # package (logrotate) - this reports whether it is really there and running:
 #   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>

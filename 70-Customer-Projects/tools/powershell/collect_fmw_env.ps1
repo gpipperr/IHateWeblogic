@@ -121,7 +121,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.3"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.4"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -620,6 +620,10 @@ $netf = @(foreach ($d in @($tns_dirs | Sort-Object -Unique)) { if (ihwt-isdir $d
     Get-ChildItem -LiteralPath $d -Recurse -Depth 3 -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -in @('tnsnames.ora', 'sqlnet.ora', 'ldap.ora') } | Select-Object -First 10 } })
 ihwt-block 60_net.txt "tnsnames.ora / sqlnet.ora / ldap.ora (list only - content: export)" (((@($netf | ForEach-Object { "{0} {1,8} {2}" -f $_.LastWriteTime.ToString("yyyy-MM-dd HH:mm"), $_.Length, $_.FullName })) -join "`n"))
 ihwt-fact "TNS_ADMIN candidates" ((@($tns_dirs | Sort-Object -Unique)) -join ' ; ')
+# outgoing proxy (2026-12-07.4): settings only, no connection - for the download part of a cookbook
+$px = ihwt-outbound-proxy -DomainHome $DH -JavaHomes @($jdk_ge, $(if ($OH) { ihwt-jp @($OH, "oracle_common", "jdk") } else { "" }), "$env:JAVA_HOME")
+ihwt-block 60_net.txt "Outgoing proxy (proxy;source;key;value - settings only, no connection opened)" $px
+ihwt-fact "Outgoing proxy" ((@($px -split "`n" | Where-Object { $_ -like 'summary;*' }) -join '') -replace '^summary;', '')
 if ($IHWT_ON_WINDOWS) {
     ihwt-runps 61_webserver.txt "Which process owns 80 / 443 / 7777 / 4443 / 8080 / 8443" { $pn = @{}; Get-Process | ForEach-Object { $pn[$_.Id] = $_.ProcessName }; Get-NetTCPConnection -State Listen | Where-Object { $_.LocalPort -in 80, 443, 7777, 4443, 8080, 8443 } | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess, @{n='Process';e={$pn[[int]$_.OwningProcess]}} }
     ihwt-runps 61_webserver.txt "IIS (W3SVC) and the WebLogic IIS plug-in" {

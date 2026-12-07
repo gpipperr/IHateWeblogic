@@ -25,6 +25,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **Collectors 2026-12-07.4 (sh + ps1): outgoing proxy of the host** – new block `Outgoing proxy`
+  in `60_net.txt` and a fact in `00_summary.txt`: environment, shell profiles and package manager
+  (Linux), WinHTTP and WinINET (Windows), Java proxy options of the domain scripts, the JDKs and
+  the running processes. Settings only, no connection is opened; credentials in a proxy URL are
+  masked. Reason: the download part of a customer cookbook needs to know whether and through
+  which proxy a host reaches Oracle. Tested on Linux (bash and PowerShell 7, with simulated
+  settings); the Windows sources have not run on Windows yet. Customer zips rebuilt.
 - **Nginx on Windows – own page, service facts in the collector, log-rotation tool**
   ([nginx_windows.md](80-FMW-Architecture/nginx_windows.md)): layout with a link, autostart as a
   service with NSSM (parameters in the registry, the `PathName` trap, account), why the log files
