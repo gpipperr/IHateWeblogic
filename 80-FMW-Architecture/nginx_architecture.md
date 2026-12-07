@@ -12,6 +12,13 @@ are in [`09-Install/docs/04-root_nginx.md`](../09-Install/docs/04-root_nginx.md)
 and [`05-root_nginx_ssl.md`](../09-Install/docs/05-root_nginx_ssl.md), the
 security model of the whole stack in [security_overview.md](security_overview.md).
 
+**The name and where it comes from.** "nginx" is read "engine x"; the product
+is an open source web server and reverse proxy, originally written by Igor
+Sysoev and distributed under the 2-clause BSD licence (**documented**,
+nginx.org). The first public version 0.1.0 is of 2004-10-04 (**documented**,
+nginx.org change log), and since the takeover announced on 2019-03-11 the
+company behind it belongs to F5 (**documented**, F5 press release).
+
 Statements are marked as described in [README.md](README.md)
 (**confirmed (live)** = seen on the test host or at a customer, with date;
 **documented** = nginx.org or the named source; **assumption** = to be checked).
@@ -297,6 +304,7 @@ All links checked 2026-12-07 (HTTP 200, title matches).
 
 **nginx.org (primary)**
 
+- Name, author, licence: <https://nginx.org/en/>; first public version 0.1.0 of 2004-10-04: <https://nginx.org/en/CHANGES-1.0>
 - Security advisories (vulnerable range, fixed in): <https://nginx.org/en/security_advisories.html>
 - News (release dates): <https://nginx.org/>
 - Download (current stable / mainline, Windows zip and PGP signature): <https://nginx.org/en/download.html>
@@ -311,6 +319,7 @@ All links checked 2026-12-07 (HTTP 200, title matches).
 - Wiz Research (CVE-2026-123633 / -123007): <https://www.wiz.io/blog/nginx-http2-rce-vulnerabilities>
 - Palo Alto Unit 42 (CVE-2026-123633): <https://unit42.paloaltonetworks.com/cve-2026-123633-nginx-http2-vulnerability/>
 - SecPod, overview November 2026 with workarounds: <https://www.secpod.com/learn/security-research/10-nginx-vulnerabilities-disclosed-in-november-2026-impact-exploit-status-and-remediation>
+- F5 press release of 2019-03-11, "F5 Acquires NGINX to Bridge NetOps & DevOps": <https://www.f5.com/company/news/press-releases/f5-acquires-nginx-to-bridge-netops-devops>
 
 **Related documents in this repository**
 

@@ -84,8 +84,50 @@ What follows from that:
 
 - No newer build is offered on the download page. We conclude that the tool
   is no longer developed (**assumption**: the page does not say so).
-- Whether security problems are known for 2.24 is **open**. The two nssm.cc
-  pages name none. A search of a CVE database for "nssm" closes the point.
+- **Known security problems: none in NSSM itself, four in products that
+  ship it.** The keyword search "nssm" in the NVD (the US National
+  Vulnerability Database) returned 9 entries on 2026-12-07 (**documented**).
+  Five are about other things (three Firefox functions whose name contains
+  the letters, two an IBM hardware module). Four name `nssm.exe`, and all
+  four describe the same mistake of an installer, not a defect of NSSM:
+
+  | CVE | Product | CVSS (who rated) |
+  |---|---|---|
+  | CVE-2016-8742 | Apache CouchDB 2.0.0, Windows installer | 7.8, v3.0 (NVD) |
+  | CVE-2016-20033 | Wowza Streaming Engine 4.5.0 | 8.5, v4.0 (VulnCheck) |
+  | CVE-2024-51448 | IBM Robotic Process Automation | 6.7, v3.1 (IBM) |
+  | CVE-2025-41686 | Phoenix Contact Device and Update Management before 2025.3.1 | 7.8, v3.1 (CERT@VDE) |
+
+  What can happen: a user who is already logged on to the server with low
+  rights may write to `nssm.exe` or its directory, replaces the file, and at
+  the next start of the service his program runs with the rights of the
+  service. The precondition is a local logon and write rights on the file.
+  It is not reachable from the network.
+- **What that means for an Nginx service.** The same mistake is possible
+  with a hand-made installation: a directory created below `C:\` often
+  inherits write rights for all users (**assumption**: depends on how the
+  directory was created). Then `nssm.exe`, `nginx.exe` and the
+  configuration can all be replaced, and with a service that runs as
+  `LocalSystem` the gain is the whole machine. Check on a host:
+
+  ```powershell
+  icacls C:\srv\nssm-2.24\win64\nssm.exe
+
+  icacls C:\srv\nginx
+  ```
+
+  Expected: write rights (`F`, `M` or `W`) only for `SYSTEM`,
+  `Administrators` and the service account. An entry such as
+  `BUILTIN\Users:(M)` or `Authenticated Users:(M)` is the finding. The fix
+  is to remove that entry (`icacls <path> /remove:g "<group>"`, after
+  `icacls <path> /save <file>` as the way back). Not run by us on Windows.
+  For the Nginx directory the collector reads who may write (block "Nginx
+  patch facts"): on all three hosts only administrators, `SYSTEM` and a
+  named service or domain account, no group of ordinary users
+  (**confirmed (live)** 2026-12-03 / 2026-12-06).
+  For `nssm.exe` and its directory the collector reads it since version
+  2026-12-07.5. That version has not run on the three hosts yet, so their
+  state is **open**.
 - A wrapper with current releases is WinSW (one exe and an XML file next to
   it; latest release 2.14.2 of 2026-11-29, **documented**, GitHub release
   list). We have not used it. The collector recognises both wrappers.
@@ -381,11 +423,12 @@ that belong to this page:
 |---|---|---|
 | Nginx patch facts | version, OpenSSL, date of the binary, who may write the directory | earlier versions |
 | Nginx feature directives | which directives are set that make an advisory relevant | 2026-12-07.2 |
-| Nginx service parameters | wrapper and its version, `Application`, `AppDirectory`, `AppParameters`, redirection of the console output, account, start mode, recovery, "points to a link". Values of environment variables are not printed. | 2026-12-07.3 |
+| Nginx service parameters | wrapper and its version, `Application`, `AppDirectory`, `AppParameters`, redirection of the console output, account, start mode, recovery, "points to a link". Values of environment variables are not printed. Since 2026-12-07.5 also who may write the wrapper program and its directory. | 2026-12-07.3 |
 | Nginx log files | size per log directory, live logs, rotated files, scheduled tasks with nginx in the action and whether they run under the service account. One summary line: `rotation;task`, `rotation;rotated files only` or `rotation;none` | 2026-12-07.3 |
 
-The two blocks of 2026-12-07.3 have been run with PowerShell 7 on Linux only,
-where the service block is empty. Their first run on Windows is **open**.
+The two blocks of 2026-12-07.3 and the addition of 2026-12-07.5 have been run
+with PowerShell 7 on Linux only, where the service block is empty. Their
+first run on Windows is **open**.
 
 On Linux the bash collector `collect_fmw_env.sh` reports in the same block
 the logrotate configuration and whether a timer runs it
@@ -401,15 +444,19 @@ this order):
 - HINT: no log rotation found. WARN instead when one live log file is larger
   than 1 GB.
 - WARN: a rotation task runs under another account than the service.
+- WARN: the wrapper program or the Nginx directory is writable for users who
+  are not administrators.
 
 ## 5. Sources
 
-All six links were opened on 2026-12-07 and the quoted statements read there.
+All links were opened on 2026-12-07 and the quoted statements read there.
 
 - nginx.org, "nginx for Windows" (console application, beta status, `-s reopen`): <https://nginx.org/en/docs/windows.html>
 - nginx.org, "Controlling nginx", section "Rotating Log-files": <https://nginx.org/en/docs/control.html>
 - nssm.cc, download and release dates: <https://nssm.cc/download>
 - nssm.cc, usage (parameters, registry, stop methods): <https://nssm.cc/usage>
+- NVD, keyword search "nssm" (9 entries on 2026-12-07): <https://services.nvd.nist.gov/rest/json/cves/2.0?keywordSearch=nssm>
+- CVE-2025-41686, record of cve.org: <https://www.cve.org/CVERecord?id=CVE-2025-41686>, advisory of CERT@VDE (VDE-2025-063): <https://certvde.com/de/advisories/VDE-2025-063>
 - WinSW, release list: <https://github.com/winsw/winsw/releases>
 - Wiki article (German, last changed 2026-03-06), Oracle Reports / APEX / ORDS / Tomcat 9 with Java 21 / Nginx on Windows Server, sections "Auto Start einrichten" and "Log Files rotieren":
   <https://www.pipperr.de/dokuwiki/doku.php?id=prog:oracle_apex_nginx_tomcat_ords_install_windows_server#nginx>
@@ -427,7 +474,7 @@ All six links were opened on 2026-12-07 and the quoted statements read there.
 | Service parameter block, log block and `rotate_logs_nginx.ps1` have not run on Windows | first run on a Windows host, tool without `-Apply` first |
 | Size of the Nginx logs and rotation job on the three hosts | collector 2026-12-07.3 or the two commands in section 3 |
 | Recovery setting of the service on the three hosts | `sc.exe qfailure nginx` or collector 2026-12-07.3 |
-| Known security problems of NSSM 2.24 | search of a CVE database for "nssm" |
+| Who may write `nssm.exe` and its directory on the three hosts | collector 2026-12-07.5 or the two `icacls` commands in section 2 |
 | `Remove-Item -Recurse` on a link in Windows PowerShell 5.1 | test on a scratch directory, or a Microsoft source |
 | Rights an own service account needs at minimum | test with a new account on a test host |
 | The setup block and the task block as a whole | run them once on a Windows host |

@@ -25,6 +25,14 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **Collector 2026-12-07.5 (ps1): who may replace the service wrapper of Nginx** – two new rows in
+  the block `Nginx service parameters`: `wrapper_writable_by` and `wrapper_writable_by_non_admins`
+  (ACL of the wrapper program, e.g. `nssm.exe`, and of its directory). Reason: the CVE entries
+  that name `nssm.exe` (CVE-2016-8742, CVE-2016-20033, CVE-2024-51448, CVE-2025-41686) are all
+  the same installer mistake, a service program an ordinary user may replace; the search and the
+  check by hand are in [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) section 2.
+  Not yet run on Windows. [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md):
+  two sentences on the name and the origin of nginx.
 - **Collectors 2026-12-07.4 (sh + ps1): outgoing proxy of the host** – new block `Outgoing proxy`
   in `60_net.txt` and a fact in `00_summary.txt`: environment, shell profiles and package manager
   (Linux), WinHTTP and WinINET (Windows), Java proxy options of the domain scripts, the JDKs and

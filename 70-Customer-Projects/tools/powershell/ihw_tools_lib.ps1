@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.4"
+$IHWT_PS_LIB_VERSION = "2026-12-07.5"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -797,6 +797,25 @@ function ihwt-certificates {
 # A wrapper (NSSM, WinSW, srvany) hides the program: Win32_Service.PathName only shows the
 # wrapper, the real values are in HKLM\SYSTEM\CurrentControlSet\Services\<svc>\Parameters.
 # Values of AppEnvironmentExtra are never printed (names only). Read-only; empty on Linux.
+# ihwt-writable-by PATH [PATH ...] - who may write these files / directories (Allow entries with
+# FullControl / Modify / Write), returned as two "key;value" tails: all identities, and those that
+# are not administrators (Users, Authenticated Users, Everyone, INTERACTIVE, Domain Users - also
+# the German names). Reason: a service program that an ordinary user may replace runs his
+# program with the rights of the service at the next start (2026-12-07.5).
+function ihwt-writable-by {
+    param([string[]] $Paths)
+    $all = New-Object System.Collections.Generic.List[string]
+    foreach ($p in @($Paths | Where-Object { $_ })) {
+        $acl = Get-Acl -LiteralPath $p -ErrorAction Stop
+        foreach ($a in @($acl.Access)) {
+            if ($a.AccessControlType -eq 'Allow' -and ("$($a.FileSystemRights)" -match 'FullControl|Modify|Write|ChangePermissions|TakeOwnership')) {
+                $id = "$($a.IdentityReference)"; if (-not $all.Contains($id)) { $all.Add($id) }
+            }
+        }
+    }
+    $weak = @($all | Where-Object { $_ -match '(?i)\\Users$|Authenticated Users|Everyone|\\INTERACTIVE$|Domain Users|\\Benutzer$|Authentifizierte Benutzer|^Jeder$|\\INTERAKTIV$|Dom.nen-Benutzer' })
+    return @((@($all | Sort-Object) -join ', '), $(if ($weak.Count) { (@($weak | Sort-Object) -join ', ') } else { 'no' }))
+}
 function ihwt-nginx-service {
     if (-not $IHWT_ON_WINDOWS) { return @() }
     $res = New-Object System.Collections.Generic.List[string]
@@ -814,6 +833,9 @@ function ihwt-nginx-service {
         $res.Add("service;$($s.Name)"); $res.Add("display_name;$($s.DisplayName)")
         $res.Add("wrapper;$wrapper"); $res.Add("wrapper_exe;$wexe")
         try { $res.Add("wrapper_version;$((Get-Item -LiteralPath $wexe -ErrorAction Stop).VersionInfo.FileVersion)") } catch { $res.Add("wrapper_version;") }
+        # who may replace the wrapper program (file and its directory)? (2026-12-07.5)
+        try { $wb = ihwt-writable-by @($wexe, (Split-Path -Parent $wexe)); $res.Add("wrapper_writable_by;$($wb[0])"); $res.Add("wrapper_writable_by_non_admins;$($wb[1])") }
+        catch { $res.Add("wrapper_writable_by;not readable ($($_.Exception.Message))"); $res.Add("wrapper_writable_by_non_admins;unknown") }
         $res.Add("state;$($s.State)"); $res.Add("start_mode;$($s.StartMode)"); $res.Add("account;$($s.StartName)")
         $svk = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($s.Name)" -ErrorAction SilentlyContinue
         $res.Add("delayed_autostart;$(if ($svk -and $svk.PSObject.Properties['DelayedAutostart'] -and $svk.DelayedAutostart) { 'yes' } else { 'no' })")
@@ -843,14 +865,6 @@ function ihwt-nginx-service {
     }
     return $res.ToArray()
 }
-# ihwt-nginx-logs INSTALLS FLAT [SERVICE_LINES] - Nginx log files and their rotation, "key;value"
-# lines, the keys of ihwt_nginx_logs (bash) (2026-12-07.3). Windows: nobody rotates by itself -
-# a scheduled task has to (tools/powershell/rotate_logs_nginx.ps1), and it must run under the
-# account of the Nginx service ("nginx -s reopen" is refused for another account).
-#   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
-#   file;<path>;<bytes>;<last write>                     the live *.log files
-#   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
-#   rotation;<task|rotated files only|logrotate|none>;<detail>
 # Outgoing proxy of the host (2026-12-07.4): where would a download from this host go?
 # Read-only, NO connection is opened and no PAC file is fetched - only settings are read:
 #   proxy;<source>;<key>;<value>      (value = rest of the line, may contain ';')
@@ -933,6 +947,14 @@ function ihwt-outbound-proxy {
     return ($res -join "`n")
 }
 
+# ihwt-nginx-logs INSTALLS FLAT [SERVICE_LINES] - Nginx log files and their rotation, "key;value"
+# lines, the keys of ihwt_nginx_logs (bash) (2026-12-07.3). Windows: nobody rotates by itself -
+# a scheduled task has to (tools/powershell/rotate_logs_nginx.ps1), and it must run under the
+# account of the Nginx service ("nginx -s reopen" is refused for another account).
+#   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
+#   file;<path>;<bytes>;<last write>                     the live *.log files
+#   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
+#   rotation;<task|rotated files only|logrotate|none>;<detail>
 function ihwt-nginx-logs {
     param($Installs, $Flat, $Svc = @())
     $res = New-Object System.Collections.Generic.List[string]
