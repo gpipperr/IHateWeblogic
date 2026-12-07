@@ -44,6 +44,18 @@ log_format ihw_timing '$remote_addr - $remote_user [$time_local] "$request" '
                       'rt=$request_time urt=$upstream_response_time uct=$upstream_connect_time';
 
 # ---------------------------------------------------------------------------
+# No version in the "Server" header and on Nginx's own error pages (2026-12-07).
+# Without it every answer says "Server: nginx/<version>" - a scanner reads the
+# patch level for free, and on a distribution package the number is misleading
+# (backports: "1.20.1" on a patched host). http context, so it also covers the
+# default server of nginx.conf. It closes no hole - the update does.
+# Only ONE server_tokens line per context: remove a line of your own in
+# nginx.conf (http level), else "nginx -t" reports a duplicate directive.
+# ---------------------------------------------------------------------------
+
+server_tokens off;
+
+# ---------------------------------------------------------------------------
 # Upstream targets – WebLogic listens on 127.0.0.1 only (Nginx is the gateway)
 # ---------------------------------------------------------------------------
 

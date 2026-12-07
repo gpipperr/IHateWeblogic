@@ -58,6 +58,13 @@ Key design decisions to apply manually:
 - `proxy_set_header WL-Proxy-SSL true` → tells WLS the request came in via HTTPS
 - `proxy_set_header X-Forwarded-Proto https` → used by WLS URL rewriting
 - `proxy_set_header X-Forwarded-For $remote_addr` → overwrite, not append
+- log rotation comes with the OS package (`/etc/logrotate.d/nginx`: daily, `rotate 10`, `postrotate`
+  sends USR1 to Nginx; run by `logrotate.timer`) – nothing to set up, but check it after an install:
+  `systemctl is-active logrotate.timer` and `sudo logrotate -d /etc/logrotate.d/nginx` (dry run).
+  On Windows there is no such thing: [nginx_windows.md](../../80-FMW-Architecture/nginx_windows.md)
+- `server_tokens off` (http context, since 2026-12-07) → no version in the `Server` header and
+  on Nginx's own error pages; only one such line per context – a second one in `nginx.conf`
+  makes `nginx -t` fail ("directive is duplicate")
   (`$proxy_add_x_forwarded_for` would keep a client-supplied chain)
 - **Strip client-supplied WebLogic headers** (`proxy_set_header <name> "";`):
   `WL-Proxy-Client-Cert/-Keysize/-Secretkeysize/-Port`, `WL-PATH-TRIM/-PREPEND`,

@@ -519,6 +519,22 @@ if [ -f "$NGINX_DEFAULT" ]; then
         info '  include /etc/nginx/conf.d/*.conf;'
     fi
 
+    # server_tokens (2026-12-07): the template sets "server_tokens off;" in the http
+    # context of conf.d/oracle-wls.conf - a second line on http level elsewhere
+    # makes "nginx -t" fail (duplicate directive)
+    _st_other="$(grep -lE '^[[:space:]]*server_tokens[[:space:]]' "$NGINX_DEFAULT" /etc/nginx/conf.d/*.conf 2>/dev/null | grep -v '/oracle-wls\.conf$' | paste -sd' ' -)"
+    if [ -n "$_st_other" ]; then
+        warn "server_tokens also set in: $_st_other"
+        info "  The template sets it in oracle-wls.conf (http context) - keep only one line,"
+        info "  else 'nginx -t' reports: \"server_tokens\" directive is duplicate"
+    elif grep -qE '^[[:space:]]*server_tokens[[:space:]]+off' /etc/nginx/conf.d/oracle-wls.conf 2>/dev/null; then
+        ok "server_tokens off - Nginx does not show its version (Server header, error pages)"
+    else
+        warn "server_tokens not off - Nginx shows its version in the Server header and on error pages"
+        info "  Installed oracle-wls.conf is older than the template (2026-12-07): re-run with --apply"
+    fi
+    unset _st_other
+
     # Check for conflicting default server block (OL9 nginx ships a default server)
     if [ -f "/etc/nginx/conf.d/default.conf" ]; then
         warn "Default server config exists: /etc/nginx/conf.d/default.conf"

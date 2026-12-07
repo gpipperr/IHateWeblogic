@@ -462,13 +462,19 @@ WebLogic-deployed ORDS at a customer; verify
 
 ## Monitoring (phase 9)
 
+- [ ] **`rotate_logs_nginx.ps1` and the collector blocks "Nginx service parameters" / "Nginx log files": first
+  run on a real Windows server** (written 2026-12-07; tested with `pwsh` on Linux against sample files and a
+  stand-in for `nginx -s reopen`; the Windows-only code - NSSM registry values, `sc qfailure`, scheduled tasks,
+  owner of the Nginx master, the real reopen event - has not run yet): check the output of one customer host,
+  the "same account" stop of the tool, and the task from
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) (SYSTEM and a named account).
 - [ ] **Nginx version / directive check for library hosts and wlsmon** (background and the advisory tables:
   [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md); done 2026-12-07 for customer hosts: collector block
   "Nginx feature directives", patch report with the advisory list of nginx.org): a check under `02-Checks/`
   (Linux package: open OS advisories for nginx / openssl + restart pending; own build: version against
   `NGINX_VERSION_MIN_STABLE` / `_MAINLINE` of `oracle_software_version.conf`; directives per advisory via
-  `nginx -T`), the same as a status field of the wlsmon JSON (11-wlsmon is paused), and `server_tokens off` in
-  `nginx-wls.conf.template` (not set today).
+  `nginx -T`), the same as a status field of the wlsmon JSON (11-wlsmon is paused). Done 2026-12-07:
+  `server_tokens off` in `nginx-wls.conf.template` + check in `04-root_nginx.sh` (test host: `Server: nginx`).
 - [ ] **11-wlsmon – lightweight runtime monitor** (concept:
   [11-wlsmon/docs/01-wlsmon_concept.md](11-wlsmon/docs/01-wlsmon_concept.md);
   operations: [11-wlsmon/docs/04-wlsmon_operations.md](11-wlsmon/docs/04-wlsmon_operations.md)).

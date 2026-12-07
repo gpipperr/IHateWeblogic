@@ -25,6 +25,21 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
     `-Fonts` copies the customer fonts for a migration; `--no-fonts` / `-NoFonts` accepted and ignored;
   - start cookbooks (Linux / Windows), tools READMEs and
     [00-transfer_customer_settings.md](09-Install/docs/00-transfer_customer_settings.md) updated.
+- **Nginx on Windows – own page, service facts in the collector, log-rotation tool**
+  ([nginx_windows.md](80-FMW-Architecture/nginx_windows.md)): layout with a link, autostart as a
+  service with NSSM (parameters in the registry, the `PathName` trap, account), why the log files
+  need a rotation job under the account of the service. New customer tool
+  [`rotate_logs_nginx.ps1`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1)
+  (read-only without `-Apply`, follows the link, stops when the account differs). Collectors
+  2026-12-07.3: blocks `Nginx service parameters` (Windows) and `Nginx log files` with one line
+  `rotation;...` on both platforms (Linux: logrotate configuration + timer) and the fact
+  "Nginx log rotation"; the patch report rates them. Not yet run on a Windows server (TODO).
+- **Nginx template: `server_tokens off`** – [`nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template)
+  sets it in the http context (no version in the `Server` header and on Nginx's own error pages,
+  also for the default server of `nginx.conf`); [`04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh)
+  reports the state and warns about a second line elsewhere (`nginx -t`: "directive is duplicate").
+  Test host: `Server: nginx/1.20.1` → `Server: nginx`. Existing installations: re-run `04-` with
+  `--apply` or add the one line by hand.
 - **Customer reports – status and migration separated, clean Linux / Windows wording**
   (analysis scripts, private repository): the Forms & Reports report is now a pure **status
   report** of the existing environment; the 14c target mapping moved into an own, fourth report

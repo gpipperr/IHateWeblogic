@@ -73,9 +73,10 @@ Statements are marked as described in [README.md](README.md)
 | Version number | old on purpose: the distribution **backports** fixes. Test host 2026-12-07: `nginx-1.20.1-28.0.1.el9_8.6`. "1.20.1" says nothing about the patch level (**confirmed (live)**) | the version **is** the patch level |
 | How to know it is safe | open security advisories of the OS for `nginx*` / `openssl*` (collector, `dnf updateinfo`) | compare the version with the fixed versions of nginx.org (section 5) |
 | OpenSSL | shared library of the OS, patched with `openssl*`; Nginx needs a restart | **linked into `nginx.exe`**: an OpenSSL fix arrives only with a new Nginx build |
-| Start | systemd unit `nginx.service` | no service of its own: a wrapper (NSSM, WinSW). NSSM hides the program: `Win32_Service.PathName` shows `nssm.exe`, the real path is in `HKLM\SYSTEM\CurrentControlSet\Services\<service>\Parameters` (**confirmed (live)** 2026-12-03) |
+| Start | systemd unit `nginx.service` | no service of its own: a wrapper (NSSM, WinSW) that hides the program – setup, parameters and the traps: [nginx_windows.md §2](nginx_windows.md#2-autostart--nginx-as-a-service-with-nssm) |
+| Log rotation | logrotate of the package (`/etc/logrotate.d/nginx`, timer) | **none** – a scheduled task under the account of the service has to do it: [nginx_windows.md §3](nginx_windows.md#3-log-files--nobody-rotates-them) |
 | Account | master root, workers `nginx` | the service account, often `LocalSystem` (more than needed) |
-| Layout | `/etc/nginx`, `/var/log/nginx`, `/usr/share/nginx` | one directory with `conf\`, `logs\`, `html\`, `temp\`; good practice: versioned directory `C:\srv\nginx-<version>` and a link `C:\srv\nginx` the service points to |
+| Layout | `/etc/nginx`, `/var/log/nginx`, `/usr/share/nginx` | one directory with `conf\`, `logs\`, `html\`, `temp\`; versioned directory and a link the service points to: [nginx_windows.md §1](nginx_windows.md#1-layout--a-versioned-directory-and-a-link) |
 | Limits | – | nginx.org calls the Windows version a **beta**: only `select()` / `poll()`, only one worker does the work, **no UDP and so no QUIC / HTTP/3**; "high performance and scalability should not be expected" (**documented**, nginx.org "nginx for Windows") |
 | Update | `dnf update 'nginx*' 'openssl*'`, `nginx -t`, `systemctl restart nginx` | side by side, see section 4 |
 
@@ -246,6 +247,7 @@ or the OS advisory is open (Linux package, section 3).
 | rewrite module (`return`, `if`, `set`) | yes | path for CVE-2026-93479, only in 1.30.0 – 1.30.5 and 1.31.2 – 1.31.6 |
 | session tickets | default (on) | path for CVE-2026-97629 (from 1.23.2; see the assumption in 5.1) |
 | Headers to WebLogic | `X-Forwarded-For` overwritten, `WL-Proxy-*` / `X-WebLogic-*` of the client stripped | a client cannot fake its address or WebLogic plug-in headers |
+| Version in the answers | `server_tokens off` (http context, since 2026-12-07) | `Server: nginx` instead of `nginx/<version>`, also on Nginx's own error pages. Test host before: `Server: nginx/1.20.1` – after the update of that day a wrong hint, the package was patched (**confirmed (live)** 2026-12-07). It closes no hole, it only stops telling the patch level |
 | Admin paths | `/console`, `/em`, Reports web commands only from `ADMIN_IP_RANGE` | [81-reports_rwservlet_security.md](../09-Install/docs/81-reports_rwservlet_security.md) |
 
 For the test host (OS package based on 1.20.1) this means: by the upstream
@@ -259,23 +261,32 @@ A customer configuration can differ. The collector reads the directives
 
 ### 5.3 Windows extras
 
+Operating Nginx on Windows (service with NSSM, log rotation, layout) has its
+own page: [nginx_windows.md](nginx_windows.md). The security points in short:
+
 - service account: not `LocalSystem`, but a normal account with read rights on
   the Nginx directory and write rights on `logs\` / `temp\`;
 - the Nginx directory and the private key writable only for administrators and
   that account (the collector lists who may write);
 - no second, older copy next to the active one after the acceptance: an old
   copy can be started by mistake and is never patched;
-- `server_tokens off` (hides the version in error pages and the `Server`
-  header). Not Windows specific, it holds for the Linux hosts as well.
+- `server_tokens off` in the `http` block (hides the version in error pages
+  and the `Server` header). Not Windows specific – the template of this
+  library sets it since 2026-12-07 (section 5.2); a hand-built `nginx.conf` on
+  Windows usually does not.
 
 ## 6. What checks it
 
 | Where | What |
 |---|---|
 | [`09-Install/04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh) | installed configuration against the template (without `--apply`) |
-| Collector `collect_fmw_env.sh` / `.ps1`, file `61_webserver.txt` | routes, TLS settings; block **Nginx patch facts** (version, release line, origin: OS package / own build / manual install Windows, OpenSSL, binary date, service, who may write, restart pending); block **Nginx feature directives** (since collector version 2026-12-07.2: `http2`, `http3_quic`, `ssl_early_data`, TLS 1.3, `resolver`, `alias`, `try_files`, rewrite module, session tickets, `aio`, `ssi`, `stream`, `mail` ...; yes / no, never a value) |
+| Collector `collect_fmw_env.sh` / `.ps1`, file `61_webserver.txt` | routes, TLS settings; block **Nginx patch facts** (version, release line, origin: OS package / own build / manual install Windows, OpenSSL, binary date, service, who may write, restart pending); blocks **Nginx service parameters** (Windows) and **Nginx log files** with the rotation state (since 2026-12-07.3, [nginx_windows.md §4](nginx_windows.md#4-update-hardening-checks)); block **Nginx feature directives** (since collector version 2026-12-07.2: `http2`, `http3_quic`, `ssl_early_data`, TLS 1.3, `resolver`, `alias`, `try_files`, rewrite module, session tickets, `aio`, `ssi`, `stream`, `mail` ...; yes / no, never a value) |
 | Customer patch report, sections 6.2 and 8.4 | Linux package: open OS advisories for nginx / openssl. Installed by hand: the version against the advisory list of nginx.org (the "rule list"): a table "CVE, topic, fixed in, severity, relevant here" and the update steps for the platform |
 | Environment report, "Architecture at a glance" | routes, certificates, which WebLogic port is reachable past Nginx |
+
+[`04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh)
+also reports whether `server_tokens off` is active and warns about a second
+line that would make `nginx -t` fail.
 
 Open: the same version / directive check for library hosts under `02-Checks/`
 and as a status field of `11-wlsmon`, see [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
@@ -304,6 +315,7 @@ All links checked 2026-12-07 (HTTP 200, title matches).
 **Related documents in this repository**
 
 - [`09-Install/docs/04-root_nginx.md`](../09-Install/docs/04-root_nginx.md), [`05-root_nginx_ssl.md`](../09-Install/docs/05-root_nginx_ssl.md): install, template, log format, certificates
+- [nginx_windows.md](nginx_windows.md): Nginx on Windows – service with NSSM, log rotation, layout
 - [security_overview.md](security_overview.md): security model, hardening by layer
 - [certificates_trust_stores.md](certificates_trust_stores.md): certificates of the web tier
 - [ords_architecture.md](ords_architecture.md): ORDS / APEX behind the same Nginx

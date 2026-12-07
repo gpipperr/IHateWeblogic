@@ -163,6 +163,11 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
   infrastructure bundles are required whenever only the WLS SPB is applied.
 - Platform: Generic vs Linux x86-64 vs Microsoft Windows x64 – check every
   platform patch for each platform in use (Windows Reports Builder).
+- **An Nginx update step in a cookbook ends with the log-rotation check** (2026-12-07): Linux –
+  `systemctl is-active logrotate.timer`, `logrotate -d /etc/logrotate.d/nginx`; Windows – is there
+  a scheduled task, does it run under the account of the Nginx service, does it follow the link
+  (`rotate_logs_nginx.ps1`, [nginx_windows.md](../80-FMW-Architecture/nginx_windows.md)). A new
+  version directory starts with empty `logs\` – say where the old logs stay.
 - **Windows lags behind or never comes (CSPU Nov 2026):** the Forms /
   Reports 12.2.1.19 QPRs 39888613 / 39600813 existed only for AIX / Solaris /
   Linux; MOS KB933265 tells Windows homes to install the previous stable QPRs

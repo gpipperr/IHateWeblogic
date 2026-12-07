@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.2"
+$IHWT_PS_LIB_VERSION = "2026-12-07.3"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -793,6 +793,113 @@ function ihwt-certificates {
 }
 
 #------------------------------------------------------------------------------
+# ihwt-nginx-service - Windows: how the service starts Nginx, "key;value" lines (2026-12-07.3).
+# A wrapper (NSSM, WinSW, srvany) hides the program: Win32_Service.PathName only shows the
+# wrapper, the real values are in HKLM\SYSTEM\CurrentControlSet\Services\<svc>\Parameters.
+# Values of AppEnvironmentExtra are never printed (names only). Read-only; empty on Linux.
+function ihwt-nginx-service {
+    if (-not $IHWT_ON_WINDOWS) { return @() }
+    $res = New-Object System.Collections.Generic.List[string]
+    foreach ($s in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) {
+        $pn = "$($s.PathName)"; $par = "HKLM:\SYSTEM\CurrentControlSet\Services\$($s.Name)\Parameters"
+        $n = Get-ItemProperty -LiteralPath $par -ErrorAction SilentlyContinue
+        $app = $(if ($n -and $n.PSObject.Properties['Application']) { "$($n.Application)" } else { "" })
+        $wrapper = ""
+        if ($pn -match '(?i)nssm(\.exe)?' -and $app -match '(?i)nginx') { $wrapper = "nssm" }
+        elseif ($pn -match '(?i)srvany' -and $app -match '(?i)nginx') { $wrapper = "srvany" }
+        elseif ($pn -match '(?i)nginx\.exe') { $wrapper = "direct"; $app = ($pn -replace '^"([^"]+)".*$', '$1') -replace '^(\S+).*$', '$1' }
+        elseif ($pn -match '(?i)nginx') { $wrapper = "winsw" }
+        else { continue }
+        $wexe = ($pn -replace '^"([^"]+)".*$', '$1') -replace '^(\S+\.exe).*$', '$1'
+        $res.Add("service;$($s.Name)"); $res.Add("display_name;$($s.DisplayName)")
+        $res.Add("wrapper;$wrapper"); $res.Add("wrapper_exe;$wexe")
+        try { $res.Add("wrapper_version;$((Get-Item -LiteralPath $wexe -ErrorAction Stop).VersionInfo.FileVersion)") } catch { $res.Add("wrapper_version;") }
+        $res.Add("state;$($s.State)"); $res.Add("start_mode;$($s.StartMode)"); $res.Add("account;$($s.StartName)")
+        $svk = Get-ItemProperty -LiteralPath "HKLM:\SYSTEM\CurrentControlSet\Services\$($s.Name)" -ErrorAction SilentlyContinue
+        $res.Add("delayed_autostart;$(if ($svk -and $svk.PSObject.Properties['DelayedAutostart'] -and $svk.DelayedAutostart) { 'yes' } else { 'no' })")
+        $res.Add("application;$app")
+        if ($n) {
+            foreach ($k in @('AppDirectory', 'AppParameters', 'AppStdout', 'AppStderr', 'AppRotateFiles', 'AppRotateOnline', 'AppRotateSeconds', 'AppRotateBytes')) {
+                $res.Add(("{0};{1}" -f ($k -creplace '([a-z])([A-Z])', '$1_$2').ToLower(), $(if ($n.PSObject.Properties[$k]) { (@($n.$k)) -join ' ' } else { '' })))
+            }
+            $ee = @(); foreach ($k in @('AppEnvironmentExtra', 'AppEnvironment')) { if ($n.PSObject.Properties[$k]) { $ee += @(@($n.$k) | ForEach-Object { ("$_" -split '=', 2)[0] + "=<set>" }) } }
+            $res.Add("app_environment;$($ee -join ' ')")
+            $ax = Get-ItemProperty -LiteralPath "$par\AppExit" -ErrorAction SilentlyContinue
+            $res.Add("app_exit_default;$(if ($ax -and $ax.PSObject.Properties['(default)']) { $ax.'(default)' } else { '' })")
+        }
+        # does the service point to a link (next update = switch the link) or to a versioned directory?
+        $dir = $(if ($n -and $n.PSObject.Properties['AppDirectory'] -and $n.AppDirectory) { "$($n.AppDirectory)" } elseif ($app) { Split-Path -Parent $app } else { "" })
+        $ptl = "unknown"
+        if ($dir -and (Test-Path -LiteralPath $dir)) {
+            $it = Get-Item -LiteralPath $dir -Force
+            if ($it.PSObject.Properties['LinkType'] -and $it.LinkType) { $ptl = "yes ($dir -> $(@($it.Target) -join ' '))" }
+            elseif ($dir -match '(?i)nginx[-_]?\d') { $ptl = "no (versioned directory $dir)" }
+            else { $ptl = "no (real directory $dir)" }
+        }
+        $res.Add("points_to_link;$ptl")
+        $qf = (ihwt-exec "sc.exe" @("qfailure", $s.Name) -TimeoutSec 15).Out
+        $acts = @([regex]::Matches("$qf", '(?im)^\s*(?:FAILURE_ACTIONS|FEHLERAKTIONEN)?\s*:?\s*(RESTART|NEUSTART|REBOOT|RUN PROCESS)[^\r\n]*') | ForEach-Object { $_.Value.Trim() -replace '^[A-Z_]+\s*:\s*', '' })
+        $res.Add("recovery;$(if ($acts.Count) { $acts -join ' | ' } else { 'none (service is not restarted by Windows)' })")
+    }
+    return $res.ToArray()
+}
+# ihwt-nginx-logs INSTALLS FLAT [SERVICE_LINES] - Nginx log files and their rotation, "key;value"
+# lines, the keys of ihwt_nginx_logs (bash) (2026-12-07.3). Windows: nobody rotates by itself -
+# a scheduled task has to (tools/powershell/rotate_logs_nginx.ps1), and it must run under the
+# account of the Nginx service ("nginx -s reopen" is refused for another account).
+#   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
+#   file;<path>;<bytes>;<last write>                     the live *.log files
+#   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
+#   rotation;<task|rotated files only|logrotate|none>;<detail>
+function ihwt-nginx-logs {
+    param($Installs, $Flat, $Svc = @())
+    $res = New-Object System.Collections.Generic.List[string]
+    $dirs = New-Object System.Collections.Generic.List[string]
+    foreach ($i in @($Installs)) { if ($i.Exe) { $d = Join-Path (Split-Path -Parent $i.Exe) "logs"; if (-not $dirs.Contains($d)) { $dirs.Add($d) } } }
+    foreach ($l in @($Flat | Where-Object { $_ -notmatch '^\s*#' })) {
+        if ($l -match '^\s*(access_log|error_log)\s+([A-Za-z]:[\\/][^\s;]+|/[^\s;]+)') { $d = Split-Path -Parent ($Matches[2] -replace '/', [IO.Path]::DirectorySeparatorChar); if ($d -and -not $dirs.Contains($d)) { $dirs.Add($d) } }
+    }
+    if (-not $IHWT_ON_WINDOWS -and -not $dirs.Contains("/var/log/nginx")) { $dirs.Add("/var/log/nginx") }
+    $rot_re = '(-\d{8}(_\d{6})?\.log|\.zip|\.gz|\.log-\d+|\.log\.\d+)$'
+    $nrot = 0; $newest = ""; $biggest = 0
+    foreach ($d in $dirs) {
+        if (-not (Test-Path -LiteralPath $d)) { continue }
+        $fs = @(Get-ChildItem -LiteralPath $d -File -Force -ErrorAction SilentlyContinue)
+        if (-not $fs.Count -and -not (Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue)) {
+            try { [void][IO.Directory]::GetFiles($d) } catch { $res.Add("logdir;$d;not readable as $([Environment]::UserName)"); continue }
+        }
+        $r = @($fs | Where-Object { $_.Name -match $rot_re }); $nrot += $r.Count
+        $big = @($fs | Sort-Object Length -Descending | Select-Object -First 1)
+        $nr = @($r | Sort-Object LastWriteTime | Select-Object -Last 1)
+        if ($nr.Count) { $newest = $nr[0].LastWriteTime.ToString('yyyy-MM-dd') }
+        $res.Add(("logdir;{0};files={1};bytes={2};largest={3};rotated={4};newest_rotated={5}" -f $d, $fs.Count, [long](($fs | Measure-Object -Property Length -Sum).Sum), $(if ($big.Count) { "$($big[0].Name) $($big[0].Length)" } else { "-" }), $r.Count, $(if ($nr.Count) { $newest } else { "-" })))
+        foreach ($f in @($fs | Where-Object { $_.Name -match '\.log$' -and $_.Name -notmatch $rot_re } | Sort-Object Length -Descending | Select-Object -First 20)) {
+            $res.Add(("file;{0};{1};{2}" -f $f.FullName, $f.Length, $f.LastWriteTime.ToString('yyyy-MM-dd HH:mm'))); if ($f.Length -gt $biggest) { $biggest = $f.Length }
+        }
+    }
+    if ($IHWT_ON_WINDOWS) {
+        $acct = ""; foreach ($l in @($Svc)) { if ($l -like 'account;*') { $acct = $l.Substring(8); break } }
+        $ua = ($acct -split '[\\@]')[$(if ($acct -match '@') { 0 } else { -1 })]
+        $tasks = @()
+        try { $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { (@($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ') -match '(?i)nginx' }) } catch { }
+        foreach ($t in $tasks) {
+            $ti = $null; try { $ti = $t | Get-ScheduledTaskInfo -ErrorAction Stop } catch { }
+            $tu = "$($t.Principal.UserId)"; $ut = ($tu -split '[\\@]')[$(if ($tu -match '@') { 0 } else { -1 })]
+            $same = $(if (-not $acct -or -not $tu) { "unknown" } elseif ($ut -ieq $ua -or ($ut -match '(?i)^(SYSTEM|S-1-5-18)$' -and $acct -match '(?i)LocalSystem')) { "yes" } else { "no" })
+            $res.Add(("task;{0};user={1};last_run={2};result={3};same_account={4}" -f "$($t.TaskPath)$($t.TaskName)", $tu, $(if ($ti -and $ti.LastRunTime) { $ti.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { "-" }), $(if ($ti) { $ti.LastTaskResult } else { "-" }), $same))
+        }
+        if ($tasks.Count) {
+            $bad = @($res | Where-Object { $_ -like 'task;*same_account=no' }).Count
+            $res.Add("rotation;task;$($tasks.Count) scheduled task(s) with nginx in the action$(if ($bad) { " - $bad run under another account than the service ($acct): 'nginx -s reopen' is refused" })$(if ($newest) { ", newest rotated file $newest" })")
+        } elseif ($nrot) { $res.Add("rotation;rotated files only;$nrot rotated / packed file(s) in the log directory (newest $newest) but no scheduled task with nginx in the action - rotated by hand or by a task under another name") }
+        else { $res.Add("rotation;none;no scheduled task and no rotated file - the logs grow without limit (largest live log $biggest bytes)") }
+    } else {
+        $lr = @(Get-ChildItem -Path /etc/logrotate.d -File -ErrorAction SilentlyContinue | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue) -match '/nginx' } | Select-Object -First 1)
+        if ($lr.Count) { $res.Add("rotation;logrotate;$($lr[0].FullName)$(if ($newest) { ", newest rotated file $newest" })") }
+        else { $res.Add("rotation;none;no logrotate configuration for nginx in /etc/logrotate.d") }
+    }
+    return $res.ToArray()
+}
 # ihwt-nginx-features LINES - flattened Nginx configuration -> "key;yes (<n> line(s))" / "key;no"
 # for the directives a security advisory of nginx.org depends on (the keys of ihwt_nginx_features,
 # bash; 80-FMW-Architecture/nginx_architecture.md section 5). Comment lines do not count. (2026-12-07.2)

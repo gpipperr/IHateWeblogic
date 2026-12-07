@@ -71,7 +71,7 @@
 
 set -u
 umask 077
-VERSION="2026-12-07.2"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-07.3"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -581,6 +581,13 @@ _ngx="$(ihwt_nginx_patch "$IHWT_ADV_LIST")"
 # directives a security advisory of nginx.org depends on (2026-12-07.2) - only the Nginx configurations
 _ngxflat="$(for e in "${WT_FOUND[@]}"; do [ "${e%%;*}" = nginx ] && ihwt_webtier_flatten nginx "${e#*;}"; done)"
 [ -n "$_ngxflat" ] && { printf '### Nginx feature directives (key;value)\n'; printf '%s\n' "$_ngxflat" | ihwt_nginx_features; printf '\n'; } >> "$OUT/61_webserver.txt"
+# log files and rotation (2026-12-07.3): logrotate of the OS package - really there and scheduled?
+if printf '%s\n' "$_ngx" | grep -qx 'installed;yes'; then
+    _ngxlogs="$(printf '%s\n' "$_ngxflat" | ihwt_nginx_logs)"
+    { printf '### Nginx log files (key;value)\n%s\n\n' "$_ngxlogs"; } >> "$OUT/61_webserver.txt"
+    fact "Nginx log rotation" "$(printf '%s\n' "$_ngxlogs" | sed -n 's/^rotation;\([^;]*\);\(.*\)/\1 - \2/p' | head -1)"
+    unset _ngxlogs
+fi
 unset _ngxflat
 _nv() { printf '%s\n' "$_ngx" | sed -n "s/^$1;//p" | head -1; }
 if [ "$(_nv installed)" = yes ]; then
@@ -676,7 +683,7 @@ if $LOADP && [ -n "$DH" ]; then
         fact "Reports rwservlet access" "not tested (no running Reports server)"
     fi
 else
-    fact "Load profile" "not collected ($($LOADP && printf 'no DOMAIN_HOME' || printf '--no-load'))"
+    fact "Load profile" "not collected ($($LOADP && printf 'no DOMAIN_HOME' || printf '%s' '--no-load'))"
 fi
 IHWT_RWAUTH=""
 

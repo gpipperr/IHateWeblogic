@@ -25,6 +25,7 @@ copy the whole folder / the Windows ZIP.
 | [collect_ords_apex.ps1](#collect_ords_apexps1) | read-only collection of **ORDS / APEX** (third collector): every ORDS installation (standalone `java -jar ords.war` / `ords.cmd`, Windows service through NSSM / WinSW, Tomcat Procrun service, WebLogic deployment, stopped / unpacked), version, Java, pools + features, APEX images (`/i/`), web routes, security (listen address, Windows Firewall rules, SQL features, fixed auth headers, AJP), aggregated logs → encrypted ZIP | [collect_ords_apex.sh](../README.md#collect_ords_apexsh) |
 | [reports_network_scan_fmw.ps1](#reports_network_scan_fmwps1) | Reports server discovery (UDP multicast): every `rwnetwork.conf`, Windows Firewall rule for the UDP port, self-test (UdpClient), scan of the Reports servers per port (`DiagServerLocator` with the environment of `reports.cmd`), REP-56040 in the logs; `-SetPort N -Apply` = own port per environment with backup | [reports_network_scan_fmw.sh](../README.md#reports_network_scan_fmwsh) |
 | [java_check_fmw.ps1](#java_check_fmwps1) | read-only: which Java do WebLogic / Node Manager (Windows service) / Reports / frmweb really use, is `oracle_common\jdk` intact or replaced by a junction, which files pin a missing or versioned JDK path | [java_check_fmw.sh](../README.md#java_check_fmwsh) |
+| [rotate_logs_nginx.ps1](#rotate_logs_nginxps1) | rotate, zip and expire the **Nginx log files** on Windows (Nginx never rotates itself, Windows has no logrotate): follows the link of the Nginx directory, stops when the session is not the account of the Nginx master (`nginx -s reopen` is refused then), read-only without `-Apply` – to be run as a scheduled task | – (Linux: logrotate of the OS package) |
 | [fmw_patch_env.ps1](#fmw_patch_envps1) | detect and set the variables of the patch cookbooks (`ORACLE_HOME`, `DOMAIN_HOME`, `INV_PTR`, `JDK_LINK`, `PATCH_DIR`, `STAGE`, `BACKUP` …) | [fmw_patch_env.sh](../README.md#fmw_patch_envsh) |
 | [mos_patch_download.ps1](#mos_patch_downloadps1) + [GetMOSPatchRunner.java](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/GetMOSPatchRunner.java) | CSV-driven download from My Oracle Support with getMOSPatch, ZIP check (CRC) and SHA-256 | [mos_patch_download.sh](../README.md#mos_patch_downloadsh) |
 | [update_tools_from_git.ps1](#update_tools_from_gitps1) | update the tools of this directory from the repository: Windows ZIP (certificate check off, `-Zip` offline, `-Proxy`), installed → repository per file, `-Apply` replaces / unpacks with backup | [update_tools_from_git.sh](../README.md#update_tools_from_gitsh) |
@@ -260,6 +261,53 @@ powershell.exe -ExecutionPolicy Bypass -File .\java_check_fmw.ps1
 - **Tested** with pwsh 7 on the Linux test host (same result as the bash
   tool, also against a broken setup in a scratch copy); on Windows Server:
   open (TODO).
+
+## rotate_logs_nginx.ps1
+
+Nginx on Windows writes `logs\access.log` / `logs\error.log` and never rotates
+them; a service wrapper (NSSM) only rotates its own stdout / stderr files.
+Without a job the files grow until the volume is full. Background, the account
+trap and the scheduled task:
+[nginx_windows.md §3](../../../80-FMW-Architecture/nginx_windows.md#3-log-files--nobody-rotates-them).
+
+```powershell
+.\rotate_logs_nginx.ps1                                   # plan: what would be rotated / deleted (read-only)
+.\rotate_logs_nginx.ps1 -Apply                            # rotate, zip, delete zips older than 180 days
+.\rotate_logs_nginx.ps1 -NginxDir C:\srv\nginx -RetentionDays 90 -Apply
+```
+
+| Option | Meaning |
+|---|---|
+| `-NginxDir` | Nginx directory; default: `AppDirectory` of the NSSM service `-Service`, else `C:\srv\nginx`. A link is followed – use the link, not the versioned directory, so the task survives an update |
+| `-LogDir` | log directory (default `<NginxDir>\logs`) |
+| `-RetentionDays` | rotated files / zips older than this are deleted (default 180) |
+| `-Service` | name of the Windows service (default `nginx`) – to find directory and account |
+| `-NginxExe` | the executable to signal (default `<NginxDir>\nginx.exe`) |
+| `-Apply` | do it; without it only the plan |
+
+What it does with `-Apply`: (1) checks the directory, the running Nginx and
+that the session runs under the **account of the Nginx master** – with another
+account it stops before anything is renamed (else: `OpenEvent("Global\ngx_reopen_<pid>")
+failed (5: Access is denied)`, Nginx would keep writing into the renamed file);
+(2) renames every `*.log` with content to `<name>-<yyyyMMdd_HHmmss>.log`;
+(3) `nginx -s reopen`, waits up to 120 s until the files are released;
+(4) packs them into `nginx-logs-<stamp>.zip` and deletes the plain copies only
+when they are in the zip; (5) deletes rotated files and zips older than the
+retention. Exit 0 = ok / nothing to do, 1 = warnings, 2 = failed.
+
+Scheduled task (elevated PowerShell; the principal = the account of the Nginx
+service – `SYSTEM` for a service that runs as `LocalSystem`):
+
+```powershell
+$A = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply' -WorkingDirectory C:\tools\fmw_tools\tools
+$T = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
+$P = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Principal $P
+```
+
+Tested 2026-12-07 with `pwsh` on Linux against sample files and a stand-in for
+the reopen signal (plan, rename, zip, retention, second run). **Not yet run on
+Windows** – the account check, the real reopen event and the task are open.
 
 ## collect_ords_apex.ps1
 

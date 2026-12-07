@@ -16,7 +16,7 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-07.2"
+IHWT_LIB_VERSION="2026-12-07.3"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
 
 # -----------------------------------------------------------------------------
@@ -812,6 +812,43 @@ ihwt_dnf_cache_age() {
 
 # ihwt_epoch_of_pid PID - start time of a process as epoch (readable without root)
 ihwt_epoch_of_pid() { local t; t="$(ps -o lstart= -p "$1" 2>/dev/null)"; [ -n "$t" ] && date -d "$t" +%s 2>/dev/null; }
+
+# ihwt_nginx_logs - stdin: flattened Nginx configuration -> "key;value" lines about the
+# Nginx log files and their rotation (2026-12-07.3). Linux: the rotation comes with the OS
+# package (logrotate) - this reports whether it is really there and running:
+#   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
+#          (or "logdir;<dir>;not readable as <user>")
+#   rotation;<logrotate|none>;<detail>
+# Read-only.
+ihwt_nginx_logs() {
+    local f d dirs lr st det tm newest n
+    f="$(grep -vE '^[[:space:]]*#' 2>/dev/null)"
+    dirs="$( { printf '/var/log/nginx\n'
+               printf '%s\n' "$f" | sed -nE 's/^[[:space:]]*(access_log|error_log)[[:space:]]+(\/[^[:space:];]+).*/\2/p' | xargs -r -n1 dirname 2>/dev/null
+             } | sort -u)"
+    newest=""
+    for d in $dirs; do
+        [ -d "$d" ] || continue
+        if [ ! -r "$d" ] || [ ! -x "$d" ]; then printf 'logdir;%s;not readable as %s\n' "$d" "$(id -un)"; continue; fi
+        n="$(find "$d" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.log-*' -o -name '*.log.[0-9]*' \) -printf '%TY-%Tm-%Td\n' 2>/dev/null | sort | tail -1)"
+        [ -n "$n" ] && newest="$n"
+        printf 'logdir;%s;files=%s;bytes=%s;largest=%s;rotated=%s;newest_rotated=%s\n' "$d" \
+            "$(find "$d" -maxdepth 1 -type f 2>/dev/null | wc -l)" \
+            "$(find "$d" -maxdepth 1 -type f -printf '%s\n' 2>/dev/null | awk '{s+=$1} END {print s+0}')" \
+            "$(find "$d" -maxdepth 1 -type f -printf '%s %f\n' 2>/dev/null | sort -rn | head -1 | awk '{print $2 " " $1}')" \
+            "$(find "$d" -maxdepth 1 -type f \( -name '*.gz' -o -name '*.log-*' -o -name '*.log.[0-9]*' \) 2>/dev/null | wc -l)" "${n:--}"
+    done
+    lr="$(grep -lE '/nginx' /etc/logrotate.d/* 2>/dev/null | head -1)"
+    if [ -n "$lr" ]; then
+        tm="$(systemctl is-active logrotate.timer 2>/dev/null)"
+        [ "$tm" = active ] || { [ -e /etc/cron.daily/logrotate ] && tm="cron.daily"; }
+        det="$lr: $(grep -oE '^[[:space:]]*(daily|weekly|monthly)' "$lr" | head -1 | tr -d '[:space:]') rotate $(sed -nE 's/^[[:space:]]*rotate[[:space:]]+([0-9]+).*/\1/p' "$lr" | head -1), postrotate $(grep -q postrotate "$lr" && printf yes || printf no), scheduler ${tm:-not found}${newest:+, newest rotated file $newest}"
+        case "$tm" in active|cron.daily) st=logrotate ;; *) st=none; det="$det - logrotate configured but no timer / cron runs it" ;; esac
+    else
+        st=none; det="no logrotate configuration for nginx in /etc/logrotate.d"
+    fi
+    printf 'rotation;%s;%s\n' "$st" "$det"
+}
 
 # ihwt_nginx_features - stdin: flattened Nginx configuration (ihwt_webtier_flatten nginx ...)
 # -> "key;yes (<n> line(s))" / "key;no" for the directives a security advisory of nginx.org

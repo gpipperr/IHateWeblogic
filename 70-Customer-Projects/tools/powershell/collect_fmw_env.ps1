@@ -121,7 +121,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.2"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-07.3"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -658,6 +658,15 @@ ihwt-block 61_webserver.txt "Nginx patch facts (key;value)" (($ngx -join "`n"))
 # directives a security advisory of nginx.org depends on (2026-12-07.2) - only the Nginx configurations
 $ngx_flat = @(); foreach ($e in $wt_found) { $t, $m = $e -split ';', 2; if ($t -eq 'nginx') { $ngx_flat += @(ihwt-webtier-flatten $t $m) } }
 if ($ngx_flat.Count) { ihwt-block 61_webserver.txt "Nginx feature directives (key;value)" ((@(ihwt-nginx-features $ngx_flat)) -join "`n") }
+# service wrapper parameters (NSSM ...) and log files / rotation (2026-12-07.3)
+$ngx_svc = @(ihwt-nginx-service)
+if ($ngx_svc.Count) { ihwt-block 61_webserver.txt "Nginx service parameters (key;value)" ($ngx_svc -join "`n") }
+if (@($ngx | Where-Object { $_ -eq 'installed;yes' }).Count) {
+    $ngx_logs = @(ihwt-nginx-logs $ngx_inst $ngx_flat $ngx_svc)
+    ihwt-block 61_webserver.txt "Nginx log files (key;value)" ($ngx_logs -join "`n")
+    $rl = @($ngx_logs | Where-Object { $_ -like 'rotation;*' } | Select-Object -First 1)
+    if ($rl.Count) { $rp = $rl[0] -split ';', 3; ihwt-fact "Nginx log rotation" ("{0} - {1}" -f $rp[1], $rp[2]) }
+}
 $nv = { param($k) $l = @($ngx | Where-Object { $_ -like "${k};*" } | Select-Object -First 1); if ($l.Count) { $l[0].Substring($k.Length + 1) } else { "" } }
 if ((& $nv "installed") -eq "yes") {
     ihwt-fact "Nginx" ("{0} ({1}); origin {2}; {3}" -f (& $nv "version"), (& $nv "binary"), (& $nv "origin"), (& $nv "line"))
