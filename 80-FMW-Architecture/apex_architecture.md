@@ -166,6 +166,26 @@ that part is **open**. Without a privilege ORDS lets every request for
 behind this module. Who may see a page is decided by APEX (session cookie,
 authentication scheme of the application), as it is behind `f?p=`.
 
+The module cannot be read out as an OpenAPI (Swagger) document. Asked
+without a login at the local ORDS of the test host (**confirmed (live)**
+2026-12-08):
+
+| Call | Answer | Who answers |
+|---|---|---|
+| `/ords/r/open-api-catalog/` | 404, JSON "Not Found" | ORDS |
+| `/ords/r/metadata-catalog/` | 404, JSON "Not Found" | ORDS |
+| `/ords/r/open-api-catalog/apex-friendly-url/` | 404, HTML "Sorry, this page isn't available" | APEX |
+| `/ords/r/metadata-catalog/gpi/item` | 404, the same HTML page | APEX |
+
+ORDS gives out no catalog for the schema `r`. A longer path is already taken
+by the friendly-URL handler, with `open-api-catalog` as `:firstsegment`, and
+APEX finds no workspace of that name. **Open:** why ORDS has no catalog for
+this schema (a setting of the schema, or the missing login), and whether the
+catalog of another REST-enabled schema answers on the same host. Closes with
+the same two calls for such a schema. There would be little to read anyway:
+the module has one handler, and which workspaces, applications and pages
+exist is in the APEX metadata, not in ORDS.
+
 The install scripts of the APEX 26.2 zip say how the account gets there
 (**confirmed (code)**, read 2026-12-08):
 - `coreins.sql` creates the user and gives it the same grants as
