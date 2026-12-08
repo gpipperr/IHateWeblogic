@@ -389,6 +389,22 @@ WebLogic-deployed ORDS at a customer; verify
 
 ## APEX / ORDS beside Forms
 
+- [ ] **Hardening: ORDS landing page and the static files of ORDS** (2026-12-08, facts and a first
+  Nginx sketch in [apex_architecture.md §5c](80-FMW-Architecture/apex_architecture.md)). To test on
+  the test host, **together with the switches of SQL Developer Web** from
+  [ords_rest_interface.md §3.1a](80-FMW-Architecture/ords_rest_interface.md) (all three ORDS
+  switches on, as it had to be done on a customer development system):
+  - close `/ords/_/` in Nginx except for the administration network, answer `/ords/` with the
+    application; walk through APEX Builder and one application, access log for 403;
+  - `misc.defaultPage` (pool, default `landing`): what another value does;
+  - which URL prefixes serve the script libraries that are inside `ords.war`
+    (`ords-landing-page`, `ords-static-shared-libs`, `ords-common-ui`, `ords-jet-resources`,
+    `ords-sdw-client`) with SQL Developer Web off and on, and which library versions they are
+    (they do not come from `/i/` and are patched only with ORDS) - list for `cve_inventory`;
+  - the same rule for `/ords/sql-developer`, `/ords/*/_sdw/`, `/ords/*/_/sql`, `/ords/*/_/db-api/`;
+  - result into `12-APEX-Ords/templates/nginx-ords.conf.template` (switch per instance) and into
+    the planned `07-check-ords-apex-security.sh`; then replace the sketch on the page by the
+    tested rule.
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace
   schema profile / tablespace, public REST modules, feature drift – see the

@@ -484,6 +484,139 @@ Consequences:
 
 ---
 
+## 5c. From outside: entry paths and the APEX version
+
+Anybody who reaches the web server can read the APEX version, without a
+login. All calls below were made on the test host on 2026-12-08
+(**confirmed (live)**, APEX 26.2 with patch 40040466, ORDS 26.3).
+
+### Where `/ords/` leads
+
+| Call | Answer | Who answers |
+|---|---|---|
+| `/ords/` | 302 to `/ords/_/landing` | ORDS |
+| `/ords/_/landing` | 200, the landing page of ORDS with its tiles | ORDS |
+| `/ords/_/landing/css/style.css`, `/ords/_/jet/...`, `/ords/_/lib/...` | 200, the files of that page | ORDS, from `ords.war` |
+| `/ords/_/sql` | 401 | ORDS (REST-enabled SQL, needs a login) |
+| `/ords/_/` and `/ords/_/landing/` | 404, JSON "Not Found" | ORDS |
+| `/ords/r/_/landing` | 404, the APEX error page | APEX, through the friendly-URL module |
+| `/ords/apex` and `/ords/f?p=4550` | 302 to `/ords/r/apex/workspace-sign-in/...` and `/ords/r/apex/workspace/home` | APEX |
+
+So `_` is not a workspace and `landing` is not an application. `/ords/_/...`
+is the place of ORDS itself: its landing page, its static files and its own
+services. These calls do not go through `APEX_PUBLIC_ROUTER`: the JSON 404
+comes from ORDS, and the same path below `/r/` gets the APEX error page
+instead. That ORDS reserves `_` for itself in general is an **assumption**
+from these calls and from the paths `/<alias>/_/sql` and `/<alias>/_sdw/` in
+[ords_rest_interface.md](ords_rest_interface.md); the ORDS guide was not
+read for it. The Builder sits behind the workspace path `apex`, which is a
+normal friendly URL (section 2a).
+
+### The version, in three steps
+
+1. Call `/ords/`. It ends at the landing page; the tile for APEX or the
+   direct call `/ords/apex` leads to the sign-in page.
+2. Read the image prefix from the HTML of the sign-in page. Every style sheet
+   and script starts with it, on the test host `/i/`:
+
+   ```bash
+   curl -sk -L https://<host>/ords/apex | grep -o 'href="[^"]*Core.min.css' | head -1
+   # href="/i/apex_ui/css/Core.min.css
+   ```
+
+3. Ask for the version file below that prefix:
+
+   ```bash
+   curl -sk https://<host>/i/apex_version.js
+   # var gApexVersion = "26.2.1";
+
+   curl -sk https://<host>/i/apex_version.txt
+   # Oracle APEX Version:  26.2
+   ```
+
+What the three places say on the test host:
+
+| Place | Value | Meaning |
+|---|---|---|
+| `apex_version.js` | `26.2.1` | release with patch level (the patch is installed) |
+| `apex_version.txt` | `26.2` | release only |
+| `?v=26.2.1` behind every file of the sign-in page | `26.2.1` | the same value, already in the HTML of step 2 |
+
+A path such as `/i/libraries/apex-utility-css/26.2.5/` is the version of that
+library, not of APEX.
+
+For security this means: the patch level of APEX is public as soon as the
+sign-in page is. Blocking `apex_version.js` in Nginx does not hide it, the
+`?v=` parameter carries the same number. Whether the value of the files
+follows a patch depends on the image directory: Nginx serves `/i/` from a
+directory of its own (`/srv/apex/apex_1`), so after an APEX patch in the
+database the number only changes when the images of the patch are copied too.
+A version here that is older than `dba_registry` says the images were
+forgotten (**assumption**, not tested with a deliberately old directory).
+
+### Hardening: block `/ords/_/` on addresses that are reachable from outside
+
+The landing page is made for the administrator, not for users. On a public
+address it tells a visitor that ORDS runs here and which tools the host
+offers (APEX, SQL Developer Web, the REST-enabled SQL service behind
+`/ords/_/sql`). Applications do not need it: the sign-in page of APEX on the
+test host loads nothing from `/ords/_/`, every file comes from `/i/`
+(**confirmed (live)** 2026-12-08, HTML of the sign-in page).
+
+The better way is to close the whole path in Nginx and to answer `/ords/`
+itself with the address of the application. The location template of this
+library ([`12-APEX-Ords/templates/nginx-ords.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/templates/nginx-ords.conf.template))
+does not do that today. A sketch, **not tested**:
+
+```nginx
+# the landing page and the services of ORDS itself: administration network only
+location /ords/_/ {
+    allow 10.10.10.0/24;      # administration network of the site
+    deny  all;
+    proxy_pass http://127.0.0.1:8081;
+    # plus the proxy_set_header lines of the main location /ords/ of the
+    # template (X-Forwarded-For overwritten, X-Forwarded-Proto https ...)
+}
+
+# the bare context path goes to the application, not to the landing page
+location = /ords/ {
+    return 302 /ords/r/<workspace>/<application>/;
+}
+```
+
+- Check from outside: `curl -sk -o /dev/null -w '%{http_code}\n'
+  https://<host>/ords/_/landing` answers 403, the application still opens.
+  The health check of this library asks ORDS directly on `127.0.0.1:8081`
+  and is not touched by the rule.
+- Way back: remove the two locations and `nginx -s reload`.
+- **Open:** whether a page of the APEX Builder or of an application loads
+  something from `/ords/_/` later (only the sign-in page was looked at).
+  Closes with the rule in place on the test host, one walk through Builder
+  and application, and a look into the access log for 403.
+- **Open:** the ORDS setting `misc.defaultPage` (pool level, default
+  `landing`, see [ords_rest_interface.md](ords_rest_interface.md) section
+  3.3) names the page `/ords/` leads to. Whether another value takes the
+  landing page away or only changes the redirect was not tested.
+- The files of the landing page do not come from the APEX image directory
+  `/i/`. They are inside `ords.war`, in archives of their own
+  (**confirmed (code)**, file list of `ords.war` 26.3.0 on the test host,
+  2026-12-08): `ords-landing-page` (29 files), `ords-static-shared-libs`
+  (224 files, 135 of them JavaScript), `ords-common-ui` (489 files, 246
+  JavaScript), `ords-jet-resources`, and for SQL Developer Web
+  `ords-sdw-client` (57 MB). That makes ORDS runnable without APEX, and it
+  means: script libraries that nobody copied to the web server are served
+  below the ORDS context path, in the version that ORDS ships. They are
+  patched only with ORDS. **Open:** which URL prefixes serve them when
+  `/ords/_/` is closed (SQL Developer Web has paths of its own), and which
+  library versions they are. Closes with the file lists of these archives
+  and a test call per prefix.
+- This closes one path. The services below a schema alias
+  (`/ords/<alias>/_/sql`, `/ords/<alias>/_sdw/`) are a different path and are
+  switched off in ORDS, see
+  [ords_rest_interface.md](ords_rest_interface.md).
+
+---
+
 ## 6. REST services through ORDS
 
 REST interfaces as a whole (architecture, `ORDS_METADATA`, maintenance after the REST Workshop was removed in APEX 26.2, security checks): [ords_rest_interface.md](ords_rest_interface.md).
