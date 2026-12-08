@@ -10,6 +10,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-08
 
+- **`12-APEX-Ords/06-patch-ords.sh` reviewed against the docs** before the next ORDS release:
+  `--rollback` now takes the newest version older than the linked one (it could pick a newer
+  directory left from an earlier rollback); the configuration directory is copied before the
+  link switch; ORDS stays stopped when `ords install` fails; after the start the APEX sign-in
+  page is called through a friendly URL and `APEX_PUBLIC_ROUTER` is checked (REST-enabled, proxy
+  client). [12-APEX-Ords/README.md](12-APEX-Ords/README.md) §6 now describes the script. The
+  pieces were tested one by one, a full `--apply` run with them is still to do.
 - **ORDS monitoring with the Instance API** – new page
   [80-FMW-Architecture/ords_monitoring.md](80-FMW-Architecture/ords_monitoring.md): the calls of
   the author's article of 2023 still answer in ORDS 26.3.1 (measured on a second ORDS process on

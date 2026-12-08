@@ -5,12 +5,19 @@
 #            beside the old one, link switch, repository upgrade:
 #              1. newest ORDS ZIP in the patch storage > linked version?
 #                 ORDS >= APEX and APEXlang compiler in ords.war >= APEX
-#              2. unpack ords-<new>, stop ords@ords_N, link ords_N/ords -> new
+#              2. unpack ords-<new>, stop ords@ords_N, copy of the configuration
+#                 directory (ords_N/config_backup_<old>_<ts>, with the wallet,
+#                 mode 700), link ords_N/ords -> new
 #              3. ords install (existing pool) = upgrade of ORDS_METADATA –
-#                 ONE-WAY: a database backup before is the only way back
-#              4. start, wait, HTTP check, repository version
-#            --rollback: link back to the previous ords-<ver> – only while
-#            ORDS_METADATA is still on that version (else: restore the DB).
+#                 ONE-WAY: a database backup before is the only way back.
+#                 If it fails ORDS stays STOPPED (no start on a half upgrade).
+#              4. start, wait, checks: HTTP of the context path, the APEX
+#                 sign-in page through a friendly URL (200), APEX_PUBLIC_ROUTER
+#                 still REST-enabled and proxy client of the pool user,
+#                 repository version
+#            --rollback: link back to the newest ords-<ver> OLDER than the
+#            linked one – only while ORDS_METADATA is still on that version
+#            (else: restore the DB).
 #            --keep N: keep N ords-<ver> directories (default 2), never the
 #            linked one.
 # Call     : ./12-APEX-Ords/06-patch-ords.sh [--apply] [--instance N] [--rollback]
@@ -84,6 +91,9 @@ IHW_SYS_PWD="${DB_SYS_PWD:-}"; unset DB_SYS_PWD DB_SCHEMA_PWD
 [ -n "$IHW_SYS_PWD" ] || { fail "SYS password not found in $SYS_SEC (DB_SYS_PWD)"; print_summary; exit 2; }
 REPO="$(ords_repo_ver)"
 printList "ORDS_METADATA" 20 "${REPO:-?}"
+# APEX release in this PDB ("" = no APEX – then the APEX checks are skipped)
+APEX_REL="$(_q "select 'APEX|'||version from dba_registry where comp_id = 'APEX';" | sed -n 's/^APEX|//p' | cut -d. -f1-2)"
+printList "APEX"          20 "${APEX_REL:-(not installed)}"
 
 # restart + check, used by both paths
 _start_check() {
@@ -93,7 +103,28 @@ _start_check() {
         ok "ORDS answers: HTTP $code ($(ords_cmd "$INST" --version 2>&1 | grep -m1 'Oracle REST Data Services'))"
     else
         fail "ORDS does not answer (HTTP ${code:-none}) – journalctl -u $UNIT"
+        return 1
     fi
+    # The context path answers with a redirect to the ORDS landing page even
+    # when APEX behind it is broken – so ask for the APEX sign-in page, which
+    # goes through the friendly-URL module of APEX_PUBLIC_ROUTER
+    # (80-FMW-Architecture/apex_architecture.md section 2a).
+    [ -n "$APEX_REL" ] || return 0
+    local acode r
+    # -b '' switches on the cookie engine of curl: APEX sets a session cookie
+    # on the way, without it the redirects never end at the page (HTTP 302)
+    acode="$(curl -s -L -b '' -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1:${PORT}${CTX}/apex" 2>/dev/null)"
+    if [ "$acode" = "200" ]; then
+        ok "APEX sign-in page through the friendly URL: HTTP 200"
+    else
+        fail "APEX sign-in page (${CTX}/apex, redirects followed): HTTP ${acode:-none} – expected 200"
+    fi
+    r="$(_q "select 'RTR|'||(select count(*) from proxy_users where proxy = 'ORDS_PUBLIC_USER' and client = 'APEX_PUBLIC_ROUTER')||'|'||(select count(*) from ords_metadata.dba_ords_schemas where parsing_schema = 'APEX_PUBLIC_ROUTER' and status = 'ENABLED') from dual;" | sed -n 's/^RTR|//p')"
+    case "$r" in
+        "1|1") ok "APEX_PUBLIC_ROUTER: REST-enabled and proxy client of ORDS_PUBLIC_USER" ;;
+        "")    warn "APEX_PUBLIC_ROUTER: state not readable (query failed)" ;;
+        *)     fail "APEX_PUBLIC_ROUTER: proxy right / REST schema = $r (expected 1|1) – friendly URLs (/r/...) and the APEX Builder need both; APEX post-ORDS step (validate_apex) missing?" ;;
+    esac
 }
 
 # =============================================================================
@@ -101,9 +132,12 @@ _start_check() {
 # =============================================================================
 if $ROLLBACK; then
     section "Rollback"
+    # the newest version OLDER than the linked one – never a newer directory
+    # that is still there after an earlier rollback
     PREV="$(ls -d "$APEX_ORDS_BASE"/ords-* 2>/dev/null | xargs -n1 basename | sed 's/^ords-//' \
-            | grep -vx "$CUR_VER" | sort -V | tail -1)"
-    [ -n "$PREV" ] || { fail "no previous ords-<ver> directory left"; print_summary; exit 2; }
+            | grep -vx "$CUR_VER" | while IFS= read -r _pv; do ver_ge "$CUR_VER" "$_pv" && printf '%s\n' "$_pv"; done \
+            | sort -V | tail -1)"
+    [ -n "$PREV" ] || { fail "no ords-<ver> directory older than the linked $CUR_VER left"; print_summary; exit 2; }
     # repository version looks like 26.3.0.r2721811, software 26.3.0.272.1811
     _rmm="$(printf '%s' "$REPO" | cut -d. -f1-3)"; _pmm="$(printf '%s' "$PREV" | cut -d. -f1-3)"
     if [ "$_rmm" != "$_pmm" ]; then
@@ -111,6 +145,8 @@ if $ROLLBACK; then
         print_summary; exit 2
     fi
     info "link ords_${INST}/ords: ords-$CUR_VER -> ords-$PREV"
+    _cb="$(ls -d "$HOME_N"/config_backup_"${PREV}"_* 2>/dev/null | sort | tail -1)"
+    [ -n "$_cb" ] && info "configuration copy taken before the upgrade: $_cb (compare with ords_${INST}/config; not restored automatically)"
     if $APPLY; then
         ihw_run_root systemctl stop "$UNIT" && ok "$UNIT stopped"
         ln -sfn "../ords-$PREV" "$HOME_N/ords" && ok "link -> ords-$PREV"
@@ -131,7 +167,7 @@ if [ -z "$NEW_VER" ] || ver_ge "$CUR_VER" "$NEW_VER"; then
 else
     info "ORDS $CUR_VER -> $NEW_VER"
     DO_UPGRADE=true
-    _apex="$(_q "select 'APEX|'||version from dba_registry where comp_id = 'APEX';" | sed -n 's/^APEX|//p' | cut -d. -f1-2)"
+    _apex="$APEX_REL"
     if [ -n "$_apex" ]; then
         ver_ge "$NEW_VER" "$_apex" && ok "ORDS $NEW_VER >= APEX $_apex" || fail "ORDS $NEW_VER older than APEX $_apex"
         _wd="$(mktemp -d)"; unzip -q -o "$ORDS_ZIP" ords.war -d "$_wd" 2>/dev/null
@@ -140,6 +176,8 @@ else
             || fail "APEXlang compiler ${_al:-none} in the new ords.war does not fit APEX $_apex"
     fi
     warn "ords install upgrades ORDS_METADATA ($REPO) – one-way, take a DB backup first"
+    info "REST definitions: export them before the upgrade (SQLcl 'rest export schema', 80-FMW-Architecture/ords_rest_interface.md section 2)"
+    info "the configuration directory is copied to ords_${INST}/config_backup_${CUR_VER}_<timestamp> before the link is switched"
 fi
 
 # =============================================================================
@@ -169,6 +207,16 @@ askYesNo "Upgrade ords_${INST} to $NEW_VER now (DB backup taken, short downtime)
 section "Software"
 SW_DIR="$(ords_unpack "$ORDS_ZIP")" && ok "unpacked: $SW_DIR" || { fail "unzip failed"; print_summary; exit 2; }
 ihw_run_root systemctl stop "$UNIT" && ok "$UNIT stopped"
+# copy of the configuration directory (pool, settings, wallet) – ords install
+# may rewrite it; cp -a keeps owner and modes, the copy itself is 700
+CONF_BAK="$HOME_N/config_backup_${CUR_VER}_$(date +%Y%m%d_%H%M%S)"
+if ( umask 077; cp -a "$HOME_N/config" "$CONF_BAK" ) && chmod 700 "$CONF_BAK"; then
+    ok "configuration copied: $CONF_BAK"
+else
+    fail "copy of $HOME_N/config failed – nothing changed yet, starting $UNIT again"
+    ihw_run_root systemctl start "$UNIT"
+    IHW_SYS_PWD=""; print_summary; exit 2
+fi
 ln -sfn "../ords-$NEW_VER" "$HOME_N/ords" && ok "link ords_${INST}/ords -> ords-$NEW_VER (rollback until the upgrade: --rollback)"
 
 # =============================================================================
@@ -189,7 +237,16 @@ if [ "$_rc" -eq 0 ] && [ "$NEW_REPO" != "$REPO" ]; then
 elif [ "$_rc" -eq 0 ]; then
     warn "ords install rc=0, repository still $NEW_REPO – see $INST_LOG"
 else
-    fail "ords install rc=$_rc – see $INST_LOG (link still on ords-$NEW_VER; --rollback if the repository is unchanged)"
+    fail "ords install rc=$_rc – see $INST_LOG"
+    # no start on a possibly half upgraded repository
+    warn "$UNIT stays STOPPED, link on ords-$NEW_VER, ORDS_METADATA now: ${NEW_REPO:-?} (before: $REPO)"
+    if [ "$NEW_REPO" = "$REPO" ]; then
+        info "repository unchanged: $(basename "$0") --rollback --apply links back to ords-$CUR_VER and starts ORDS"
+    else
+        info "repository changed: way back = restore the database backup, then --rollback --apply"
+    fi
+    info "configuration before the upgrade: $CONF_BAK"
+    IHW_SYS_PWD=""; printLine; print_summary; exit "$EXIT_CODE"
 fi
 
 # =============================================================================

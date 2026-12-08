@@ -750,9 +750,9 @@ why a risk matrix lists only *supported affected* versions) is in the
 |---|---|
 | Vehicle | every ORDS release is a **complete new installation** (no patches); quarterly + occasional fix releases (`26.3.x`) |
 | Source | `ords-latest.zip` (OTN, no login) via `04-oracle_pre_download.sh --apply` (`ORDS_ZIP_URL`, version from the jar names in the ZIP) |
-| Apply | `12-APEX-Ords/06-patch-ords.sh --apply` – new `ords-<ver>` beside the old one, stop, link switch, `ords install --db-only` upgrades `ORDS_METADATA` (**one-way**), start, HTTP check |
+| Apply | `12-APEX-Ords/06-patch-ords.sh --apply` – new `ords-<ver>` beside the old one, stop, link switch, `ords install --db-only` upgrades `ORDS_METADATA` (**one-way**), start, HTTP check. Since 2026-12-08: copy of the configuration directory before the link switch, no start after a failed upgrade, check of the APEX sign-in page through a friendly URL and of `APEX_PUBLIC_ROUTER` (REST-enabled, proxy client) |
 | Before | export the REST definitions (`ORDS_EXPORT` / SQLcl `rest export`) and take a DB backup – `ORDS_METADATA` has 54 of 56 FKs `ON DELETE CASCADE` |
-| Rollback | `06-patch-ords.sh --rollback` = link back – only while the repository was not upgraded; after the upgrade: DB restore |
+| Rollback | `06-patch-ords.sh --rollback` = link back to the newest version older than the linked one – only while the repository was not upgraded; after the upgrade: DB restore |
 | Status 2026-11-18 | **ORDS 26.3.1.303.1615** on the test host – `06-patch-ords.sh --apply` 15:43:03–15:43:28 (25 s): `ORDS_METADATA` 26.3.0.r2721811 → 26.3.1.r3031615, HTTP 302 → landing 200, APEXlang compiler 26.2.0.239.1920. Fixes the 9 ORDS CVEs of the CSPU Nov 2026. Findings: `04-oracle_pre_download.sh` does not fetch a newer `ords-latest.zip` while an older ORDS ZIP is in the storage ("present") – downloaded by hand to `ords/26.3.1.303.1615/` (SHA-256 `9f39890c…5f4d`); `06-` asks interactively for the DB-backup confirmation (feed `y` in a non-interactive run) |
 
 ### SQLcl – patching

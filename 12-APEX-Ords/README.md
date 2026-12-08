@@ -417,7 +417,42 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<FQDN>/ords/apex
 
 ## 6. Upgrade (ORDS and APEX) – and the second version
 
-From the customer upgrade, generic:
+The ORDS part is scripted:
+[`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh).
+Without `--apply` it only shows what it would do. What it does, in this order:
+
+1. Looks for the newest ORDS zip in `$PATCH_STORAGE/ords/<version>/`
+   (brought there by `09-Install/04-oracle_pre_download.sh --apply`) and
+   stops when it is not newer than the linked version.
+2. Checks ORDS ≥ APEX and the APEXlang compiler inside the new `ords.war`.
+3. Unpacks `ords-<new>`, stops `ords@ords_N`, copies the configuration
+   directory to `ords_N/config_backup_<old version>_<timestamp>` (mode
+   `700`, it holds the pool wallet) and switches the link.
+4. Runs `ords install --db-only`, which upgrades `ORDS_METADATA`. This is
+   one-way. When it fails, ORDS stays **stopped** and the script says which
+   way back is left.
+5. Starts ORDS and checks: the context path answers; the APEX sign-in page
+   through a friendly URL answers 200 (`/ords/` alone answers with a
+   redirect even when APEX is broken); `APEX_PUBLIC_ROUTER` is still a
+   REST-enabled schema and a proxy client of `ORDS_PUBLIC_USER`
+   ([apex_architecture.md §2a](../80-FMW-Architecture/apex_architecture.md#2a-apex-database-accounts-in-262--what-changed)).
+
+Before the run, by hand: a database backup or a restore point of the PDB, and
+an export of the REST definitions
+([ords_rest_interface.md §2](../80-FMW-Architecture/ords_rest_interface.md#2-where-the-metadata-lives)).
+Way back: `06-patch-ords.sh --rollback --apply` links back to the newest
+version **older** than the linked one and starts ORDS. It refuses when the
+repository was already upgraded; then only the database backup helps.
+
+Not done by the script: it does not set the hardening switches of
+`04-install-ords.sh` again and does not compare them after the upgrade (open
+item in section 9), and it does not export the REST definitions.
+
+The changes of 2026-12-08 (configuration copy, no start after a failed
+upgrade, the two APEX checks, the rollback target) were tested piece by
+piece on the test host; a complete `--apply` run with them is still to do.
+
+The same by hand, from the customer upgrade, generic:
 
 1. **ORDS:**
    - unpack the new zip into `ords-<new>`;
