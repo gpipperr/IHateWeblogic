@@ -5,23 +5,29 @@ description: "How Oracle APEX 26.2 works beside a Forms & Reports domain: reques
 
 # Oracle APEX and ORDS – How a Request Reaches the Database
 
-How Oracle APEX works beside a Forms / Reports domain:
+An APEX page is PL/SQL in the database. Everything in front of it only
+carries the request there: Nginx takes the TLS connection, ORDS (Oracle REST
+Data Services, a Java web server) turns the URL into a database call. This
+page shows that path beside a Forms / Reports domain:
 - which parts take part in a request;
 - the APEX database accounts of 26.2;
 - how an APEX page call becomes SQL in the application schema, and which
   APEX objects live in SYS (removal, export / import).
 
-**ORDS in depth** – Jetty, Java base, APEXlang compiler, the two
-configuration levels, the proxy right, features and their risks, REST /
-OAuth2 / APEX session – is in [ords_architecture.md](ords_architecture.md).
-This page keeps only the key ORDS facts.
+ORDS itself is described in [ords_architecture.md](ords_architecture.md):
+Jetty, Java base, APEXlang compiler, the two configuration levels, the proxy
+right, features and their risks, REST / OAuth2 / APEX session. This page keeps
+only the key ORDS facts.
 
 The installation is in [12-APEX-Ords/README.md](../12-APEX-Ords/README.md).
 
 Markers: **documented** (source in section 9), **confirmed (live)** (test
-host, date given), **assumption** (not proven yet). APEX 26.2 + ORDS 26.3 run
-on the test host since 2026-10-23 (`12-APEX-Ords/01-` … `05-`, PDB on DB
-19.30) – request path, proxy rights and sections 5a / 5b are checked there.
+host or customer, date given), **assumption** (not proven yet), **open** (not
+known, with what closes it). The table of all markers is in
+[README.md](README.md). APEX 26.2 and ORDS 26.3 run on the test host since
+2026-10-23, installed with the scripts `12-APEX-Ords/01-` to `05-` into a PDB
+(pluggable database) on database 19.30. Request path, proxy rights and
+sections 5a / 5b are checked there.
 
 ---
 
@@ -61,14 +67,14 @@ on the test host since 2026-10-23 (`12-APEX-Ords/01-` … `05-`, PDB on DB
 
 | Part | Role |
 |---|---|
-| Nginx | TLS, one host name, serves the APEX images directly (`/i/` → `/srv/apex/apex_1`), proxies `/ords/` |
-| ORDS (standalone) | Java web server (embedded Jetty 12); maps the URL to a pool and to an APEX page or a REST handler, runs the database call, streams the answer. **Since 26.x it also carries the APEXlang compiler of APEX** – ORDS ≥ APEX is a hard rule ([ords_architecture.md §1a](ords_architecture.md)) |
-| `ORDS_PUBLIC_USER` | **runtime / pool user** – the only user ORDS logs in with; owns nothing |
-| `APEX_PUBLIC_USER` | **PL/SQL gateway user** of APEX – ORDS switches to it for APEX pages (proxy). 26.2 creates it **without authentication** – reached only through the proxy right, no password needed (section 2a) |
-| `APEX_PUBLIC_ROUTER` | **new in 26.x** – minimally privileged account an ORDS REST module uses to resolve APEX **friendly URLs** (`/ords/r/<workspace>/<app>/<page>`) |
-| `APEX_260200` | APEX engine and metadata of release 26.2 (one schema per release – an upgrade creates a new one, the old one is dropped later) |
+| Nginx | TLS, one host name, serves the APEX images directly (`/i/` -> `/srv/apex/apex_1`), proxies `/ords/` |
+| ORDS (standalone) | Java web server (embedded Jetty 12); maps the URL to a pool and to an APEX page or a REST handler, runs the database call, streams the answer. **Since 26.x it also carries the APEXlang compiler of APEX**, so ORDS ≥ APEX is a hard rule ([ords_architecture.md §1a](ords_architecture.md)) |
+| `ORDS_PUBLIC_USER` | **runtime / pool user**: the only user ORDS logs in with; owns nothing |
+| `APEX_PUBLIC_USER` | **PL/SQL gateway user** of APEX. ORDS switches to it for APEX pages with the proxy right (one database user may open a session as another one, [ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)). 26.2 creates it **without authentication**: it is reached only through the proxy right and needs no password (section 2a) |
+| `APEX_PUBLIC_ROUTER` | **new in 26.x**: minimally privileged account an ORDS REST module uses to resolve APEX **friendly URLs** (`/ords/r/<workspace>/<app>/<page>`); details and open points in section 2a |
+| `APEX_260200` | APEX engine and metadata of release 26.2. One schema per release: an upgrade creates a new one, the old one is dropped later |
 | `FLOWS_FILES` | uploaded files of APEX |
-| `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql` – serves the **static files** of workspaces / applications / plug-ins / themes through an APEX RESTful module; still required after a new 26.2 installation (`APEX_LISTENER` no longer exists, section 2a) |
+| `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql`. Serves the **static files** of workspaces / applications / plug-ins / themes through an APEX RESTful module; still required after a new 26.2 installation (`APEX_LISTENER` no longer exists, section 2a) |
 | `ORDS_METADATA` | the ORDS repository: REST definitions, security, OAuth clients (created / upgraded by `ords install`) |
 | REST-enabled schema | the owner of the data a REST module works on (`ords.enable_schema`) |
 
@@ -76,11 +82,11 @@ on the test host since 2026-10-23 (`12-APEX-Ords/01-` … `05-`, PDB on DB
 
 ## 2. ORDS – the key facts (details: [ords_architecture.md](ords_architecture.md))
 
-- **Two configuration levels:** files on the ORDS host (`ords_N/config/`: pool, wallet, settings) and the repository `ORDS_METADATA` in the PDB (REST modules, privileges, OAuth clients) – [§3](ords_architecture.md#3-two-levels-of-configuration--files-and-database).
-- **Never `DELETE` in `ORDS_METADATA` by hand** – 54 of its 56 foreign keys are `ON DELETE CASCADE` (live); export REST interfaces before every change and every ORDS upgrade.
-- **One pool user, many schemas:** ORDS logs in only as `ORDS_PUBLIC_USER` and switches per request with the **proxy right** into `APEX_PUBLIC_USER` (APEX) or a REST-enabled schema – [§5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas).
+- **Two configuration levels:** files on the ORDS host (`ords_N/config/`: pool, wallet, settings) and the repository `ORDS_METADATA` in the PDB (REST modules, privileges, OAuth clients), see [§3](ords_architecture.md#3-two-levels-of-configuration--files-and-database).
+- **Never `DELETE` in `ORDS_METADATA` by hand.** 54 of its 56 foreign keys are `ON DELETE CASCADE` (**confirmed (live)**, test host), so one deleted row takes the rows below it along. Export the REST interfaces before every change and every ORDS upgrade.
+- **One pool user, many schemas:** ORDS logs in only as `ORDS_PUBLIC_USER` and switches per request with the **proxy right** into `APEX_PUBLIC_USER` (APEX) or a REST-enabled schema, see [§5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas).
 - **APEX metadata is not in `ORDS_METADATA`:** applications, workspaces and session state live in `APEX_260200`; only the REST services of APEX workspaces are stored in `ORDS_METADATA`.
-- **APEXlang:** the compiler is inside `ords.war` – APEX, ORDS and SQLcl are patched as one set ([§1a](ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)).
+- **APEXlang:** the compiler is inside `ords.war`, so APEX, ORDS and SQLcl are patched as one set ([§1a](ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)).
 
 ---
 
@@ -94,17 +100,26 @@ Database Accounts", "Configuring the APEX_PUBLIC_USER Account",
 | Account | Older releases / old guides | APEX 26.2 |
 |---|---|---|
 | `APEX_PUBLIC_USER` | password set and account unlocked after the installation; ORDS connected **as** this user | "created with **no authentication** in a new installation"; a password is needed only if ORDS is configured to connect as `APEX_PUBLIC_USER` instead of `ORDS_PUBLIC_USER` |
-| `APEX_LISTENER` | created by `apex_rest_config.sql` (password prompt) | **gone** – not in the 26.2 account list; `apex_rest_config_core.sql` takes only a prefix and **one** password |
-| `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql` | still created by `apex_rest_config.sql` – **required after a new installation**: static files of workspaces, applications, plug-ins and themes are served by a RESTful module of APEX |
-| `APEX_PUBLIC_ROUTER` | – | **new**: resolves friendly URLs for an ORDS REST module; "on highly active systems may reach the maximum number of sessions allowed" (sessions per user / profile) |
+| `APEX_LISTENER` | created by `apex_rest_config.sql` (password prompt) | **gone**: not in the 26.2 account list; `apex_rest_config_core.sql` takes only a prefix and **one** password |
+| `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql` | still created by `apex_rest_config.sql`, **required after a new installation**: static files of workspaces, applications, plug-ins and themes are served by a RESTful module of APEX |
+| `APEX_PUBLIC_ROUTER` | did not exist | **new**: resolves friendly URLs for an ORDS REST module; "on highly active systems may reach the maximum number of sessions allowed" (sessions per user / profile) |
 | `APEX_260200`, `FLOWS_FILES` | release schema, files | unchanged (one schema per release; `FLOWS_FILES` always locked) |
 
 Consequences for this library ([`12-APEX-Ords/02-install-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/02-install-apex.sh)):
-- **No password and no unlock for `APEX_PUBLIC_USER`.** Our ORDS uses `ORDS_PUBLIC_USER` + proxy right ([ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)) – a passwordless gateway account cannot be used for a direct login. That is a smaller attack surface than the old "unlock with password".
+- **No password and no unlock for `APEX_PUBLIC_USER`.** Our ORDS uses `ORDS_PUBLIC_USER` + proxy right ([ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)). A gateway account without a password cannot be used for a direct login. That is a smaller attack surface than the old "unlock with password".
 - One password less: only `APEX_REST_PUBLIC_USER` (random, `apex_sec.conf.des3`).
-- `APEX_PUBLIC_ROUTER` gets the profile `APEX_USER` like the other runtime accounts. It is **no** proxy client of `ORDS_PUBLIC_USER` (**confirmed (live)**, `proxy_users` after `ords install`).
+- `APEX_PUBLIC_ROUTER` gets the profile `APEX_USER` like the other runtime accounts. It is **no** proxy client of `ORDS_PUBLIC_USER` (**confirmed (live)**, test host, `proxy_users` after `ords install`).
 - Old guides and scripts that unlock `APEX_PUBLIC_USER` or expect `APEX_LISTENER` are outdated for 26.2.
-- **ORDS setting recommended by the 26.2 guide:** `security.requestValidationFunction = ords_util.authorize_plsql_gateway` – only procedures allowed for the PL/SQL gateway can be called through `/ords/` (`12-APEX-Ords/README.md` §5.5).
+- **ORDS setting recommended by the 26.2 guide:** `security.requestValidationFunction = ords_util.authorize_plsql_gateway`. With it only procedures allowed for the PL/SQL gateway can be called through `/ords/` (`12-APEX-Ords/README.md` §5.5).
+
+### What is known about `APEX_PUBLIC_ROUTER`, and what is not
+
+- **documented:** the account resolves friendly URLs for an ORDS REST module (installation guide, "About APEX Database Accounts").
+- **confirmed (live)** 2026-12-08, production system of a customer (APEX 26.x): ORDS holds pool sessions with the database user `APEX_PUBLIC_ROUTER` (`v$session`: program "Oracle REST Data Services", machine = the ORDS host).
+- **confirmed (live)** 2026-10-23, test host: after a page call through a friendly URL, `v$sql` shows `wwv_flow.resolve_friendly_url` among the gateway calls (section 5).
+- **open:** which step of a friendly URL runs as `APEX_PUBLIC_ROUTER` and which as `APEX_PUBLIC_USER`. Both facts above were seen, but on two systems and not in one measurement. Closes with one page call on the test host and `select parsing_schema_name, sql_text from v$sql where sql_text like '%resolve_friendly_url%' or parsing_schema_name = 'APEX_PUBLIC_ROUTER';`.
+- **open:** how ORDS gets its session as `APEX_PUBLIC_ROUTER` when the account is no proxy client of the pool user. Closes with `select username, proxy_sessionid, authentication_type from v$session_connect_info` for such a session, and `select * from proxy_users where client = 'APEX_PUBLIC_ROUTER';`.
+- The APEX Builder is opened through a friendly URL. When the lookup of the REST module fails, the Builder does not start while applications called with `f?p=` still answer (**assumption** from one customer case of 2026-12-08, cause not proven).
 
 ---
 
@@ -118,53 +133,57 @@ ORDS logs in with exactly one password, the one of the pool user
 ```
 
 **The wallet protects nothing by itself.** `cwallet.sso` is an
-**auto-login** wallet – the same format as the SEPS wallet behind
-`sqlplus /@alias`. It is not encrypted with a password, only obfuscated:
-it has to open without any input, otherwise ORDS could not start after a
-reboot. Whoever can read the file can use it – and ORDS even prints the
-password in clear text:
+**auto-login** wallet, the same format as the wallet of the Secure External
+Password Store behind `sqlplus /@alias`. It is not encrypted with a password,
+only obfuscated: it has to open without any input, otherwise ORDS could not
+start after a reboot. Whoever can read the file can use it. ORDS even prints
+the password in clear text:
 
 ```bash
 ords --config <config> config get --secret db.password
 ```
 
 `ords config get --help` (ORDS 26.3.1, test host 2026-12-02): "Sensitive
-values will be replaced with: ******" – and `--secret` "Force the plain text
-of sensitive values to be shown" (**documented** by the CLI help; the call
-was deliberately not run). The command needs nothing but read access to the
-configuration directory – no database login, no ORDS admin user.
+values will be replaced with: ******", and for `--secret`: "Force the plain
+text of sensitive values to be shown" (**documented** by the CLI help; the
+call was deliberately not run). The command needs nothing but read access to
+the configuration directory. No database login, no ORDS admin user.
 
 **Why that password matters:** `ORDS_PUBLIC_USER` holds the proxy right into
 `APEX_PUBLIC_USER` and into **every REST-enabled schema**
 ([ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)).
 With the password, any Oracle client on any host that reaches the listener
-can open such a session – `sqlplus "ORDS_PUBLIC_USER[HR]/<pw>@<db>"` – with
-all privileges of that schema, past ORDS, past Nginx and past every REST
+can open such a session with `sqlplus "ORDS_PUBLIC_USER[HR]/<pw>@<db>"`. It
+has all privileges of that schema, past ORDS, past Nginx and past every REST
 privilege.
 
 This is not a bug of ORDS: every service that starts unattended keeps its
 secret readable for its own OS user (WebLogic `boot.properties` +
 `SerializedSystemIni.dat`, the Node Manager wallet, this library's `.des3`
-files). The protection is the **file permission** – and who can log in to
+files). The protection is the **file permission**, and who can log in to
 the application server.
 
 ### How to protect it
 
 | Layer | Rule | Check |
 |---|---|---|
-| Directory | the **configuration directory** is `700`, owner = the OS user ORDS runs as (`oracle` for standalone, `tomcat` in a Tomcat deployment) | Linux: `namei -l <config>/databases/default/wallet/cwallet.sso` – some directory in the path must deny "other" |
-| File | the file itself is created `644` – on the test host (**confirmed (live)** 2026-12-02) it is protected **only** by the `700` of `config/` ([`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) sets it). Copying the directory (upgrade, new config next to the old one) keeps that only with `cp -a` and a `700` target | `ls -ld <config>` after every copy |
-| Tomcat setups | a config directory created by hand with umask 022 is `755` – **then every local user can read the pool password** (typical for `ords.war` in Tomcat, `-Dconfig.url=…`) | `chown -R tomcat:tomcat <config> && chmod 700 <config>` |
+| Directory | the **configuration directory** is `700`, owner = the OS user ORDS runs as (`oracle` for standalone, `tomcat` in a Tomcat deployment) | Linux: `namei -l <config>/databases/default/wallet/cwallet.sso`: some directory in the path must deny "other" |
+| File | the file itself is created `644`. On the test host (**confirmed (live)** 2026-12-02) it is protected **only** by the `700` of `config/` ([`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) sets it). Copying the directory (upgrade, new config next to the old one) keeps that only with `cp -a` and a `700` target | `ls -ld <config>` after every copy |
+| Tomcat setups | a config directory created by hand with umask 022 is `755`: **then every local user can read the pool password** (typical for `ords.war` in Tomcat, `-Dconfig.url=...`) | `chown -R tomcat:tomcat <config> && chmod 700 <config>` |
 | Windows | the ACL of the config directory (e.g. `C:\srv\ords`) must not grant `BUILTIN\Users` / `Authenticated Users` read; only the service account (Tomcat `LocalService` / NSSM account), administrators and SYSTEM | `icacls <config>` |
-| Backups | every copy of the config directory carries the wallet – backup files `600`, outside the config directory ([`backup_config.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/backup_config.sh) category `ords` does this) | `ls -l` of the backup place |
+| Backups | every copy of the config directory carries the wallet: backup files `600`, outside the config directory ([`backup_config.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/backup_config.sh) category `ords` does this) | `ls -l` of the backup place |
 | Database | the pool user may log in from the application server only: `tcp.invited_nodes` in the `sqlnet.ora` of the database, a logon trigger or the firewall; watch the logon hosts with Unified Audit | `select userhost, count(*) from unified_audit_trail where dbusername = 'ORDS_PUBLIC_USER' and action_name = 'LOGON' group by userhost;` |
-| Blast radius | REST-enable only the schemas that need it, never a highly privileged one – the proxy list is the list of what the password opens | `select client from proxy_users where proxy = 'ORDS_PUBLIC_USER';` |
+| Blast radius | REST-enable only the schemas that need it, never a highly privileged one. The proxy list is the list of what the password opens | `select client from proxy_users where proxy = 'ORDS_PUBLIC_USER';` |
 
 If the password may have been read (wrong permissions found): set a new one
-in the database (`alter user ORDS_PUBLIC_USER identified by …`) and in the
-wallet (`ords --config <config> config --db-pool default secret db.password`
-– asks at the prompt, or `--password-stdin`; never on the command line),
-then restart ORDS.
+in the database (`alter user ORDS_PUBLIC_USER identified by ...`) and in the
+wallet (`ords --config <config> config --db-pool default secret db.password`,
+which asks at the prompt, or `--password-stdin`; never on the command line),
+then restart ORDS. Check: `curl -s -o /dev/null -w '%{http_code}\n'
+http://127.0.0.1:8081/ords/` answers 200 or 302 again, and the ORDS log shows
+no ORA-01017. Way back: there is none for the old password, which is the
+point of the change; if ORDS does not connect, set the wallet secret again to
+the password given in the database.
 
 A collector / analysis check of these permissions and of the open REST
 interfaces is an open item in the
@@ -182,21 +201,23 @@ directory, `standalone.binds` pitfall) and §5 (proxy right, live
 
 ## 5. An APEX page request
 
-1. Browser → Nginx `/ords/r/<app>/<page>` → ORDS `127.0.0.1:8081`.
+1. The browser calls Nginx with `/ords/r/<app>/<page>`, Nginx passes the request to ORDS on `127.0.0.1:8081`.
 2. ORDS picks the pool (`default`), takes a connection, opens the proxy
-   session `APEX_PUBLIC_USER` and hands over the CGI variables
-   (`owa.init_cgi_env`); friendly URLs are resolved with
-   `wwv_flow.resolve_friendly_url` (**confirmed (live)**, `v$sql`).
+   session `APEX_PUBLIC_USER` and hands over the CGI variables (request
+   method, headers, client address) with `owa.init_cgi_env`. Friendly URLs
+   are resolved with `wwv_flow.resolve_friendly_url` (**confirmed (live)**
+   2026-10-23, `v$sql`). The part of the account `APEX_PUBLIC_ROUTER` in this
+   step is **open** (section 2a).
 3. The APEX engine (`APEX_260200`) checks the APEX session (cookie +
    `session` in the URL), runs the page process / render PL/SQL of the
    application's parsing schema, writes the HTML via the PL/SQL web toolkit
-   (`htp`) – ORDS streams it back.
-4. CSS / JavaScript come from `/i/` – Nginx serves them from `/srv/apex/apex_1`
+   (`htp`). ORDS streams it back.
+4. CSS / JavaScript come from `/i/`. Nginx serves them from `/srv/apex/apex_1`
    without touching ORDS or the DB. The APEX instance parameter
    `IMAGE_PREFIX` (`/i/`) must match the Nginx location.
 5. The client IP the application sees (`owa_util.get_cgi_env('REMOTE_ADDR')`,
-   APEX activity log) comes from `X-Forwarded-For` – Nginx must **overwrite**
-   it with `$remote_addr`, or the address is wrong and forgeable (customer
+   APEX activity log) comes from `X-Forwarded-For`. Nginx must **overwrite**
+   it with `$remote_addr`, or the address is wrong and can be forged (customer
    finding, see 12-APEX-Ords §5.7).
 
 ---
@@ -204,11 +225,11 @@ directory, `standalone.binds` pitfall) and §5 (proxy right, live
 ## 5a. From `f?p=` to SQL in the application schema
 
 The classic URL `https://<host>/ords/f?p=<app>:<page>:<session>` calls a
-**procedure named `F`** through the PL/SQL gateway – `p` is its first
+**procedure named `F`** through the PL/SQL gateway, and `p` is its first
 parameter. How the SQL of the application then runs in the application's
 **parsing schema**, not in the APEX schema, can be read from the clear-text
 package specifications, `dba_dependencies`, `accessible by` clauses and
-grants – no unwrapping needed (**confirmed (live)** 2026-10-23, APEX 26.2):
+grants. No unwrapping is needed (**confirmed (live)** 2026-10-23, APEX 26.2):
 
 ```
 /ords/f?p=100:1:<session>
@@ -228,33 +249,34 @@ grants – no unwrapping needed (**confirmed (live)** 2026-10-23, APEX 26.2):
 ```
 
 - **Why APEX needs an object in SYS:** `DBMS_SYS_SQL` ("parse as another
-  user") has **no grant at all** on the test host – only SYS can call it.
-  So `apexins` creates a SYS-owned wrapper and locks it down with
+  user") has **no grant at all** on the test host: only SYS can call it.
+  So `apexins` (the install script `apexins.sql` of APEX) creates a SYS-owned
+  wrapper and locks it down with
   `accessible by` to four APEX packages. That wrapper is the one place
   where APEX "switches" into the application schema.
 - **One wrapper per release:** the package carries the APEX schema name
   (`WWV_DBMS_SQL_APEX_260200`), so an old and a new release can live side by
-  side during an upgrade – each engine calls its own wrapper.
+  side during an upgrade. Each engine calls its own wrapper.
 - The same wrapper also holds `kill_session`, `fetch_credential_info` (web
   credentials) and, on DB 21+, `create_mle_context_as_user` (JavaScript /
   MLE in the parsing schema).
-- The bodies of `F`, `WWV_FLOW` and the SYS wrappers are **wrapped** – the
-  order of calls *inside* them is an **assumption** taken from the
-  dependencies. **Confirmed (live)** with ORDS running (sign-in page,
+- The bodies of `F`, `WWV_FLOW` and the SYS wrappers are **wrapped**
+  (obfuscated by Oracle, not readable). The order of calls *inside* them is
+  an **assumption** taken from the dependencies. **Confirmed (live)** with ORDS running (sign-in page,
   `v$sql`): the gateway calls run as `APEX_PUBLIC_USER`
   (`owa.init_cgi_env`, `wwv_flow.resolve_friendly_url`, `htp` buffer), the
   engine SQL as `APEX_260200` (499 statements).
-- **Own application – confirmed (live)** 2026-10-23: workspace `GPI` with
+- **Own application, confirmed (live)** 2026-10-23: workspace `GPI` with
   parsing schema `GPIDEV`, app 100 (`/ords/r/gpi/ihateweblogic/home`). After
   the login, `v$sql` shows the page processes of the app's login page
-  parsed **as `GPIDEV`** – e.g. `begin :P9999_USERNAME :=
-  apex_authentication.get_login_username_cookie; …` and the call of
+  parsed **as `GPIDEV`**, for example `begin :P9999_USERNAME :=
+  apex_authentication.get_login_username_cookie; ...` and the call of
   `APEX_AUTHENTICATION.LOGIN` with `:P9999_USERNAME` / `:P9999_PASSWORD`
   binds. The application code runs with the name resolution and privileges
-  of its parsing schema, the engine around it as `APEX_260200` – exactly the
+  of its parsing schema, the engine around it as `APEX_260200`. That is the
   switch of the chain above.
 - **Wrapped code:** the 10g+ wrap format is only encoded and compressed,
-  tools exist to decode it – but the Oracle license forbids reverse
+  tools exist to decode it. But the Oracle license forbids reverse
   engineering, and decoded Oracle code never belongs into this repository.
   Everything on this page comes from clear specs, the dictionary and the
   install scripts of the zip.
@@ -270,13 +292,13 @@ grants – no unwrapping needed (**confirmed (live)** 2026-10-23, APEX 26.2):
 |---|---|---|---|
 | `WWV_DBMS_SQL_APEX_260200` | SYS | **yes** | parse as the application schema (section 5a), kill session, credentials |
 | `WWV_UTIL_APEX_260200` | SYS | **yes** | utility functions of the engine |
-| `WWV_FLOW_KEY`, `WWV_FLOW_VAL` + library `WWV_FLOW_VAL_LIB`, procedure `VALIDATE_APEX` | SYS | no – **shared** | key handling / validation, registry validation |
-| context `APEX$SESSION` | SYS | no – shared | session context of the engine |
-| public synonyms `F`, `WWV_FLOW`, `APEX_UTIL`, … | PUBLIC | point to the current release | URL entry and API names |
-| users `FLOWS_FILES`, `APEX_PUBLIC_USER`, `APEX_REST_PUBLIC_USER`, `APEX_PUBLIC_ROUTER`, roles `APEX_ADMINISTRATOR_ROLE` … | – | no – shared | files, gateway / REST / router accounts |
-| proxy right `APEX_REST_PUBLIC_USER` → `APEX_PUBLIC_USER` | – | – | created by `apex_rest_config.sql` (seen in `proxy_users` before ORDS was installed) |
+| `WWV_FLOW_KEY`, `WWV_FLOW_VAL` + library `WWV_FLOW_VAL_LIB`, procedure `VALIDATE_APEX` | SYS | no, **shared** | key handling / validation, registry validation |
+| context `APEX$SESSION` | SYS | no, shared | session context of the engine |
+| public synonyms `F`, `WWV_FLOW`, `APEX_UTIL`, ... | PUBLIC | point to the current release | URL entry and API names |
+| users `FLOWS_FILES`, `APEX_PUBLIC_USER`, `APEX_REST_PUBLIC_USER`, `APEX_PUBLIC_ROUTER`, roles `APEX_ADMINISTRATOR_ROLE` ... | not owned by a schema | no, shared | files, gateway / REST / router accounts |
+| proxy right `APEX_REST_PUBLIC_USER` -> `APEX_PUBLIC_USER` | not owned by a schema | does not apply | created by `apex_rest_config.sql` (seen in `proxy_users` before ORDS was installed) |
 
-All APEX users and the SYS objects are **`oracle_maintained = Y`** – they
+All APEX users and the SYS objects are **`oracle_maintained = Y`**. They
 are created under `_ORACLE_SCRIPT=true`, like Oracle's own schemas.
 
 ### Remove a release only with the remove script of the same release
@@ -285,12 +307,13 @@ What `apxremov.sql` of the 26.2 zip does (read 2026-10-23, **documented** by
 the script itself):
 
 1. `core/scripts/set_appun.sql` contains a **hard-coded** `define APPUN =
-   'APEX_260200'` – the remove script of a zip knows only **its own** release
+   'APEX_260200'`. The remove script of a zip knows only **its own** release
    schema and its own SYS wrappers (`drop package WWV_DBMS_SQL_^APPUN`,
-   `WWV_UTIL_^APPUN`). The 26.2 script cannot remove an APEX 24.2 schema –
-   it would aim at `APEX_260200`.
-2. It switches on `_ORACLE_SCRIPT=true` – needed because the objects are
-   Oracle-maintained; a plain `DROP USER` by the DBA is not the intended way.
+   `WWV_UTIL_^APPUN`). The 26.2 script cannot remove an APEX 24.2 schema: it
+   would aim at `APEX_260200`.
+2. It switches on `_ORACLE_SCRIPT=true`. That is needed because the objects
+   are Oracle-maintained; a plain `DROP USER` by the DBA is not the intended
+   way.
 3. Besides `drop user APEX_260200 cascade` it cleans what a `DROP USER`
    leaves behind: the public synonyms of the release
    (`wwv_flow_upgrade.drop_public_synonyms`), the release's objects in
@@ -299,29 +322,34 @@ the script itself):
    and the entry in `SYS.KU_NOEXP_TAB`.
 4. **Shared objects only when it is the last release:**
    `set_ufrom_and_upgrade.sql` looks for an **older** APEX schema
-   (`APEX_xxxxxx < APPUN` that owns `WWV_FLOWS`). Found → `UPGRADE = 2` →
-   the shared users, roles, context and `WWV_FLOW_KEY` / `WWV_FLOW_VAL` stay
-   (the older release still needs them). Not found → `UPGRADE = 1` → they
-   are dropped too, **including `FLOWS_FILES` with all uploaded files**.
+   (`APEX_xxxxxx < APPUN` that owns `WWV_FLOWS`). When it finds one it sets
+   `UPGRADE = 2`, and the shared users, roles, context and `WWV_FLOW_KEY` /
+   `WWV_FLOW_VAL` stay (the older release still needs them). When it finds
+   none it sets `UPGRADE = 1`, and they are dropped too, **including
+   `FLOWS_FILES` with all uploaded files**.
 
 Consequences:
-- **Roll back a failed upgrade:** run `apxremov.sql` of the **new** release –
-  it removes only the new schema and its wrappers and keeps the shared
-  objects for the old release (then point the image link back).
+- **Roll back a failed upgrade:** run `apxremov.sql` of the **new** release.
+  It removes only the new schema and its wrappers and keeps the shared
+  objects for the old release (then point the image link back). Check:
+  `select version, schema, status from dba_registry where comp_id = 'APEX';`
+  names the old release again.
 - **Drop the old schema after a successful upgrade** (`APEX_240200` next to
-  `APEX_260200`): its own `apxremov` would find no older schema → `UPGRADE =
-  1` → would drop the shared objects that the **new** release uses.
-  Instead: the documented "remove prior installation" steps – `drop user
+  `APEX_260200`): its own `apxremov` would find no older schema, set
+  `UPGRADE = 1` and drop the shared objects that the **new** release uses.
+  Instead take the documented "remove prior installation" steps: `drop user
   APEX_240200 cascade` plus the two SYS packages of **that** release
-  (`WWV_DBMS_SQL_APEX_240200`, `WWV_UTIL_APEX_240200`). **Assumption** from
-  the 26.2 scripts – check the remove section of the 26.2 installation guide
-  and the old zip before the first real clean-up.
+  (`WWV_DBMS_SQL_APEX_240200`, `WWV_UTIL_APEX_240200`). This is an
+  **assumption** from the 26.2 scripts. Check the remove section of the 26.2
+  installation guide and the old zip before the first real clean-up. There is
+  no way back after the drop except a restore of the PDB, so take a backup or
+  a restore point first.
 - **Remove APEX completely:** `apxremov.sql` of the installed release, with
   `FLOWS_FILES` / application exports saved first.
 
 ### Why APEX does not move with a Data Pump schema export
 
-- `SYS.KU_NOEXP_TAB` – Data Pump's list of schemas **never exported** –
+- `SYS.KU_NOEXP_TAB`, Data Pump's list of schemas **never exported**,
   contains `APEX_260200`, `FLOWS_FILES`, `APEX_PUBLIC_USER`,
   `APEX_REST_PUBLIC_USER`, `APEX_PUBLIC_ROUTER` and every older APEX / FLOWS
   schema name (**confirmed (live)** 2026-10-23). A schema or full export
@@ -329,13 +357,13 @@ Consequences:
 - Even a forced copy would be incomplete: the SYS wrappers, the shared SYS
   packages, the context and the public synonyms live outside the schema.
 - **What works:**
-  - the whole PDB (unplug / plug, clone, RMAN) – the APEX instance moves
+  - the whole PDB (unplug / plug, clone, RMAN): the APEX instance moves
     with everything;
   - a new APEX installation in the target (same release) plus the
     applications / workspaces exported with SQLcl `apex export` and imported
-    again – the application schemas themselves move with Data Pump as usual.
+    again. The application schemas themselves move with Data Pump as usual.
 - For [clone_golden_image.md](clone_golden_image.md): APEX belongs to the
-  database side – it moves with the PDB, never with a schema export.
+  database side. It moves with the PDB, never with a schema export.
 
 ---
 
@@ -356,11 +384,11 @@ ORDS 25.3), and the REST call inside an APEX session
 | Topic | Rule |
 |---|---|
 | Ports / clone | ORDS on `127.0.0.1` only, Nginx is the one door ([clone_golden_image.md](clone_golden_image.md)) |
-| Oracle Net | pool via TNS alias from `TNS_ADMIN` – the same directory as Forms / Reports |
+| Oracle Net | pool via TNS alias from `TNS_ADMIN`, the same directory as Forms / Reports |
 | Java | `JDK_HOME` (Oracle JDK 21; ORDS 26.3 supports 17, 21, 25) |
 | Versions | ORDS ≥ APEX **and** the APEXlang compiler in `ords.war` ≥ APEX (APEX 26.2 needs ORDS 26.3.0 + SQLcl 26.3.0); one APEX schema per release (`APEX_260200`); images per version / patch level in `/srv/apex/APEX_<ver>[_p<nr>]` |
-| Downloads | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh) (OTN "latest" ZIPs, APEX patch via getMOSPatch platform `2000P` Generic – confirmed live 2026-10-23) |
-| Database users | `ORDS_PUBLIC_USER`, `APEX_PUBLIC_USER`, `APEX_REST_PUBLIC_USER`, `APEX_PUBLIC_ROUTER` → profile **`APEX_USER`** (no expiry / lock-out, [`12-APEX-Ords/apex_user_profile.sql`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/apex_user_profile.sql), like `RCU_USER` in [rcu_middleware_architecture.md](rcu_middleware_architecture.md) §6.1) – `APEX_REST_PUBLIC_USER` would have expired after 180 days (live) |
+| Downloads | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh) (OTN "latest" ZIPs, APEX patch via getMOSPatch platform `2000P` Generic, **confirmed (live)** 2026-10-23) |
+| Database users | `ORDS_PUBLIC_USER`, `APEX_PUBLIC_USER`, `APEX_REST_PUBLIC_USER`, `APEX_PUBLIC_ROUTER` -> profile **`APEX_USER`** (no expiry / lock-out, [`12-APEX-Ords/apex_user_profile.sql`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/apex_user_profile.sql), like `RCU_USER` in [rcu_middleware_architecture.md](rcu_middleware_architecture.md) §6.1). `APEX_REST_PUBLIC_USER` would have expired after 180 days (**confirmed (live)**, test host) |
 | Scripts | `12-APEX-Ords/01-` prepare DB, `02-` install APEX, `03-` patch APEX, `04-` install ORDS, `05-` Nginx, `06-` patch ORDS |
 
 ---
@@ -369,53 +397,54 @@ ORDS 25.3), and the REST call inside an APEX session
 
 | Year | Step |
 |---|---|
-| 1990s | Oracle Web Server / Web Application Server with the PL/SQL cartridge, then **mod_plsql** in Oracle HTTP Server – the PL/SQL web toolkit (`htp`, `owa_util`) that APEX still uses |
-| 2004 | **HTML DB** 1.5 (internal project "Flows" / "Marvel") – the origin of `FLOWS_FILES` and `wwv_flow` |
+| 1990s | Oracle Web Server / Web Application Server with the PL/SQL cartridge, then **mod_plsql** in Oracle HTTP Server: the PL/SQL web toolkit (`htp`, `owa_util`) that APEX still uses |
+| 2004 | **HTML DB** 1.5 (internal project "Flows" / "Marvel"), the origin of `FLOWS_FILES` and `wwv_flow` |
 | 2006 | renamed **Oracle Application Express** (APEX 2.1); access through mod_plsql or the Embedded PL/SQL Gateway (EPG, 11g) |
-| 2010 – 2014 | APEX Listener → **ORDS** (history: [ords_architecture.md §10](ords_architecture.md#10-history-short)) |
+| 2010 to 2014 | APEX Listener becomes **ORDS** (history: [ords_architecture.md §10](ords_architecture.md#10-history-short)) |
 | 2018 | year-based versions (APEX 18.1) |
-| 2026 | APEX 26.x: **APEXlang** – compiled by ORDS / SQLcl, so APEX 26.2 needs ORDS 26.3; friendly-URL account `APEX_PUBLIC_ROUTER`; `APEX_LISTENER` gone |
+| 2026 | APEX 26.x: **APEXlang**, compiled by ORDS / SQLcl, so APEX 26.2 needs ORDS 26.3; friendly-URL account `APEX_PUBLIC_ROUTER`; `APEX_LISTENER` gone |
 
 The history rows are background from the author's experience and Oracle's
-release notes (**documented** only where a source of section 9 says so –
-the dates before 2018 are **assumption** to the year).
+release notes (**documented** only where a source of section 9 says so;
+the dates before 2018 are an **assumption** to the year).
 
 ---
 
 ## 9. Sources
 
-All checked 2026-10-23 (HTTP 200, title matches):
+All checked 2026-10-23 (HTTP 200, title matches). The statements of
+2026-12-08 in section 2a come from a live system, not from a new source:
 
-- Oracle APEX Release 26.2 – documentation library –
+- Oracle APEX Release 26.2, documentation library:
   <https://docs.oracle.com/en/database/oracle/apex/26.2/>
-- Oracle APEX 26.2 Installation Guide –
+- Oracle APEX 26.2 Installation Guide:
   <https://docs.oracle.com/en/database/oracle/apex/26.2/htmig/>
-- APEX 26.2 Installation Guide – About APEX Database Accounts –
+- APEX 26.2 Installation Guide, About APEX Database Accounts:
   <https://docs.oracle.com/en/database/oracle/apex/26.2/htmig/about-apex-database-accounts.html>
-- APEX 26.2 Installation Guide – Downloading and Installing APEX
-  (APEX_PUBLIC_USER without authentication, APEX_PUBLIC_ROUTER) –
+- APEX 26.2 Installation Guide, Downloading and Installing APEX
+  (APEX_PUBLIC_USER without authentication, APEX_PUBLIC_ROUTER):
   <https://docs.oracle.com/en/database/oracle/apex/26.2/htmig/downloading-installing-apex.html>
-- APEX 26.2 Installation Guide – Configuring Oracle REST Data Services
-  (`apex_rest_config.sql` for static files, `requestValidationFunction`) –
+- APEX 26.2 Installation Guide, Configuring Oracle REST Data Services
+  (`apex_rest_config.sql` for static files, `requestValidationFunction`):
   <https://docs.oracle.com/en/database/oracle/apex/26.2/htmig/configuring-ords.html>
-- Oracle APEX 26.2 Administration Guide –
+- Oracle APEX 26.2 Administration Guide:
   <https://docs.oracle.com/en/database/oracle/apex/26.2/aeadm/>
-- Oracle REST Data Services 26.3 – Get Started –
+- Oracle REST Data Services 26.3, Get Started:
   <https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/26.3/>
-- ORDS 26.3 Installation and Configuration Guide –
+- ORDS 26.3 Installation and Configuration Guide:
   <https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/26.3/ordig/>
-- ORDS 26.3 Developer's Guide (REST modules, privileges, OAuth) –
+- ORDS 26.3 Developer's Guide (REST modules, privileges, OAuth):
   <https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/26.3/orddg/>
-- ORDS 21.3 – Creating Customer Managed Oracle REST Data Services User (proxy
-  grants, `GRANT CONNECT THROUGH`, warning without a gateway user) –
+- ORDS 21.3, Creating Customer Managed Oracle REST Data Services User (proxy
+  grants, `GRANT CONNECT THROUGH`, warning without a gateway user):
   <https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/21.3/aelig/creating-customer-managed-ords-user-role-autonomous-database.html>
-- Oracle APEX Downloads (26.2, patch set bundles) –
+- Oracle APEX Downloads (26.2, patch set bundles):
   <https://www.oracle.com/tools/downloads/apex-downloads.html>
-- ORDS Download (26.3, supported Java) –
+- ORDS Download (26.3, supported Java):
   <https://www.oracle.com/database/sqldeveloper/technologies/db-actions/download/>
-- Gunther Pipperr – APEX 26 / ORDS 26: OAuth2 client credentials and the APEX
-  session in REST calls –
+- Gunther Pipperr, APEX 26 / ORDS 26: OAuth2 client credentials and the APEX
+  session in REST calls:
   <https://pipperr.de/dokuwiki/doku.php?id=prog:oracle_apex_26_ords_26_oauth_apex_session>
-- Gunther Pipperr – APEX 26.1 with ORDS 26.1 standalone and Nginx on OL9 –
+- Gunther Pipperr, APEX 26.1 with ORDS 26.1 standalone and Nginx on OL9:
   <https://pipperr.de/dokuwiki/doku.php?id=prog:oracle_apex_26_1_ords_standalone_nginx_ol9>
-- MOS Doc ID 2770463.1 (ORDS 503, pool user not authorized to proxy) – title only.
+- MOS Doc ID 2770463.1 (ORDS 503, pool user not authorized to proxy): title only, the note was not read.
