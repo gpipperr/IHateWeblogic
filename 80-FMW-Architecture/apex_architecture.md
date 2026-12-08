@@ -599,9 +599,9 @@ location = /ords/ {
   landing page away or only changes the redirect was not tested.
 - The files of the landing page do not come from the APEX image directory
   `/i/`. They are inside `ords.war`, in archives of their own
-  (**confirmed (code)**, file list of `ords.war` 26.3.0 on the test host,
-  2026-12-08): `ords-landing-page` (29 files), `ords-static-shared-libs`
-  (224 files, 135 of them JavaScript), `ords-common-ui` (489 files, 246
+  (**confirmed (code)**, file list of `ords.war` 26.3.2, 2026-12-08):
+  `ords-landing-page` (14 files), `ords-static-shared-libs`
+  (184 files, 135 of them JavaScript), `ords-common-ui` (355 files, 246
   JavaScript), `ords-jet-resources`, and for SQL Developer Web
   `ords-sdw-client` (57 MB). That makes ORDS runnable without APEX, and it
   means: script libraries that nobody copied to the web server are served

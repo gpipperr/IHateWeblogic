@@ -431,7 +431,7 @@ begin apex_instance_admin.set_parameter('ALLOW_SQL_DEVELOPER_WEB', 'N'); commit;
 |---|---|---|
 | ORDS REST service (2017, ORDS 3.0) | the `ORDS.*` calls and source types (section 1) | `java -jar ords.war map-url --type base-path …` – **gone**; the 26.3 CLI has `install`, `config`, `serve`, `pool`, `migrate` (for configurations "from release 21.4.x and earlier"), `uninstall`, `extract` (**confirmed (live)**) |
 | PL/SQL gateway as mod_plsql replacement with APEX (2021, ORDS 21.2) | the pool settings `security.requestAuthenticationFunction` and `misc.defaultPage` (both pool-level, `misc.defaultPage` default `landing` – **confirmed (live)**) | `java -jar ords.war setup`, `conf/<pool>.xml`, `url-mapping.xml` – **gone**, configuration now in `databases/<pool>/pool.xml` + `global/settings.xml`; `security.requestValidationFunction = wwv_flow_epg_include_modules.authorize` – for APEX 26.2 the guide recommends `ords_util.authorize_plsql_gateway` ([apex_architecture.md §2a](apex_architecture.md#2a-apex-database-accounts-in-262--what-changed)); how a pool is mapped to a URL path in 26.x – **to verify** |
-| ORDS Instance API (2023, ORDS 22.4) | `ords --config <config> config set --global instance.api.enabled true` (global setting, default `false` – **confirmed (live)**); `ords config user add <name> <roles>` (now with `--password-stdin`) | role names ("System Administrator" …) and endpoints `/ords/_/instance-api/stable/status`, `…/database-pools-cache/`, `…/metadata-catalog/` – from ORDS 22.4, **not re-checked** for 26.3 |
+| ORDS Instance API (2023, ORDS 22.4) | everything: the switch `instance.api.enabled`, the role `System Administrator` and the calls `status`, `database-pools-cache/`, `metadata-catalog/` below `/ords/_/instance-api/stable/` answer in 26.3.1 as in the article (**confirmed (live)** 2026-12-08, [ords_monitoring.md](ords_monitoring.md)) | the two other roles of the article are not needed; `config user add` has `--password-stdin` |
 | PowerShell `Invoke-RestMethod` / `Invoke-WebRequest` (2018) | independent of the ORDS version | examples use `http://` – use HTTPS and `-Headers @{ Authorization = "Bearer $token" }` |
 | OAuth2 + APEX session (2026, ORDS 26.1) | everything – summarised in [ords_architecture.md §7.1 / §7.2](ords_architecture.md#7-rest-services-and-their-security) | the helper's `curl -k` – never in production |
 
@@ -523,8 +523,7 @@ collector and the ORDS / APEX analysis report is an open item in the
 - Versioning of REST APIs (module base path `/v1/`, `/v2/`).
 - Monitoring of REST calls (access log of the web tier, ORDS log, `401` /
   `403` rates).
-- The open points of section 3: pool-to-URL mapping in 26.x, Instance API
-  roles / endpoints.
+- The open point of section 3: pool-to-URL mapping in 26.x.
 - Which Database Actions tools (Performance Hub, SQL monitoring) use the
   Database API endpoints – not checked one by one; the API is required for
   Database Actions as a whole anyway (section 3.1a).

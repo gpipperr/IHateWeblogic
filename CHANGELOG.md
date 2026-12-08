@@ -10,6 +10,17 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-08
 
+- **ORDS monitoring with the Instance API** – new page
+  [80-FMW-Architecture/ords_monitoring.md](80-FMW-Architecture/ords_monitoring.md): the calls of
+  the author's article of 2023 still answer in ORDS 26.3.1 (measured on a second ORDS process on
+  a copy of the configuration): switch, account, the four calls, the values to watch, and that
+  the role `System Administrator` opens more than the API. The access token found in the code
+  did not work in the test and is marked open.
+- **ORDS and APEX from outside** – [apex_architecture.md](80-FMW-Architecture/apex_architecture.md)
+  §2a (friendly URLs are a REST call through `APEX_PUBLIC_ROUTER`, measured) and §5c (entry
+  paths, APEX version without a login), [ords_architecture.md](80-FMW-Architecture/ords_architecture.md)
+  §6.2 (the path `/_/` is ORDS itself, which URLs to decide on).
+
 - **One rule file for the documentation** – [80-FMW-Architecture/documentation_style.md](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/documentation_style.md):
   who reads a page, voice and word register, evidence markers, consistency, procedures with
   check and way back, typography (no dash as a pause, arrows only in tables and code), the

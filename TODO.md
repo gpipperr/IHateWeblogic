@@ -462,6 +462,13 @@ WebLogic-deployed ORDS at a customer; verify
 
 ## Monitoring (phase 9)
 
+- [ ] **ORDS Instance API in the checks** (2026-12-08, facts in
+  [ords_monitoring.md](80-FMW-Architecture/ords_monitoring.md)): a read-only check script
+  (status + pools, login from a `600` file) and the pool values as a tile in `11-wlsmon`;
+  before that close the open points of the page: why the access token
+  (`instance.api.token` / `instance.api.header`) answers 401, which other paths the role
+  `System Administrator` opens, whether the switch needs a restart, limits under load.
+
 - [ ] **Nginx on Windows – first run on a real Windows server** (written 2026-12-07, tested with `pwsh` on
   Linux only): `rotate_logs_nginx.ps1` (the "same account" stop, the real `nginx -s reopen`, the task from
   [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) as SYSTEM and as a named account) and the collector
