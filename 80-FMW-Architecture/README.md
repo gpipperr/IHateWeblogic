@@ -22,6 +22,9 @@ Every statement is marked by how it is backed:
 | **assumption** | plausible, not verified – to be checked; also a conclusion we draw from a source that does not say it itself |
 | **open** | not known yet – written with what is needed to close it (a command, a test, a source) |
 
+How the pages of this repository are written (reader, tone, evidence, procedures,
+typography): [documentation_style.md](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/documentation_style.md).
+
 ## Documents
 
 | Document | Topic |

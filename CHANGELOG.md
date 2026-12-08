@@ -8,6 +8,15 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-08
+
+- **One rule file for the documentation** – [80-FMW-Architecture/documentation_style.md](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/documentation_style.md):
+  who reads a page, voice and word register, evidence markers, consistency, procedures with
+  check and way back, typography (no dash as a pause, arrows only in tables and code), the
+  questions before a page is done. It merges the rules of the page review of 2026-12-07 with
+  the author's writing style for his articles. Linked from the folder README, not published
+  on GitHub Pages; pages written before 2026-12-07 are reviewed after the current patch cycle.
+
 ## 2026-12-07
 
 - **Scope stated: 14c is the target of the automation, 12c is analysed** –

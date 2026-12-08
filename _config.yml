@@ -24,5 +24,6 @@ plugins:
   - jekyll-redirect-from
 exclude:
   - TODO.md
+  - 80-FMW-Architecture/documentation_style.md
   - tools/
 
