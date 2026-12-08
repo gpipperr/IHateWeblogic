@@ -16,13 +16,17 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   link switch; ORDS stays stopped when `ords install` fails; after the start the APEX sign-in
   page is called through a friendly URL and `APEX_PUBLIC_ROUTER` is checked (REST-enabled, proxy
   client). [12-APEX-Ords/README.md](12-APEX-Ords/README.md) §6 now describes the script. The
-  pieces were tested one by one, a full `--apply` run with them is still to do.
+  pieces were tested one by one first; the full `--apply` run followed the same day on the test
+  host, ORDS 26.3.1.303.1615 to 26.3.2.329.1616, 12 OK and no FAIL. `--rollback` and the branch
+  after a failed `ords install` were not run.
 - **ORDS monitoring with the Instance API** – new page
   [80-FMW-Architecture/ords_monitoring.md](80-FMW-Architecture/ords_monitoring.md): the calls of
   the author's article of 2023 still answer in ORDS 26.3.1 (measured on a second ORDS process on
   a copy of the configuration): switch, account, the four calls, the values to watch, and that
   the role `System Administrator` opens more than the API. The access token found in the code
-  did not work in the test and is marked open.
+  did not work in the test and is marked open. Measured again on ORDS 26.3.2 after the upgrade:
+  same answers; the switch needs a restart, the credentials file follows the umask (`chmod 600`
+  added as a step), the way back was run.
 - **ORDS and APEX from outside** – [apex_architecture.md](80-FMW-Architecture/apex_architecture.md)
   §2a (friendly URLs are a REST call through `APEX_PUBLIC_ROUTER`, measured) and §5c (entry
   paths, APEX version without a login), [ords_architecture.md](80-FMW-Architecture/ords_architecture.md)
