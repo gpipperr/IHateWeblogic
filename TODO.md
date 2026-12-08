@@ -401,7 +401,10 @@ WebLogic-deployed ORDS at a customer; verify
     (`ords-landing-page`, `ords-static-shared-libs`, `ords-common-ui`, `ords-jet-resources`,
     `ords-sdw-client`) with SQL Developer Web off and on, and which library versions they are
     (they do not come from `/i/` and are patched only with ORDS) - list for `cve_inventory`;
-  - the same rule for `/ords/sql-developer`, `/ords/*/_sdw/`, `/ords/*/_/sql`, `/ords/*/_/db-api/`;
+  - the same rule for `/ords/sql-developer`, `/ords/*/_sdw/`, `/ords/*/_/sql`, `/ords/*/_/db-api/`
+    (they are not below `/_/`); the Nginx `geo` block for "private addresses only" of
+    [ords_architecture.md §6.2](80-FMW-Architecture/ords_architecture.md), also behind a load
+    balancer (`real_ip_header`); where `/_/graphiql` redirects to with `feature.graphql` on;
   - result into `12-APEX-Ords/templates/nginx-ords.conf.template` (switch per instance) and into
     the planned `07-check-ords-apex-security.sh`; then replace the sketch on the page by the
     tested rule.

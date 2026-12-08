@@ -391,6 +391,66 @@ Rule of this library: everything that offers **SQL or administration over
 HTTP** is off unless a project needs it – then it is switched on by hand in
 `environment.conf` (`ORDS_FEATURE_*`) and the `04-` run is repeated.
 
+### 6.2 The path `/_/` is ORDS itself
+
+Everything below `/ords/_/` belongs to ORDS, not to a schema and not to an
+application. There is no configuration file for it: `web.xml` of `ords.war`
+maps every request to one servlet, and each ORDS component declares its own
+paths in its code (**confirmed (code)** 2026-12-08, `web.xml` and the route
+annotations in the archives of `ords.war` 26.3.1). The files of these pages
+are inside `ords.war` too, so they are patched only with ORDS.
+
+Seen from outside, these are the URLs to decide on. A hardened system lets
+none of them through on an address that is reachable from the internet
+unless a project needs it:
+
+| URL below the context path | What it is | Without a login on the test host (2026-12-08) |
+|---|---|---|
+| `/_/landing` (target of `/ords/`) | landing page of ORDS with its tiles | 200 |
+| `/_/lib/`, `/_/jet/`, `/_/ui/` | script libraries and files of the ORDS pages | files 200 |
+| `/_/sql` | REST-enabled SQL: SQL over HTTP, the service behind the worksheet | 401 |
+| `/_/graphiql`, `/_/graphql` | GraphQL and its test page | 301 / 404 |
+| `/_/conf`, `/_/statistics/` | configuration and statistics | 401 |
+| `/sql-developer`, `/<alias>/_sdw/`, `/<alias>/_/sql`, `/<alias>/_/db-api/` | SQL Developer Web and the services per schema; **not** below `/_/` | not called here, see [ords_rest_interface.md §3.1a](ords_rest_interface.md) |
+
+The table names the important ones, not all: the archives declare 123 paths
+below `/_/`. A 401 says a login is asked for, not that the service is off;
+switching a feature off is done in ORDS (table above). Applications do not
+need these paths: the APEX sign-in page loads nothing from `/ords/_/`
+([apex_architecture.md §5c](apex_architecture.md#5c-from-outside-entry-paths-and-the-apex-version)).
+
+Nginx has no keyword for "not from public addresses", but the private
+ranges are written once and then used by name. A sketch, **not tested**:
+
+```nginx
+# http block, once: 1 = private or local address
+geo $ihw_private {
+    default         0;
+    127.0.0.0/8     1;
+    10.0.0.0/8      1;
+    172.16.0.0/12   1;
+    192.168.0.0/16  1;
+    ::1/128         1;
+    fc00::/7        1;
+}
+
+# server block: ORDS itself only for private addresses
+location /ords/_/ {
+    if ($ihw_private = 0) { return 403; }
+    proxy_pass http://127.0.0.1:8081;
+    # plus the proxy_set_header lines of the main location
+}
+```
+
+Two limits. Behind a load balancer or a NAT gateway Nginx sees the address of
+that device, so every client looks private; then the real address has to come
+from the device first (`real_ip_header` with `set_real_ip_from`). And
+"private" is not "administrator": every user of the internal network still
+reaches the paths. Where that matters, name the administration network
+instead of all private ranges. Test and template change are an open item in
+the [TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md)
+("Hardening: ORDS landing page").
+
 ---
 
 ## 7. REST services and their security
