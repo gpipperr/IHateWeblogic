@@ -115,7 +115,7 @@ Consequences for this library:
 **Confirmed (live)** on the test host after one call of the APEX sign-in page
 (`v$session`, `v$sql`):
 - 10 sessions of `ORDS_PUBLIC_USER` (= `jdbc.InitialLimit`), plus one session of `APEX_PUBLIC_USER` – the proxy session of the request;
-- the SQL parsed as `APEX_PUBLIC_USER` is the gateway protocol of ORDS: `owa.init_cgi_env(...)` + `htp.init`, `wwv_flow.resolve_friendly_url(p_path => :1)` for the friendly URL, the read-out of the `htp.htbuf_arr` buffer, and `begin :app_id := wwv_flow.g_flow_id; …` – the engine itself runs as `APEX_260200` (definer rights);
+- the SQL parsed as `APEX_PUBLIC_USER` is the gateway protocol of ORDS: `owa.init_cgi_env(...)` + `htp.init`, `wwv_flow.resolve_friendly_url(p_path => :1)` for the friendly URL (seen 2026-10-23; on 2026-12-08 friendly URLs ran as `APEX_PUBLIC_ROUTER` with `wwv_flow.route_friendly_url`, [apex_architecture.md §2a](apex_architecture.md#2a-apex-database-accounts-in-262--what-changed)), the read-out of the `htp.htbuf_arr` buffer, and `begin :app_id := wwv_flow.g_flow_id; …` – the engine itself runs as `APEX_260200` (definer rights);
 - a request with a forged `X-Forwarded-For: 1.2.3.4` is logged in the APEX activity log with the real address – Nginx overwrites the header.
 
 ---
@@ -317,11 +317,11 @@ alter user <SCHEMA>         grant connect through ORDS_PUBLIC_USER;   -- REST of
   - `ords install --gateway-mode proxied --gateway-user APEX_PUBLIC_USER` grants it for the PL/SQL gateway user;
   - `ords.enable_schema` grants it for a REST-enabled schema;
   - **documented:** "proxied – The PL/SQL gateway call is performed by proxying from the run-time user (`db.username` in `pool.xml`) to the relevant schema configured by `ords_admin.config_plsql_gateway`" (ORDS 26.3 installation guide).
-- **Confirmed (live)** after [`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) (`proxy_users`):
+- **Confirmed (live)** 2026-10-23 after [`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) (`proxy_users`):
   - `ORDS_PUBLIC_USER` → `APEX_PUBLIC_USER`
   - `ORDS_PUBLIC_USER` → `APEX_REST_PUBLIC_USER`
   - `APEX_REST_PUBLIC_USER` → `APEX_PUBLIC_USER` (created by `apex_rest_config.sql`)
-  - **not** `APEX_PUBLIC_ROUTER` – the friendly-URL account of APEX 26 is no proxy client of the pool user.
+  - at that time **not** `APEX_PUBLIC_ROUTER`, the friendly-URL account of APEX 26. On 2026-12-08 the same host has the row `ORDS_PUBLIC_USER` → `APEX_PUBLIC_ROUTER` (**confirmed (live)**): the account is a REST-enabled schema with the alias `r`, and friendly URLs run through it. Which step added the proxy right is **open** ([apex_architecture.md §2a](apex_architecture.md#2a-apex-database-accounts-in-262--what-changed)).
 - **Without the proxy right:** ORDS runs APEX / PL/SQL-gateway requests **directly as the runtime user** and logs a warning per request; with pooled proxy rights missing users see HTTP 503 ("not authorized to proxy", MOS 2770463.1 title).
 - **Consequence for security:** the pool user can become every listed
   client. Its password lives only in the wallet (and `apex_sec.conf.des3`

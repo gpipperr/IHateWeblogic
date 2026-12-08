@@ -71,7 +71,7 @@ sections 5a / 5b are checked there.
 | ORDS (standalone) | Java web server (embedded Jetty 12); maps the URL to a pool and to an APEX page or a REST handler, runs the database call, streams the answer. **Since 26.x it also carries the APEXlang compiler of APEX**, so ORDS ≥ APEX is a hard rule ([ords_architecture.md §1a](ords_architecture.md)) |
 | `ORDS_PUBLIC_USER` | **runtime / pool user**: the only user ORDS logs in with; owns nothing |
 | `APEX_PUBLIC_USER` | **PL/SQL gateway user** of APEX. ORDS switches to it for APEX pages with the proxy right (one database user may open a session as another one, [ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)). 26.2 creates it **without authentication**: it is reached only through the proxy right and needs no password (section 2a) |
-| `APEX_PUBLIC_ROUTER` | **new in 26.x**: minimally privileged account an ORDS REST module uses to resolve APEX **friendly URLs** (`/ords/r/<workspace>/<app>/<page>`); details and open points in section 2a |
+| `APEX_PUBLIC_ROUTER` | **new in 26.x**: minimally privileged account an ORDS REST module uses to resolve APEX **friendly URLs** (`/ords/r/<workspace>/<app>/<page>`). The `r` in that URL is the REST alias of this account; details in section 2a |
 | `APEX_260200` | APEX engine and metadata of release 26.2. One schema per release: an upgrade creates a new one, the old one is dropped later |
 | `FLOWS_FILES` | uploaded files of APEX |
 | `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql`. Serves the **static files** of workspaces / applications / plug-ins / themes through an APEX RESTful module; still required after a new 26.2 installation (`APEX_LISTENER` no longer exists, section 2a) |
@@ -108,18 +108,112 @@ Database Accounts", "Configuring the APEX_PUBLIC_USER Account",
 Consequences for this library ([`12-APEX-Ords/02-install-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/02-install-apex.sh)):
 - **No password and no unlock for `APEX_PUBLIC_USER`.** Our ORDS uses `ORDS_PUBLIC_USER` + proxy right ([ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)). A gateway account without a password cannot be used for a direct login. That is a smaller attack surface than the old "unlock with password".
 - One password less: only `APEX_REST_PUBLIC_USER` (random, `apex_sec.conf.des3`).
-- `APEX_PUBLIC_ROUTER` gets the profile `APEX_USER` like the other runtime accounts. It is **no** proxy client of `ORDS_PUBLIC_USER` (**confirmed (live)**, test host, `proxy_users` after `ords install`).
+- `APEX_PUBLIC_ROUTER` gets the profile `APEX_USER` like the other runtime accounts. It has no password either (`authentication_type = NONE`) and is reached through the proxy right of `ORDS_PUBLIC_USER` (**confirmed (live)** 2026-12-08, test host; details below).
 - Old guides and scripts that unlock `APEX_PUBLIC_USER` or expect `APEX_LISTENER` are outdated for 26.2.
 - **ORDS setting recommended by the 26.2 guide:** `security.requestValidationFunction = ords_util.authorize_plsql_gateway`. With it only procedures allowed for the PL/SQL gateway can be called through `/ords/` (`12-APEX-Ords/README.md` §5.5).
 
 ### What is known about `APEX_PUBLIC_ROUTER`, and what is not
 
-- **documented:** the account resolves friendly URLs for an ORDS REST module (installation guide, "About APEX Database Accounts").
-- **confirmed (live)** 2026-12-08, production system of a customer (APEX 26.x): ORDS holds pool sessions with the database user `APEX_PUBLIC_ROUTER` (`v$session`: program "Oracle REST Data Services", machine = the ORDS host).
-- **confirmed (live)** 2026-10-23, test host: after a page call through a friendly URL, `v$sql` shows `wwv_flow.resolve_friendly_url` among the gateway calls (section 5).
-- **open:** which step of a friendly URL runs as `APEX_PUBLIC_ROUTER` and which as `APEX_PUBLIC_USER`. Both facts above were seen, but on two systems and not in one measurement. Closes with one page call on the test host and `select parsing_schema_name, sql_text from v$sql where sql_text like '%resolve_friendly_url%' or parsing_schema_name = 'APEX_PUBLIC_ROUTER';`.
-- **open:** how ORDS gets its session as `APEX_PUBLIC_ROUTER` when the account is no proxy client of the pool user. Closes with `select username, proxy_sessionid, authentication_type from v$session_connect_info` for such a session, and `select * from proxy_users where client = 'APEX_PUBLIC_ROUTER';`.
-- The APEX Builder is opened through a friendly URL. When the lookup of the REST module fails, the Builder does not start while applications called with `f?p=` still answer (**assumption** from one customer case of 2026-12-08, cause not proven).
+A friendly URL is a REST call. `/ords/r/...` does not go through the PL/SQL
+gateway user: `r` is the alias of the REST-enabled schema `APEX_PUBLIC_ROUTER`,
+and one REST module of that schema takes every path below it.
+
+Measured on the test host on 2026-12-08 (APEX 26.2 with patch 40040466, as
+SYS in the PDB, after calls through friendly URLs; all **confirmed (live)**):
+
+| What | Result | Source |
+|---|---|---|
+| Account | `OPEN`, `authentication_type = NONE`, profile `APEX_USER` | `dba_users` |
+| How ORDS reaches it | `ORDS_PUBLIC_USER` holds the proxy right for the client `APEX_PUBLIC_ROUTER` | `proxy_users` |
+| REST schema | `APEX_PUBLIC_ROUTER`, alias (pattern) `r`, status `ENABLED` | `ords_metadata.dba_ords_schemas` |
+| REST module | `apex-friendly-url`, prefix `/`, template `:firstsegment/:path*`, method `GET`, source type `plsql/block` | `dba_ords_modules` / `_templates` / `_handlers` |
+| SQL parsed as this account | `owa.init_cgi_env(...)` + `htp.init`, then `APEX_260200.wwv_flow.route_friendly_url(p_first_segment => ...)`, 37 executions each; also `wpg_docload.get_download_blob` and the privilege lookups of ORDS | `v$sql`, `parsing_schema_name` |
+
+How ORDS takes the URL `/ords/r/gpi/ihateweblogic/home` apart (workspace
+`GPI` of the test host):
+
+| Part of the URL | Meaning | Where it is defined |
+|---|---|---|
+| `/ords` | context path of ORDS | ORDS configuration |
+| `/r` | alias of the REST-enabled schema `APEX_PUBLIC_ROUTER` | `dba_ords_schemas.pattern` |
+| `/` | prefix of the module `apex-friendly-url` | `dba_ords_modules.uri_prefix` |
+| `gpi` | `:firstsegment`, here the path prefix of the workspace | template `:firstsegment/:path*` |
+| `ihateweblogic/home` | `:path*`, everything behind it with any number of segments | the same template |
+
+The handler of the module is this PL/SQL block (`dba_ords_handlers.source`,
+**confirmed (live)** 2026-12-08):
+
+```sql
+begin
+    APEX_260200.wwv_flow.route_friendly_url(
+        p_first_segment => :firstsegment,
+        p_path          => :path);
+end;
+```
+
+The template knows neither an application nor a page. That `ihateweblogic`
+is the alias of the application and `home` the alias of the page is decided
+inside `route_friendly_url`. Its body is wrapped, so what it does there
+(look up workspace, application and page, then render or redirect) is an
+**assumption**.
+
+No ORDS privilege is attached to the module: the join of
+`dba_ords_privilege_modules` and `dba_ords_privileges` returns no row for
+`apex-friendly-url` (**confirmed (live)** 2026-12-08). A privilege that
+protects by URL pattern (`dba_ords_privilege_mappings`) was not checked,
+that part is **open**. Without a privilege ORDS lets every request for
+`/ords/r/...` through, which it has to: the sign-in page of an application is
+behind this module. Who may see a page is decided by APEX (session cookie,
+authentication scheme of the application), as it is behind `f?p=`.
+
+The install scripts of the APEX 26.2 zip say how the account gets there
+(**confirmed (code)**, read 2026-12-08):
+- `coreins.sql` creates the user and gives it the same grants as
+  `APEX_PUBLIC_USER`: `create session` and execute rights on a few SYS
+  packages that ORDS needs to read the `htp` buffer.
+- The REST enabling is not part of the APEX installation itself. It happens
+  in `core/validate_apex.sql`, step "Post-ORDS updates", through
+  `sys.wwv_util_APEX_260200.post_ords_upgrade`. That step can only work when
+  `ORDS_METADATA` already exists in the PDB.
+- `apxremov2.sql` removes these REST definitions again
+  (`ords_admin.drop_rest_for_schema`).
+
+What this corrects and what stays open:
+- On 2026-10-23, right after `ords install`, `proxy_users` on the same host
+  had **no** row for `APEX_PUBLIC_ROUTER`, and this page said so. Today the
+  row is there. **Open:** which step added it between the two dates (the
+  post-ORDS step of a later `validate_apex` run, the APEX patch, or an ORDS
+  upgrade). Closes with a fresh installation and `proxy_users` after each
+  step.
+- On 2026-10-23 `v$sql` showed `wwv_flow.resolve_friendly_url` parsed as
+  `APEX_PUBLIC_USER`. On 2026-12-08 no statement with that name was in the
+  shared pool; the friendly URL ran as `APEX_PUBLIC_ROUTER` with
+  `route_friendly_url`. **Open:** whether the page itself is then rendered in
+  the same session or handed over to `APEX_PUBLIC_USER`. Closes with one page
+  call and `v$sql` filtered on both accounts right after it.
+- The proxy session itself was not looked at (`v$session` of 19c has no
+  column for it). **Open**, closes with `v$session_connect_info` for a
+  session of the account.
+- Pool sessions of this account are visible in `v$session` with the program
+  "Oracle REST Data Services" (**confirmed (live)** 2026-12-08, production
+  system of a customer).
+- The APEX Builder is opened through a friendly URL, so it depends on this
+  module. When ORDS cannot read the handler of the module, the Builder does
+  not start while applications called with `f?p=` still answer
+  (**assumption** from one customer case of 2026-12-08, cause not proven).
+
+Check on any system, as SYS in the PDB:
+
+```sql
+select proxy, client from proxy_users where client = 'APEX_PUBLIC_ROUTER';
+
+select parsing_schema, pattern, status
+  from ords_metadata.dba_ords_schemas
+ where parsing_schema = 'APEX_PUBLIC_ROUTER';
+```
+
+One row each is the expected state. No row in the second query means the
+post-ORDS step did not run: friendly URLs then cannot work.
 
 ---
 
@@ -202,12 +296,13 @@ directory, `standalone.binds` pitfall) and §5 (proxy right, live
 ## 5. An APEX page request
 
 1. The browser calls Nginx with `/ords/r/<app>/<page>`, Nginx passes the request to ORDS on `127.0.0.1:8081`.
-2. ORDS picks the pool (`default`), takes a connection, opens the proxy
-   session `APEX_PUBLIC_USER` and hands over the CGI variables (request
-   method, headers, client address) with `owa.init_cgi_env`. Friendly URLs
-   are resolved with `wwv_flow.resolve_friendly_url` (**confirmed (live)**
-   2026-10-23, `v$sql`). The part of the account `APEX_PUBLIC_ROUTER` in this
-   step is **open** (section 2a).
+2. ORDS picks the pool (`default`) and takes a connection. For a friendly
+   URL it opens the proxy session `APEX_PUBLIC_ROUTER` and runs the handler
+   of the REST module `apex-friendly-url`: `owa.init_cgi_env` hands over the
+   CGI variables (request method, headers, client address), then
+   `wwv_flow.route_friendly_url` takes the path (**confirmed (live)**
+   2026-12-08, `v$sql`, section 2a). For the classic `f?p=` URL it opens the
+   proxy session `APEX_PUBLIC_USER` (section 5a).
 3. The APEX engine (`APEX_260200`) checks the APEX session (cookie +
    `session` in the URL), runs the page process / render PL/SQL of the
    application's parsing schema, writes the HTML via the PL/SQL web toolkit
@@ -262,10 +357,12 @@ grants. No unwrapping is needed (**confirmed (live)** 2026-10-23, APEX 26.2):
   MLE in the parsing schema).
 - The bodies of `F`, `WWV_FLOW` and the SYS wrappers are **wrapped**
   (obfuscated by Oracle, not readable). The order of calls *inside* them is
-  an **assumption** taken from the dependencies. **Confirmed (live)** with ORDS running (sign-in page,
-  `v$sql`): the gateway calls run as `APEX_PUBLIC_USER`
-  (`owa.init_cgi_env`, `wwv_flow.resolve_friendly_url`, `htp` buffer), the
-  engine SQL as `APEX_260200` (499 statements).
+  an **assumption** taken from the dependencies. **Confirmed (live)**
+  2026-10-23 with ORDS running (sign-in page, `v$sql`): the gateway calls
+  ran as `APEX_PUBLIC_USER` (`owa.init_cgi_env`,
+  `wwv_flow.resolve_friendly_url`, `htp` buffer), the engine SQL as
+  `APEX_260200` (499 statements). For friendly URLs the measurement of
+  2026-12-08 shows the account `APEX_PUBLIC_ROUTER` instead (section 2a).
 - **Own application, confirmed (live)** 2026-10-23: workspace `GPI` with
   parsing schema `GPIDEV`, app 100 (`/ords/r/gpi/ihateweblogic/home`). After
   the login, `v$sql` shows the page processes of the app's login page
@@ -413,7 +510,8 @@ the dates before 2018 are an **assumption** to the year).
 ## 9. Sources
 
 All checked 2026-10-23 (HTTP 200, title matches). The statements of
-2026-12-08 in section 2a come from a live system, not from a new source:
+2026-12-08 in section 2a come from the test host, from the install scripts
+of the APEX 26.2 zip and from one customer system, not from a new link:
 
 - Oracle APEX Release 26.2, documentation library:
   <https://docs.oracle.com/en/database/oracle/apex/26.2/>
