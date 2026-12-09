@@ -10,6 +10,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **[80-FMW-Architecture/README.md](80-FMW-Architecture/README.md): documents grouped by product**
+  (Oracle basics, Java, Nginx, WebLogic, Forms, Reports, ORDS, APEX), each group with a heading and
+  one sentence; the rows themselves are unchanged. Three links of the 12c CSPU Windows pages now
+  point to GitHub instead of relative paths outside the Pages build.
+- **TODO.md updated** with the next tasks of the day: open points of the 12c CSPU blueprint
+  (`PRUEFEN:` steps on Windows, ORDS standalone via NSSM, Linux run, ORDS 26.4 / Tomcat 9 end of
+  support), the Reports Builder SecureRandom step, and the Nginx secure-proxy items.
 - **New page [nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md): Nginx as
   the access gate of the stack.** Castle picture (no influence on the network, only on what our host
   lets through), four access classes (public, internal, admin, not routed), the path list per

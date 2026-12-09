@@ -1,6 +1,6 @@
 # IHateWeblogic – Open Items / TODO
 
-Only what is still open (state 2026-12-07). Everything finished is described
+Only what is still open (state 2026-12-09). Everything finished is described
 in the folder READMEs, in [CHANGELOG.md](CHANGELOG.md) and in `git log`; the
 review of 2026-10-19/20 is summarised in each README ("Review 2026-10-19").
 Overview and status: [docs/project_status.md](docs/project_status.md#project-status).
@@ -41,7 +41,9 @@ The findings of the cookbook style rewrite (2026-11-04) are fixed (`git log`).
 Still open:
 
 - [ ] **Patch cookbooks – findings of the first Windows 12.2.1.19 run (CSPU Nov 2026, feedback 2026-12-04)**,
-  to carry into the Linux / Windows cookbook templates and the cookbook skill:
+  to carry into the Linux / Windows cookbook templates and the cookbook skill (2026-12-09: in the 12c
+  `linux/` and `windows/` cookbooks of the CSPU Nov 2026 blueprint; still open: the cookbook skill and
+  the 14c cookbooks of the next cycle):
   - JDK step: say **there** "do not start the domain after the JDK switch before the LibOVD bundle is in"
     (JDK >= 8u331 without it: console / EM fail) – the hint in the LibOVD step alone came too late;
   - unpack loop: filter `*.zip` (not `p*.zip` – some ZIPs were skipped), files only, check the exit code of
@@ -72,6 +74,32 @@ runtimes, open points:
 [`70-Customer-Projects/FormsReports14_patch_cspu_2026-11/`](70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md)
 (CPU October 2026: [frozen folder](70-Customer-Projects/FormsReports14_patch_cpu_2026-10/README.md)).
 Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare`.
+
+- [ ] **Forms & Reports 12.2.1.19 CSPU Nov 2026 – blueprint, open after 2026-12-09**
+  ([FormsReports12_patch_cspu_2026-11/](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md),
+  `linux/` + `windows/`):
+  - Windows steps marked `PRUEFEN:` have run on no host yet: ORDS standalone as an NSSM service
+    on Oracle JDK 21 (step 03, incl. moving ORDS out of Tomcat and nginx `/ords/` ->
+    `127.0.0.1:8081`), Tomcat on Temurin 21 (step 04: Procrun `//US// --Jvm=`, `cacerts`
+    comparison, appendices B / C), nginx log rotation task (step 02), robocopy clean-up of
+    `stage\` and the ORA-02298 SQL pattern; take `Erwartet:` from the first real run;
+  - ORDS standalone on Windows: Oracle documents no Windows service (ORDS 26.3 guide) – does
+    Oracle Support accept NSSM, does NSSM stop the JVM cleanly, does `collect_ords_apex.ps1`
+    recognise an NSSM ORDS service (see "PowerShell tools on Windows – rest");
+  - SHA-256 of `ords-latest` 26.3.2 into the download CSV of step 03;
+  - Linux: no 12.2.1.19 run of the November set reported yet; whether SPBAT works on a Linux 12c
+    home as on both Windows homes (Linux README still says `napply`);
+  - ORDS 26.4 (announced for winter 2026, Tomcat 10 / WebLogic 15 only, standalone unaffected):
+    check the release notes when it ships, then the Java line (next LTS Java 25) for ORDS
+    standalone; Apache Tomcat 9.0.x support ends 2027-03-31 – customers with own Tomcat apps
+    need a plan for 9.1 / 10.1;
+  - carry the findings of the Windows runs into `70-Customer-Projects/cookbook-Skill.md` (entry
+    "Patch cookbooks – findings of the first Windows 12.2.1.19 run" below: most are in the
+    `windows/` cookbooks since 2026-12-09, the skill text is not updated yet).
+- [ ] **Reports Builder on Windows: step 1.5 SecureRandom** changed to "check, do not change"
+  on 2026-12-09 (`14-ReportsBuilder/ReportBuilder_Windows_Kochbuch_de.txt` / `_en.txt`) – not run
+  as written yet; Builder hosts set up with the old step carry `file:/dev/./urandom`: reset to
+  `file:/dev/random` at the next visit.
 
 - [ ] **`09-db_patch_rcu.sh --mrp --apply`** – first real run with the next
   MRP (CSPU December 2026; dry-run tested 2026-11-18, the November MRP was
