@@ -10,6 +10,11 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **Reports Builder on Windows: SecureRandom stays at the Oracle value.** Step 1.5 of
+  `14-ReportsBuilder/ReportBuilder_Windows_Kochbuch_de.txt` / `_en.txt` no longer sets the
+  Linux value `file:/dev/./urandom`; it only checks `securerandom.source=file:/dev/random`.
+  On Windows only `file:/dev/random` and `file:/dev/urandom` turn on the Microsoft CryptoAPI
+  seeding (comment in `java.security` of JDK 21). The step says how to undo the old setting.
 - **Forms & Reports 12.2.1.19, CSPU November 2026: Linux and Windows sections** in
   [70-Customer-Projects/FormsReports12_patch_cspu_2026-11/](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md).
   The landing page carries an architecture picture (which step patches which part) and the

@@ -327,20 +327,23 @@ SCHRITT 1: Windows vorbereiten und JDK installieren  [live 2026-10-27]
   REM Danach eine NEUE cmd-Shell als Administrator oeffnen und SCHRITT 0.2.
 
   ----------------------------------------------------------------------------
-  1.5 SecureRandom-Fix
+  1.5 SecureRandom pruefen (NICHT aendern)  [geaendert 2026-12-09]
   ----------------------------------------------------------------------------
-  REM Schnellerer WebLogic-Start; unter Windows unkritisch, aber wie auf dem
-  REM Linux-Server einheitlich. In der Datei
-  REM   %JDK_HOME%\conf\security\java.security
-  REM die Zeile so setzen:
-  REM   securerandom.source=file:/dev/./urandom
-
-  copy %JDK_HOME%\conf\security\java.security %JDK_HOME%\conf\security\java.security.orig
-
-  notepad %JDK_HOME%\conf\security\java.security
+  REM Unter Windows bleibt der Oracle-Wert stehen:
+  REM   securerandom.source=file:/dev/random
+  REM Nur die Werte file:/dev/random und file:/dev/urandom schalten unter
+  REM Windows den Seed ueber die Microsoft CryptoAPI ein (steht als Kommentar
+  REM in java.security selbst). Der Linux-Wert file:/dev/./urandom ist dafuer
+  REM NICHT gedacht und gehoert hier nicht hin.
+  REM Bis 2026-12-09 stand an dieser Stelle die Linux-Einstellung. Wer sie
+  REM gesetzt hat: java.security.orig zurueckkopieren oder die Zeile in
+  REM notepad auf den Oracle-Wert oben setzen.
 
   findstr /b "securerandom.source" %JDK_HOME%\conf\security\java.security
-  REM Erwartet: securerandom.source=file:/dev/./urandom
+  REM Erwartet: securerandom.source=file:/dev/random
+
+  findstr /n /c:"CryptoAPI" %JDK_HOME%\conf\security\java.security
+  REM Erwartet: mindestens eine Zeile aus dem Kommentarblock zu securerandom.source
 
   ----------------------------------------------------------------------------
   1.6 Datenbank erreichbar?  (vom Windows Server aus)
