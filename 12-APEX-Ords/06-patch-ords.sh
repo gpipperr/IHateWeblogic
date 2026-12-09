@@ -105,6 +105,15 @@ _start_check() {
         fail "ORDS does not answer (HTTP ${code:-none}) – journalctl -u $UNIT"
         return 1
     fi
+    local lst
+    lst="$(ss -ltn 2>/dev/null | awk '{print $4}' | grep -E "[:.]${PORT}\$" | sort -u | tr '\n' ' ')"
+    if [ -n "$lst" ] && ! printf '%s' "$lst" | grep -qvE '^(127\.0\.0\.1|\[::1\]):'; then
+        ok "listens on loopback only: $lst"
+    else
+        warn "listener: ${lst:-none} – expected 127.0.0.1:${PORT} only (standalone.binds)"
+    fi
+    # a new release can change defaults (ords_architecture.md section 6)
+    ords_feature_check "$INST"
     # The context path answers with a redirect to the ORDS landing page even
     # when APEX behind it is broken – so ask for the APEX sign-in page, which
     # goes through the friendly-URL module of APEX_PUBLIC_ROUTER
@@ -161,6 +170,9 @@ fi
 # 0. Checks
 # =============================================================================
 section "Checks"
+# JAVA_HOME of the unit comes from JDK_HOME when 04- rendered it: a new JDK_HOME
+# needs 04-install-ords.sh --apply (renders the unit again)
+ords_java_check
 if [ -z "$NEW_VER" ] || ver_ge "$CUR_VER" "$NEW_VER"; then
     ok "ORDS $CUR_VER is the newest in the patch storage – nothing to do (download: 04-oracle_pre_download.sh)"
     DO_UPGRADE=false

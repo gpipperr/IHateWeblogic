@@ -10,6 +10,24 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **12-APEX-Ords reviewed script by script against the architecture pages.** New read-only checks:
+  `ords_java_check` (Oracle JDK 17+ at `JDK_HOME`) and `ords_feature_check` (SDW, REST-enabled SQL,
+  DB API, GraphQL, MCP, MongoDB, Instance API, `standalone.binds` – value or ORDS default, WARN on a
+  difference; mode 600 of the Instance API user file) in `apex_ords_lib.sh`, used by `04-` (also when
+  `ords install` is skipped) and `06-` (after the upgrade, with the loopback check); `02-`: ORDS >=
+  APEX / APEXlang pair, disabled constraints before an upgrade, after `apexins` the `not ok` steps,
+  disabled constraints and invalid objects (registry `VALID` alone hid ORA-02298 at a customer), open
+  `APEX_LISTENER`, language-pack errors; `03-`: APEXlang of the patch vs. ORDS, `utl_recomp` hint,
+  `apex_version.js` = patch level, sign-in page after the start; `01-`: open `APEX_LISTENER` and
+  schemas of older releases; `05-`: no root for the compare, `deny all` in `allow_internal.inc`.
+  `12-APEX-Ords/README.md` brought up to date (patch runs done, Java rule, risk settings and their
+  real keys, unit and logging as in the templates, `APEX_PUBLIC_ROUTER` checks, ORA-02298 pitfall,
+  no `apxremov` of the old release, `03-` paragraph, new pitfall rows) and linked to
+  `apex_architecture.md`, `ords_architecture.md`, `ords_rest_interface.md`, `ords_monitoring.md`,
+  `nginx_as_secure_proxy.md`; outdated notes in `ords_architecture.md` §6 / §11 and
+  `apex_architecture.md` §5c corrected. `tools/check_pages_links.py` 2026-12-09.1: a code fence closes
+  only with the same marker (a `~~~` line of an ASCII diagram inside a ``` block shifted the anchors).
+  New TODO entry: test `ORDS_1_INTERNAL_PATHS=true` with APEX Builder and an application.
 - **Library Nginx configuration switched to the secure-proxy concept**
   ([nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md) §5).
   `09-Install/04-root_nginx.sh` writes one file per product into `/etc/nginx/oracle-wls.d/`

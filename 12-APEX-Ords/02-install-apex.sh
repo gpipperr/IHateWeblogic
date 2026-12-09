@@ -102,7 +102,8 @@ section "Prerequisites"
 STATE="$(_q "select 'CON|'||sys_context('userenv','con_name') from dual;
 select 'APEX|'||version||'|'||status||'|'||schema from dba_registry where comp_id = 'APEX';
 select 'TS|'||tablespace_name from dba_tablespaces where tablespace_name in (upper('$TS'), upper('$TEMP'));
-select 'USR|'||username from dba_users where username in ('APEX_REST_PUBLIC_USER');")"
+select 'USR|'||username from dba_users where username in ('APEX_REST_PUBLIC_USER');
+")"
 printf '%s\n' "$STATE" | grep -q '^CON|' || { fail "Cannot connect as SYS to $ALIAS"; print_summary; exit 2; }
 CON="$(printf '%s\n' "$STATE" | sed -n 's/^CON|//p')"
 [ "$CON" = "CDB\$ROOT" ] && { fail "Connected to CDB\$ROOT – APEX belongs into the PDB"; print_summary; exit 2; }
@@ -126,6 +127,38 @@ elif [ "$(printf '%s\n%s\n' "$CUR_MM" "$VER" | sort -V | head -1)" = "$CUR_MM" ]
     MODE="upgrade";  warn "APEX $CUR_VER installed – UPGRADE to $VER (stop ORDS, database backup first)"
 else
     MODE="other";    fail "APEX $CUR_VER $CUR_STAT – neither older nor a VALID $VER: check by hand"
+fi
+
+# ORDS and APEX are patched as a pair: ORDS >= APEX and the APEXlang compiler
+# in ords.war >= APEX (ords_architecture.md 1a) – a newer APEX before ORDS
+# leaves the Builder broken
+if [ "$MODE" = "install" ] || [ "$MODE" = "upgrade" ]; then
+    _olv="$(ords_linked_ver "$INST")"
+    if [ -z "$_olv" ]; then
+        info "No ORDS linked yet (ords_${INST}) – 04-install-ords.sh afterwards checks ORDS >= APEX $VER"
+    elif ver_ge "$_olv" "$VER"; then
+        _al="$(ords_apexlang_ver "$APEX_ORDS_BASE/ords_${INST}/ords")"
+        if [ -z "$_al" ] || ver_ge "$_al" "$VER"; then
+            ok "ORDS $_olv >= APEX $VER${_al:+ (APEXlang compiler $_al)}"
+        else
+            fail "APEXlang compiler $_al in ORDS $_olv older than APEX $VER – 06-patch-ords.sh first"
+        fi
+    else
+        fail "ORDS $_olv older than APEX $VER – patch ORDS first (06-patch-ords.sh), rule ORDS >= APEX"
+    fi
+fi
+# Upgrade: orphaned Interactive Grid reports stop the re-enable of the IG
+# constraints (ORA-02298, customer run 2026-12, 70-Customer-Projects/
+# FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md);
+# apexins still ends with dba_registry VALID
+if [ "$MODE" = "upgrade" ] && [ -n "${CUR_SCHEMA:-}" ]; then
+    _dis="$(_q "select 'DIS|'||count(*) from dba_constraints where owner = '$CUR_SCHEMA' and status = 'DISABLED';" | sed -n 's/^DIS|//p')"
+    if [ "${_dis:-0}" -gt 0 ]; then
+        warn "$CUR_SCHEMA has $_dis disabled constraints before the upgrade – check them first (orphaned rows give ORA-02298 in apexins)"
+    else
+        ok "$CUR_SCHEMA: no disabled constraints"
+    fi
+    info "IMAGE_PREFIX and tablespace of the upgrade: $IMGPR / ${TS^^} – they must match the existing installation (README section 6)"
 fi
 
 if [ "$EXIT_CODE" -ne 0 ] || [ "${CNT_FAIL:-0}" -gt 0 ] || ! $APPLY; then
@@ -165,6 +198,28 @@ if [ "$MODE" = "install" ] || [ "$MODE" = "upgrade" ]; then
     else
         fail "APEX ${CUR_VER:-?} ${CUR_STAT:-not registered} – see $SQLLOG"
         IHW_SYS_PWD=""; print_summary; exit 2
+    fi
+    # VALID alone is no proof: a failed step (e.g. "not ok ... ORA-02298" when
+    # the IG constraints are enabled again) leaves the registry VALID with
+    # disabled constraints and invalid objects (customer run 2026-12)
+    _notok="$(cat "$SQLLOG" "$APEX_HOME"/install*.log 2>/dev/null | grep -cE '^not ok')"
+    R="$(_q "select 'DIS|'||count(*) from dba_constraints where owner = '$CUR_SCHEMA' and status = 'DISABLED';
+select 'INV|'||count(*) from dba_objects where owner = '$CUR_SCHEMA' and status = 'INVALID';")"
+    _dis="$(printf '%s
+' "$R" | sed -n 's/^DIS|//p')"; _inv="$(printf '%s
+' "$R" | sed -n 's/^INV|//p')"
+    if [ "${_notok:-0}" -eq 0 ] && [ "${_dis:-0}" -eq 0 ] && [ "${_inv:-0}" -eq 0 ]; then
+        ok "no failed step, no disabled constraint, no invalid object in $CUR_SCHEMA"
+    else
+        warn "after apexins: ${_notok:-0} 'not ok' steps, ${_dis:-?} disabled constraints, ${_inv:-?} invalid objects in $CUR_SCHEMA"
+        info "  find the step: grep -n 'not ok' $SQLLOG $APEX_HOME/install*.log"
+        info "  ORA-02298 = orphaned rows (Interactive Grid reports): back them up, delete, enable the constraints,"
+        info "  then exec utl_recomp.recomp_serial('$CUR_SCHEMA') (README section 6, customer blueprint step 03)"
+    fi
+    if [ "$MODE" = "upgrade" ]; then
+        _lst="$(_q "select 'LST|'||account_status from dba_users where username = 'APEX_LISTENER';" | sed -n 's/^LST|//p')"
+        [ -n "$_lst" ] && [ "$_lst" = "OPEN" ] \
+            && warn "APEX_LISTENER is OPEN – gone since APEX 26.2, lock it: alter user APEX_LISTENER account lock (apex_architecture.md 2a)"
     fi
 fi
 
@@ -251,8 +306,14 @@ if [ -n "${APEX_LANGUAGES:-}" ]; then
     if [ "$MODE" = "install" ] || [ "$MODE" = "upgrade" ] || $LANGS_AGAIN; then
         for _l in $APEX_LANGUAGES; do
             if [ -f "$APEX_HOME/builder/$_l/load_$_l.sql" ]; then
-                _run_sql_file "$APEX_HOME/builder/$_l" "$SQLLOG" "@load_$_l.sql $_l"
-                ok "language pack $_l loaded"
+                _lb="$(wc -l < "$SQLLOG" 2>/dev/null || printf 0)"
+                _run_sql_file "$APEX_HOME/builder/$_l" "$SQLLOG" "@load_$_l.sql"
+                _le="$(tail -n +"$((_lb + 1))" "$SQLLOG" 2>/dev/null | grep -oE '(ORA|SP2|PLS)-[0-9]+' | sort -u | tr '\n' ' ')"
+                if [ -z "$_le" ]; then
+                    ok "language pack $_l loaded"
+                else
+                    warn "language pack $_l: $_le– see $SQLLOG"
+                fi
             else
                 warn "no language pack $_l in $APEX_HOME/builder/"
             fi

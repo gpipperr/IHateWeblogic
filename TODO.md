@@ -451,9 +451,22 @@ WebLogic-deployed ORDS at a customer; verify
     live on the test host 2026-12-09 (`04- --render-only` + `--apply` migrated the one-file
     layout, `05-setup-nginx.sh --apply`, all paths answer as before, `domain_secret_check.sh` OK);
     open: first run at a customer;
-  - `ORDS_1_INTERNAL_PATHS=true` on the test host with APEX Builder + one application, then
-    decide the default;
+  - see the own entry "Test `ORDS_1_INTERNAL_PATHS=true`" below;
   - `authid` request limit (`limit_req`) for the Reports server.
+- [ ] **Test `ORDS_1_INTERNAL_PATHS=true` on the test host** (switch since 2026-12-09, default
+  `false`; [12-APEX-Ords/README.md §5.7](12-APEX-Ords/README.md),
+  [nginx_as_secure_proxy.md §4.2](80-FMW-Architecture/nginx_as_secure_proxy.md)):
+  1. `ORDS_1_INTERNAL_PATHS=true` in `environment.conf`, `12-APEX-Ords/05-setup-nginx.sh` (dry run:
+     the `/ords/_/` location appears) then `--apply` (`nginx -t`, reload; check "landing from the
+     host -> 200");
+  2. APEX Builder from the admin network: sign-in, App Builder, SQL Workshop, page designer,
+     one page run; one application (`/ords/r/<ws>/<app>/`) from a client outside the private
+     ranges or with a simulated address; Nginx access log: no 403 on paths the Builder or the
+     application need (watch `/ords/_/` requests from `apex` pages, e.g. ORDS static files);
+  3. from a public address: `/ords/_/landing`, `/ords/_/sql`, `/ords/_/instance-api/` -> 403;
+  4. result: default `true` or `false` in `fmw_prod.conf.template` / the interview, note in
+     `12-APEX-Ords/README.md` §5.7 and `nginx_as_secure_proxy.md` §3; way back: switch `false` +
+     `05-setup-nginx.sh --apply` (backup `.ords_1.conf.bak_<ts>`).
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace
   schema profile / tablespace, public REST modules, feature drift – see the

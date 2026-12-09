@@ -141,3 +141,69 @@ ords_apexlang_ver() {
 java_major() {
     "$1/bin/java" -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1
 }
+
+# java_vendor JAVA_HOME – "Oracle Corporation", "Eclipse Adoptium" …
+# ORDS runs on the Oracle JDK: licence-free only with Oracle products
+# (Doc ID 1557737.1), updates via MOS 35702194 (decision 2026-12-09)
+java_vendor() {
+    "$1/bin/java" -XshowSettings:properties -version 2>&1 \
+        | sed -n 's/^[[:space:]]*java\.vendor = //p' | head -1
+}
+
+# ords_java_check – JDK_HOME exists, Java >= 17, vendor Oracle (ok / warn / fail)
+ords_java_check() {
+    local jm jv
+    jm="$(java_major "${JDK_HOME:-/nonexistent}")"
+    if [ "${jm:-0}" -ge 17 ]; then
+        ok "Java $jm ($JDK_HOME) – ORDS 26 supports 17 / 21 / 25"
+    else
+        fail "JDK_HOME ${JDK_HOME:-?}: Java ${jm:-?} – ORDS needs 17 or newer"; return 1
+    fi
+    jv="$(java_vendor "$JDK_HOME")"
+    if [ "$jv" = "Oracle Corporation" ]; then
+        ok "JDK vendor $jv (Oracle JDK for an Oracle product, updates via MOS 35702194)"
+    else
+        warn "JDK vendor '${jv:-?}' – the library runs ORDS on the Oracle JDK (Support asks for it; ords_architecture.md §1b)"
+    fi
+}
+
+# ords_feature_check N – read-only: the settings with risk (ords_architecture.md
+# §6, ords_rest_interface.md §3.1a, ords_monitoring.md) against the library values.
+# "config info" gives Value (None = not set) and Default; a new ORDS release
+# can change a default, so this runs after install (04-) and after upgrade (06-).
+ords_feature_check() {
+    local n="$1" k want inf val def eff cred
+    while read -r k want; do
+        [ -n "$k" ] || continue
+        inf="$(ords_cmd "$n" config info "$k" 2>&1)"
+        if printf '%s' "$inf" | grep -q 'not a recognized'; then
+            info "$(printf "  %-28s unknown to this ORDS release" "$k")"; continue
+        fi
+        val="$(printf '%s\n' "$inf" | sed -n 's/^[[:space:]]*Value: //p' | head -1)"
+        def="$(printf '%s\n' "$inf" | sed -n 's/^[[:space:]]*Default: //p' | head -1)"
+        if [ -n "$val" ] && [ "$val" != "None" ]; then eff="$val"; else eff="$def"; val="(default)"; fi
+        if [ "$eff" = "$want" ]; then
+            ok "$(printf "  %-28s %s %s" "$k" "$eff" "$([ "$val" = "(default)" ] && printf '(default)')")"
+        else
+            warn "$(printf "  %-28s %s – library value %s (ords config set %s %s)" "$k" "${eff:-?}" "$want" "$k" "$want")"
+        fi
+    done <<LIST
+feature.sdw            ${ORDS_FEATURE_SDW:-false}
+restEnabledSql.active  ${ORDS_FEATURE_REST_SQL:-false}
+database.api.enabled   ${ORDS_FEATURE_DB_API:-false}
+feature.graphql        ${ORDS_FEATURE_GRAPHQL:-disable_all}
+feature.mcp            false
+mongo.enabled          false
+instance.api.enabled   ${ORDS_INSTANCE_API:-false}
+standalone.binds       127.0.0.1
+LIST
+    # Instance API user file: whoever reads it can log in (ords_monitoring.md §2)
+    cred="$APEX_ORDS_BASE/ords_$n/config/global/credentials"
+    if [ -f "$cred" ]; then
+        if [ "$(stat -c '%a' "$cred")" = "600" ]; then
+            ok "  $cred mode 600"
+        else
+            warn "  $cred mode $(stat -c '%a' "$cred") – chmod 600 (ords_monitoring.md §2)"
+        fi
+    fi
+}

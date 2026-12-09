@@ -333,7 +333,10 @@ alter user <SCHEMA>         grant connect through ORDS_PUBLIC_USER;   -- REST of
 ## 6. Features – and their risk
 
 `ords config list --include-defaults` after [`04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh)
-(**confirmed (live)**):
+(**confirmed (live)**). Since 2026-12-09 `04-` and `06-patch-ords.sh` read the
+settings with risk back (`ords_feature_check` in `apex_ords_lib.sh`: value, else
+the ORDS default from `config info`) and WARN when one differs from the
+library value – a new ORDS release can change a default:
 
 | Feature | Setting | ORDS default | This library | Risk if on |
 |---|---|---|---|---|
@@ -420,11 +423,13 @@ need these paths: the APEX sign-in page loads nothing from `/ords/_/`
 ([apex_architecture.md §5c](apex_architecture.md#5c-from-outside-entry-paths-and-the-apex-version)).
 
 Closing `/ords/_/` is done in Nginx: only private addresses or only the
-administration network get there. The rule (a `geo` map of the private
-ranges, **not tested**), its limits behind a load balancer and the place of
-these paths among all paths of the stack are on
+administration network get there. The rule (the private ranges in
+`/etc/nginx/ihw.d/allow_internal.inc`, or a `geo` map), its limits behind a load balancer and the place of these paths
+among all paths of the stack are on
 [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) (sections 3 and 4.2).
-Test and template change are an open item in the
+Since 2026-12-09 `12-APEX-Ords/05-setup-nginx.sh` writes it with the switch
+`ORDS_N_INTERNAL_PATHS=true` (default `false`). The test with APEX Builder and
+an application is an open item in the
 [TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md)
 ("Hardening: ORDS landing page").
 
@@ -540,9 +545,11 @@ Dates before 2018 are background from the author's experience
   check workspace schemas for `auto_rest_auth`, profile, tablespace maxsize,
   public REST modules, feature drift; test whether an expired parsing-schema
   password breaks the ORDS proxy session.
-- [`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh) upgrade path: first real run with the next ORDS
-  release (`ords install --db-only` for the repository upgrade is taken from
-  `ords install --help`, not yet run).
+- [`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh): upgrade path with `ords install --db-only`
+  run on 2026-11-18 (26.3.1) and 2026-12-08 (26.3.2); open: `--rollback` and
+  a failed repository upgrade. Since 2026-12-09 `04-` and `06-` read back the
+  settings of section 6 (`ords_feature_check`, value or ORDS default) and
+  WARN on a difference.
 - Nginx rate limit for `/ords/` (section 8): values to test with an APEX
   application, then as an option in `templates/nginx-ords.conf.template`.
 - `ords pool --pid … list` as a cheap liveness check in

@@ -565,19 +565,18 @@ test host loads nothing from `/ords/_/`, every file comes from `/i/`
 (**confirmed (live)** 2026-12-08, HTML of the sign-in page).
 
 The better way is to close the whole path in Nginx and to answer `/ords/`
-itself with the address of the application. The location template of this
-library ([`12-APEX-Ords/templates/nginx-ords.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/templates/nginx-ords.conf.template))
-does not do that today. A sketch, **not tested**:
+itself with the address of the application. Since 2026-12-09 the location
+template of this library
+([`12-APEX-Ords/templates/nginx-ords.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/templates/nginx-ords.conf.template))
+has the first half as a switch: with `ORDS_N_INTERNAL_PATHS=true`,
+`12-APEX-Ords/05-setup-nginx.sh` writes a `location ^~ /ords/_/` with
+`include /etc/nginx/ihw.d/allow_internal.inc;` (loopback, private ranges,
+admin networks). Default `false`; the access classes and the test with
+simulated addresses are on
+[nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) §3 / §4.2. The second
+half is still a sketch, **not tested**:
 
 ```nginx
-# the landing page and the services of ORDS itself: administration network only
-location /ords/_/ {
-    allow 10.10.10.0/24;      # administration network of the site
-    deny  all;
-    proxy_pass http://127.0.0.1:8081;
-    # plus the proxy_set_header lines of the main location /ords/ of the
-    # template (X-Forwarded-For overwritten, X-Forwarded-Proto https ...)
-}
 
 # the bare context path goes to the application, not to the landing page
 location = /ords/ {
@@ -589,7 +588,8 @@ location = /ords/ {
   https://<host>/ords/_/landing` answers 403, the application still opens.
   The health check of this library asks ORDS directly on `127.0.0.1:8081`
   and is not touched by the rule.
-- Way back: remove the two locations and `nginx -s reload`.
+- Way back: `ORDS_N_INTERNAL_PATHS=false` and `05-setup-nginx.sh --apply`;
+  for the redirect, remove the location and `nginx -s reload`.
 - **Open:** whether a page of the APEX Builder or of an application loads
   something from `/ords/_/` later (only the sign-in page was looked at).
   Closes with the rule in place on the test host, one walk through Builder

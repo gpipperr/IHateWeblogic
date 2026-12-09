@@ -151,12 +151,28 @@ if ! $DB_DONE; then
 select 'APEX|'||status from dba_registry where comp_id = 'APEX';
 select 'INV|'||count(*) from dba_objects where owner = '$SCHEMA' and status = 'INVALID';")"
     _pv="$(printf '%s\n' "$R" | sed -n 's/^P|//p')"
+    # catpatch ends with "ORA-20001: Stop further processing ... can be ignored":
+    # not an error, the result is read from APEX_PATCHES
     [ -n "$_pv" ] && ok "Patch $NR installed: version ${_pv%%|*}, APEXlang ${_pv#*|}" \
         || fail "Patch $NR not in APEX_PATCHES – see $SQLLOG"
+    # ORDS and APEX as a pair: the APEXlang compiler in the linked ords.war must
+    # be at least the APEXlang version of the patch (ords_architecture.md 1a)
+    _need="${_pv#*|}"; _al="$(ords_apexlang_ver "$APEX_ORDS_BASE/ords_${INST}/ords")"
+    if [ -z "$_need" ] || [ -z "$_al" ]; then
+        info "APEXlang: patch ${_need:-?}, compiler in ords_${INST} ${_al:-not found} – not compared"
+    elif ver_ge "$_al" "$_need"; then
+        ok "APEXlang compiler $_al in ords_${INST} >= $_need of the patch"
+    else
+        warn "APEXlang compiler $_al in ords_${INST} older than $_need of the patch – 06-patch-ords.sh (Builder may fail)"
+    fi
     [ "$(printf '%s\n' "$R" | sed -n 's/^APEX|//p')" = "VALID" ] && ok "APEX registry VALID" \
         || fail "APEX registry not VALID after the patch – see $SQLLOG"
     _inv="$(printf '%s\n' "$R" | sed -n 's/^INV|//p')"
-    [ "${_inv:-0}" -eq 0 ] && ok "no invalid objects in $SCHEMA" || warn "$_inv invalid objects in $SCHEMA"
+    if [ "${_inv:-0}" -eq 0 ]; then
+        ok "no invalid objects in $SCHEMA"
+    else
+        warn "$_inv invalid objects in $SCHEMA – exec utl_recomp.recomp_serial('$SCHEMA') as SYS, then count again"
+    fi
 fi
 
 # =============================================================================
@@ -179,6 +195,14 @@ if [ -d "$IMG_NEW" ] && [ "$_old" != "APEX_${VER}_p${NR}" ]; then
 elif [ -d "$IMG_NEW" ]; then
     ok "link $WEB/apex_${INST} -> $_old"
 fi
+# images = database: gApexVersion of apex_version.js carries the patch level
+# (apex_architecture.md 5c) – a forgotten image copy shows here
+_dbv="$(_q "select 'PV|'||patch_version from ${SCHEMA}.apex_patches order by installed_on desc fetch first 1 row only;" | sed -n 's/^PV|//p')"
+_jsv="$(sed -n 's/.*gApexVersion *= *"\([^"]*\)".*/\1/p' "$WEB/apex_${INST}/apex_version.js" 2>/dev/null | head -1)"
+if [ -n "$_dbv" ] && [ -n "$_jsv" ]; then
+    [ "$_dbv" = "$_jsv" ] && ok "images $_jsv = patch level in the database" \
+        || warn "images $_jsv <> patch level $_dbv in the database – image copy / link of step 3"
+fi
 
 # =============================================================================
 # 4. Start ORDS again
@@ -186,6 +210,13 @@ fi
 if $ORDS_ACTIVE && ! systemctl is-active --quiet "$UNIT" 2>/dev/null; then
     section "ORDS"
     ihw_run_root systemctl start "$UNIT" && ok "ORDS started ($UNIT)" || fail "Cannot start $UNIT"
+    _pv_="ORDS_${INST}_PORT"; _pt="${!_pv_:-$((8080 + INST))}"
+    _cv_="ORDS_${INST}_CONTEXT"; _cx="${!_cv_:-/ords}"
+    ords_wait_http "http://127.0.0.1:${_pt}${_cx}/" 150 > /dev/null
+    # sign-in page through the friendly URL = APEX behind ORDS works (06- does the same)
+    _ac="$(curl -s -L -b '' -o /dev/null -w '%{http_code}' --max-time 30 "http://127.0.0.1:${_pt}${_cx}/apex" 2>/dev/null)"
+    [ "$_ac" = "200" ] && ok "APEX sign-in page through the friendly URL: HTTP 200" \
+        || warn "APEX sign-in page (${_cx}/apex): HTTP ${_ac:-none} – expected 200; Builder fails, f?p works: README section 7"
 fi
 
 IHW_SYS_PWD=""

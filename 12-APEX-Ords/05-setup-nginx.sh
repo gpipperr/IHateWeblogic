@@ -94,8 +94,10 @@ else
     INC_OK=false
 fi
 if [ "$INTERNAL" = "true" ]; then
-    if [ -r "$INTERNAL_INC" ]; then
+    if [ -r "$INTERNAL_INC" ] && grep -qE '^[[:space:]]*deny[[:space:]]+all;' "$INTERNAL_INC"; then
         ok "$INTERNAL_INC present (class internal for ${CTX}/_/)"
+    elif [ -r "$INTERNAL_INC" ]; then
+        fail "$INTERNAL_INC has no 'deny all;' – re-render it: 09-Install/04-root_nginx.sh --apply"
     else
         fail "$INTERNAL_INC missing – 09-Install/04-root_nginx.sh --apply first (writes the address snippets)"
     fi
@@ -175,7 +177,7 @@ if [ "$INTERNAL" = "true" ]; then
 else
     sed -i '/#@ORDS_INTERNAL_BEGIN@/,/#@ORDS_INTERNAL_END@/d' "$TMP"
 fi
-if ihw_run_root cmp -s "$TMP" "$CONF" 2>/dev/null; then
+if cmp -s "$TMP" "$CONF" 2>/dev/null; then                 # 644, readable without root
     ok "$CONF up to date"; NEW_CONF=false
 else
     [ -f "$CONF" ] && info "$CONF differs from the template" || info "$CONF does not exist yet"
@@ -244,6 +246,7 @@ if [ "$INTERNAL" = "true" ]; then
         || warn "https://${FQDN}${CTX}/_/landing from the host -> HTTP ${_code:-none} (expected 200)"
     info "From a public address ${CTX}/_/ now answers 403 - check from outside: curl -sk -o /dev/null -w '%{http_code}' https://${FQDN}${CTX}/_/landing"
 fi
+info "SQL Developer Web paths (/<alias>/_sdw/, /<alias>/_/sql, /<alias>/_/db-api/) lie outside ${CTX}/_/ – switch them off in ORDS (04-, ords_rest_interface.md 3.1a)"
 info "Browser: https://${FQDN}${CTX}/apex – workspace INTERNAL, user ADMIN (password in apex_sec.conf.des3)"
 
 printLine

@@ -50,7 +50,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-VERSION = "2026-11-12.1"
+VERSION = "2026-12-09.1"
 REPO = "gpipperr/IHateWeblogic"
 BLOB = "https://github.com/%s/blob/main/" % REPO
 TREE = "https://github.com/%s/tree/main/" % REPO
@@ -63,6 +63,21 @@ LINK_RE = re.compile(r'(!?)\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)(\s+"[^"]*")?
 HTML_RE = re.compile(r'\b(href|src)="([^"]+)"')
 HEAD_RE = re.compile(r'^(#{1,6})\s+(.*?)\s*#*\s*$')
 FENCE_RE = re.compile(r'^\s*(```|~~~)')
+
+
+def fence_step(line, fence):
+    """new fence state: a fence opens with ``` or ~~~ and closes only with the
+    SAME characters (CommonMark) - a "~~~" line inside a ``` block (ASCII art)
+    is content (2026-12-09, nginx_as_secure_proxy.md castle diagram).
+    Returns (state, is_fence_line); state = "" (outside) or the marker."""
+    m = FENCE_RE.match(line)
+    if not m:
+        return fence, False
+    if not fence:
+        return m.group(1), True
+    if m.group(1) == fence:
+        return "", True
+    return fence, False
 
 
 # --- helpers -------------------------------------------------------------------
@@ -116,16 +131,14 @@ _anchor_cache = {}
 def anchors_of(path):
     if path in _anchor_cache:
         return _anchor_cache[path]
-    ids, seen, fence = set(), {}, False
+    ids, seen, fence = set(), {}, ""
     try:
         lines = open(path, encoding="utf-8").read().split("\n")
     except OSError:
         lines = []
     for line in lines:
-        if FENCE_RE.match(line):
-            fence = not fence
-            continue
-        if fence:
+        fence, is_f = fence_step(line, fence)
+        if is_f or fence:
             continue
         for m in re.finditer(r'<a\s+(?:name|id)="([^"]+)"', line):
             ids.add(m.group(1))
@@ -157,12 +170,10 @@ def has_front_matter(path):
 
 def iter_links(md):
     """(line_no, kind, target) for every relative link outside fenced code."""
-    fence = False
+    fence = ""
     for no, line in enumerate(open(md, encoding="utf-8").read().split("\n"), 1):
-        if FENCE_RE.match(line):
-            fence = not fence
-            continue
-        if fence:
+        fence, is_f = fence_step(line, fence)
+        if is_f or fence:
             continue
         for m in LINK_RE.finditer(line):
             yield no, ("image" if m.group(1) else "link"), m.group(3)
@@ -237,12 +248,10 @@ def fix_files(root, files, excludes, cats, apply):
                         "check_pages_links_backup_" + stamp.strftime("%H%M%S"))
     for md in files:
         old = open(os.path.join(root, md), encoding="utf-8").read()
-        lines, fence = old.split("\n"), False
+        lines, fence = old.split("\n"), ""
         for i, line in enumerate(lines):
-            if FENCE_RE.match(line):
-                fence = not fence
-                continue
-            if fence:
+            fence, is_f = fence_step(line, fence)
+            if is_f or fence:
                 continue
 
             def rp(m):
@@ -405,10 +414,10 @@ def link_code(root, files, excludes, apply):
                 or is_excluded(md, excludes):
             continue
         old = open(os.path.join(root, md), encoding="utf-8").read()
-        lines, fence, pre, seen = old.split("\n"), False, False, set()
+        lines, fence, pre, seen = old.split("\n"), "", False, set()
         for i, line in enumerate(lines):
-            if FENCE_RE.match(line):
-                fence = not fence
+            fence, is_f = fence_step(line, fence)
+            if is_f:
                 continue
             if "<pre" in line:
                 pre = True

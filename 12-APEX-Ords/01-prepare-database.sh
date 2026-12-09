@@ -142,7 +142,17 @@ else
     [ "$A_STAT" = "VALID" ] && ok "APEX $A_VER $A_STAT (schema $A_SCHEMA)" || warn "APEX $A_VER $A_STAT (schema $A_SCHEMA)"
 fi
 while IFS='|' read -r _u _ts _st; do
-    [ -n "$_u" ] && info "$(printf "  %-22s tablespace %-12s %s" "$_u" "$_ts" "$_st")"
+    [ -n "$_u" ] || continue
+    _line="$(printf "  %-22s tablespace %-12s %s" "$_u" "$_ts" "$_st")"
+    if [ "$_u" = "APEX_LISTENER" ] && [[ "$_st" == OPEN* ]] && [ -n "${A_VER:-}" ] && ver_ge "$(printf '%s' "$A_VER" | cut -d. -f1-2)" "26.2"; then
+        # gone since APEX 26.2 – left over from an upgrade (apex_architecture.md 2a)
+        warn "$_line – left over from an APEX release before 26.2; lock it (alter user APEX_LISTENER account lock)"
+    elif [[ "$_u" == APEX_[0-9]* ]] && [ -n "${A_SCHEMA:-}" ] && [ "$_u" != "$A_SCHEMA" ]; then
+        # never apxremov of the old release – shared objects (apex_architecture.md 5b)
+        warn "$_line – schema of an older APEX release; drop after acceptance (drop user ... cascade, never apxremov.sql of the old release – apex_architecture.md 5b)"
+    else
+        info "$_line"
+    fi
 done <<< "$(_v USR)"
 while IFS='|' read -r _ts _n _mb; do
     [ -n "$_ts" ] && info "$(printf "  APEX segments in %-12s %s segments, %s MB" "$_ts" "$_n" "$_mb")"

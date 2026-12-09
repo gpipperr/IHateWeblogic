@@ -100,12 +100,7 @@ IHW_SYS_PWD="${DB_SYS_PWD:-}"; unset DB_SYS_PWD DB_SCHEMA_PWD
 # 0. Prerequisites
 # =============================================================================
 section "Prerequisites"
-_jm="$(java_major "${JDK_HOME:-/nonexistent}")"
-if [ "${_jm:-0}" -ge 17 ]; then
-    ok "Java $_jm ($JDK_HOME) – ORDS 26 supports 17 / 21 / 25"
-else
-    fail "JDK_HOME ${JDK_HOME:-?}: Java ${_jm:-?} – ORDS needs 17 or newer"
-fi
+ords_java_check
 STATE="$(_q "select 'CON|'||sys_context('userenv','con_name') from dual;
 select 'APEX|'||version||'|'||status from dba_registry where comp_id = 'APEX';
 select 'TS|'||tablespace_name from dba_tablespaces where tablespace_name in ('$TS', '$TEMP');
@@ -159,6 +154,12 @@ _heap_mb="$(( ${HEAP%[GgMm]} * ( $( [[ "$HEAP" == *[Gg] ]] && printf 1024 || pri
 ihw_can_sudo && ok "sudo available (systemd, $LOG_DIR)" || warn "No sudo – the root steps are printed"
 
 if [ "${CNT_FAIL:-0}" -gt 0 ] || ! $APPLY; then
+    # read-only (ords config info, no SYS): show the settings with risk of an
+    # existing instance also in the dry-run
+    if ! $APPLY && $INSTALL_DONE; then
+        section "Settings with risk (read back)"
+        ords_feature_check "$INST"
+    fi
     $APPLY || info "Dry-run – --apply installs ORDS (ords install ~1-2 min) and starts $UNIT"
     IHW_SYS_PWD=""; printLine; print_summary; exit "$EXIT_CODE"
 fi
@@ -278,6 +279,11 @@ _foreign="$(find "$CFG" -type f \( -name '*.bak' -o -name '*.old' -o -name '*~' 
 # =============================================================================
 # 4. Runtime accounts – profile without expiry, proxy rights
 # =============================================================================
+# Read back the settings with risk – also when "ords install" was skipped
+# (existing repository): the install options are set only once
+section "Settings with risk (read back)"
+ords_feature_check "$INST"
+
 section "Runtime accounts"
 apex_profile_run assign
 _q "select 'PX|'||proxy||'|'||client from proxy_users where proxy = 'ORDS_PUBLIC_USER' order by client;
