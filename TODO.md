@@ -448,9 +448,9 @@ WebLogic-deployed ORDS at a customer; verify
   - configuration split **built 2026-12-09** (`04-root_nginx.sh`: product files in `oracle-wls.d/`,
     `ihw.d/allow_admin.inc` / `allow_admin_cmds.inc` / `allow_internal.inc`; `05-setup-nginx.sh`
     switch `ORDS_N_INTERNAL_PATHS`; readers `domain_secret_check.sh`, `wlsmon.py`, export tool):
-    first `04-root_nginx.sh --apply` on the test host (migration of the one-file layout) and
-    `05-setup-nginx.sh --apply`, then at a customer; tested so far with `--render-only`, a scratch
-    Nginx with simulated clients and an isolated `--apply` with a fake root;
+    live on the test host 2026-12-09 (`04- --render-only` + `--apply` migrated the one-file
+    layout, `05-setup-nginx.sh --apply`, all paths answer as before, `domain_secret_check.sh` OK);
+    open: first run at a customer;
   - `ORDS_1_INTERNAL_PATHS=true` on the test host with APEX Builder + one application, then
     decide the default;
   - `authid` request limit (`limit_req`) for the Reports server.

@@ -767,7 +767,6 @@ server {
 - APEX Builder on the admin network: can it be closed by path without hurting
   the applications.
 - wlsmon: address rule yes or no.
-- Layout of 5.1: first `04-root_nginx.sh --apply` on the test host and at a
-  customer (so far render, a scratch Nginx and an isolated apply with a
-  fake root).
+- Layout of 5.1: live on the test host since 2026-12-09 (migration of the
+  one-file layout by `04- --apply`); first run at a customer open.
 - `authid` request limit for the Reports server.
