@@ -312,7 +312,429 @@ paths are relative to that directory. Layout, service and log rotation:
 [nginx_windows.md](nginx_windows.md); update procedure on a Forms & Reports 12c
 host: [12c CSPU Nov 2026, Windows step 02](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/02-nginx_update_link_windows.md).
 
-## 9. Open points
+## 9. A complete example
+
+One file with every directive of this page, for Forms, Reports, ORDS and APEX
+on one host, each directive with a comment above it:
+[examples/nginx_secure_proxy_example.conf](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/examples/nginx_secure_proxy_example.conf).
+It is an example for reading and comparing, not the configuration the library
+writes (that comes from `04-` and `12-APEX-Ords/05-setup-nginx.sh`, section
+5.1). Unlike the target of 5.2 it keeps everything in one file and writes the
+addresses with two `geo` maps (`$ihw_private`, `$ihw_admin`) at the top, so the
+addresses still stand in one place.
+
+What differs from the library template: one `geo` map for the admin network
+instead of `allow` lines, `/ords/_/` closed for public addresses,
+`location / { return 404; }` so "not routed" is written down, an explicit 404
+for `/management`, `ssl_session_tickets off`, three security headers,
+`limit_req` for `/reports/` and `/ords/`, and the APEX Builder rule as a
+commented block.
+
+**confirmed (live)** test host 2026-12-09: `nginx -t` ok (1.20.1). The file ran
+once unprivileged on port 18443 against the live upstreams of the host. The
+client address was simulated with `set_real_ip_from 127.0.0.1` and an
+`X-Forwarded-For` header (and `127.0.0.1` taken out of `$ihw_admin` for the
+test):
+
+| Path | Maintenance network `10.10.10.20` | Private (an address in `192.168.0.0/16`) | Public `8.8.8.8` |
+|---|---|---|---|
+| `/console`, `/em` | 302 (login) | 403 | 403 |
+| `/management/weblogic/latest` | 404 | 404 | 404 |
+| `/reports/rwservlet/showjobs` | 499 (Reports server) | 403 | 403 |
+| `/forms/frmservlet` | 200 | 200 | 200 |
+| `/ords/_/landing` | 200 | 200 | 403 |
+| `/ords/r/apex/workspace-sign-in` | 302 | 302 | 302 |
+| `/foo` (no location) | 404 | 404 | 404 |
+| `/.git/config` | 403 | 403 | 403 |
+
+Port 80 answered 301 to `https://`, and every answer carried `Server: nginx`
+plus the three security headers. Not covered by the test: the `limit_req`
+values under real load (APEX pages, report runs), the commented APEX Builder
+block, a real client behind a load balancer, and whether the headers clash with
+headers WebLogic or ORDS set themselves.
+
+```nginx
+# =============================================================================
+# nginx_secure_proxy_example.conf - example of a secure Nginx configuration
+# for Oracle Forms, Reports, ORDS and APEX on one host
+# =============================================================================
+# Concept page : 80-FMW-Architecture/nginx_as_secure_proxy.md (section 9)
+# State        : EXAMPLE, 2026-12-09. "nginx -t" ok (1.20.1); run once on the
+#                test host on a high port against the live upstreams, client
+#                addresses simulated: the access classes answer as planned
+#                (table in section 9 of the page). The limit_req values and
+#                the APEX Builder block never ran against real users. The library itself writes its configuration from
+#                09-Install/nginx-wls.conf.template and
+#                12-APEX-Ords/templates/nginx-ords.conf.template.
+# Place        : /etc/nginx/conf.d/<name>.conf (read inside the http block of
+#                nginx.conf, so this file has no http {} of its own).
+# Demo values  : host orafusion01.pipperr.local, admin network 10.10.10.0/24,
+#                ports 9001 / 9002 / 7001 / 8081 - replace them.
+#
+# Access classes of the concept page:
+#   public      every client that reaches port 443
+#   internal    private address ranges only          ($ihw_private)
+#   admin       maintenance network only             ($ihw_admin)
+#   not routed  no path from outside, answer 404
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# http context: once for the whole Nginx
+# -----------------------------------------------------------------------------
+
+# log_format: the "main" format plus three times (request, upstream answer,
+# upstream connect), so a slow answer can be split into client and server side
+log_format ihw_timing '$remote_addr - $remote_user [$time_local] "$request" '
+                      '$status $body_bytes_sent "$http_referer" '
+                      '"$http_user_agent" "$http_x_forwarded_for" '
+                      'rt=$request_time urt=$upstream_response_time uct=$upstream_connect_time';
+
+# server_tokens: no version number in the "Server" header and on error pages
+server_tokens off;
+
+# geo: sets $ihw_private to 1 for private and local client addresses
+# (class "internal"); the only place where these ranges are written
+geo $ihw_private {
+    default         0;
+    127.0.0.0/8     1;
+    10.0.0.0/8      1;
+    172.16.0.0/12   1;
+    192.168.0.0/16  1;
+    ::1/128         1;
+    fc00::/7        1;
+}
+
+# geo: sets $ihw_admin to 1 for the maintenance network (class "admin");
+# the only place where ADMIN_IP_RANGE is written. 127.0.0.1 lets the scripts
+# of the host reach the Reports admin commands.
+geo $ihw_admin {
+    default         0;
+    127.0.0.1/32    1;
+    10.10.10.0/24   1;
+}
+
+# set_real_ip_from / real_ip_header: ONLY behind a load balancer or NAT
+# gateway. Without them Nginx sees the address of that device, and every
+# client looks private. Name exactly the device, never a whole range.
+#set_real_ip_from 10.10.10.5;
+#real_ip_header   X-Forwarded-For;
+
+# limit_req_zone: memory zone that counts requests per client address
+# (10 MB hold about 160 000 addresses). Values not tested with real load.
+limit_req_zone $binary_remote_addr zone=ihw_reports:10m rate=10r/s;
+limit_req_zone $binary_remote_addr zone=ihw_ords:10m    rate=50r/s;
+
+# limit_req_status: answer for a request over the limit (default would be 503)
+limit_req_status 429;
+
+# upstream: the targets behind Nginx; all listen on the loopback only
+upstream wls_forms {
+    server 127.0.0.1:9001;
+    # keepalive: idle connections to the upstream kept open for reuse
+    keepalive 32;
+}
+
+upstream wls_reports {
+    server 127.0.0.1:9002;
+    keepalive 32;
+}
+
+upstream wls_admin {
+    server 127.0.0.1:7001;
+}
+
+upstream ords {
+    server 127.0.0.1:8081;
+    keepalive 16;
+}
+
+# -----------------------------------------------------------------------------
+# Port 80: only the redirect to HTTPS
+# -----------------------------------------------------------------------------
+server {
+    # listen: port and address family this server answers on
+    listen 80;
+    listen [::]:80;
+
+    # server_name: host name(s) this server block is for
+    server_name orafusion01.pipperr.local;
+
+    # return 301: permanent redirect, nothing is proxied on port 80
+    return 301 https://$host$request_uri;
+}
+
+# -----------------------------------------------------------------------------
+# Port 443: the only entry of the middleware stack
+# -----------------------------------------------------------------------------
+server {
+    # listen ... ssl: TLS on this port
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name orafusion01.pipperr.local;
+
+    # ssl_certificate / ssl_certificate_key: certificate chain (server first,
+    # then the intermediates) and its private key (mode 600, owner root)
+    ssl_certificate     /etc/nginx/ssl/fullchain.pem;
+    ssl_certificate_key /etc/nginx/ssl/privkey.pem;
+
+    # ssl_protocols: TLS 1.2 and 1.3 only
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    # ssl_ciphers: TLS 1.2 ciphers with forward secrecy and AEAD only
+    # (TLS 1.3 ciphers are not set here, OpenSSL picks safe ones)
+    ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:DHE-RSA-AES128-GCM-SHA256';
+
+    # ssl_prefer_server_ciphers: the order above wins, not the client's
+    ssl_prefer_server_ciphers on;
+
+    # ssl_session_cache / ssl_session_timeout: TLS sessions resumed from a
+    # shared cache, so a reconnect needs no full handshake
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    # ssl_session_tickets: off = resumption only through the cache above;
+    # no ticket key that never rotates (the library template keeps the default)
+    ssl_session_tickets off;
+
+    # add_header ... always: security headers on every answer, errors included.
+    # A location with an add_header of its own inherits NONE of these.
+    # Strict-Transport-Security: only after HTTPS works for every path, the
+    # browser then refuses plain HTTP for a year
+    #add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    # X-Content-Type-Options: the browser does not guess a content type
+    add_header X-Content-Type-Options "nosniff" always;
+    # X-Frame-Options: pages may be framed by the same host only (APEX uses
+    # frames of its own host)
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    # Referrer-Policy: other sites see only the host, not the full URL with
+    # its parameters
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # access_log / error_log: own files of this server, with the times
+    access_log /var/log/nginx/ihw_access.log ihw_timing;
+    error_log  /var/log/nginx/ihw_error.log warn;
+
+    # client_max_body_size: largest request body (uploads, Reports output)
+    client_max_body_size 100m;
+
+    # gzip / gzip_types: compress text answers
+    gzip on;
+    gzip_types text/plain text/css application/javascript application/json
+               application/xml text/xml image/svg+xml;
+
+    # --- headers to WebLogic, inherited by every location below ------------
+    # Inherited ONLY by a location that sets no proxy_set_header of its own.
+
+    # proxy_http_version: HTTP/1.1 to the upstream, needed for keepalive
+    proxy_http_version      1.1;
+    # proxy_set_header Host: the host name the client asked for
+    proxy_set_header        Host               $host;
+    # X-Real-IP / X-Forwarded-For: the client address. X-Forwarded-For is
+    # OVERWRITTEN, not appended: a client could fake its address otherwise
+    proxy_set_header        X-Real-IP          $remote_addr;
+    proxy_set_header        X-Forwarded-For    $remote_addr;
+    # X-Forwarded-Proto: the upstream builds https links
+    proxy_set_header        X-Forwarded-Proto  https;
+    # Connection "": no "close" to the upstream, keepalive stays usable
+    proxy_set_header        Connection         "";
+    # proxy_connect_timeout / proxy_read_timeout / proxy_send_timeout: how long
+    # Nginx waits for the connect, for the answer, for sending the request
+    proxy_connect_timeout   60s;
+    proxy_read_timeout      120s;
+    proxy_send_timeout      120s;
+    # WL-Proxy-Client-IP / WL-Proxy-SSL: set by the proxy for WebLogic
+    # (client address, "the client used TLS")
+    proxy_set_header        WL-Proxy-Client-IP $remote_addr;
+    proxy_set_header        WL-Proxy-SSL       true;
+    # WL-Proxy-* / WL-PATH-* / X-WebLogic-* / tyrus "": headers a CLIENT sends
+    # with these names are dropped. With weblogic-plugin-enabled WebLogic
+    # trusts them; only the proxy may set them (MOS KB559857).
+    proxy_set_header        WL-Proxy-Client-Cert           "";
+    proxy_set_header        WL-Proxy-Client-Keysize        "";
+    proxy_set_header        WL-Proxy-Client-Secretkeysize  "";
+    proxy_set_header        WL-Proxy-Client-Port           "";
+    proxy_set_header        WL-PATH-TRIM                   "";
+    proxy_set_header        WL-PATH-PREPEND                "";
+    proxy_set_header        X-WebLogic-KeepAliveSecs       "";
+    proxy_set_header        X-WebLogic-Force-JVMID         "";
+    proxy_set_header        X-WebLogic-JVMID               "";
+    proxy_set_header        X-WebLogic-Request-ClusterInfo "";
+    proxy_set_header        X-WebLogic-Cluster-List        "";
+    proxy_set_header        X-WebLogic-Cluster-Hash        "";
+    proxy_set_header        tyrus-connection-id            "";
+
+    # =========================================================================
+    # Not routed: everything that has no location of its own
+    # =========================================================================
+
+    # location /: the shortest prefix, used only when nothing else matches;
+    # return 404 = "not routed" for every path not listed below
+    location / {
+        return 404;
+    }
+
+    # location ~ /\.: regex for hidden files (.git, .htaccess); deny all = 403
+    location ~ /\. {
+        deny all;
+        access_log off;
+    }
+
+    # =========================================================================
+    # WebLogic
+    # =========================================================================
+
+    # location = /management: exact match; the REST Management API can deploy
+    # and stop servers, it is never routed (the monitor calls 127.0.0.1:7001)
+    location = /management { return 404; }
+    location ^~ /management/ { return 404; }
+
+    # /console, /em: class admin. "if" with nothing but "return" inside counts
+    # as the safe use of if; the headers of the server block stay inherited.
+    location /console {
+        if ($ihw_admin = 0) { return 403; }
+        proxy_pass http://wls_admin;
+    }
+
+    location /em {
+        if ($ihw_admin = 0) { return 403; }
+        proxy_pass http://wls_admin;
+    }
+
+    # =========================================================================
+    # Forms
+    # =========================================================================
+
+    # proxy_pass: send the request to the upstream; proxy_cookie_path keeps
+    # the session cookie on /forms
+    location /forms/ {
+        proxy_pass http://wls_forms;
+        proxy_cookie_path /forms /forms;
+    }
+
+    location = /forms {
+        return 301 /forms/;
+    }
+
+    # alias: static files of the Forms client bundle from disk, no upstream;
+    # autoindex off = no directory listing
+    location /formsWeb/ {
+        alias /srv/formsWeb/;
+        autoindex off;
+        index index.html;
+    }
+
+    # =========================================================================
+    # Reports
+    # =========================================================================
+
+    # Regex location (~* = case-insensitive): it wins over the prefix
+    # /reports/ below. Admin web commands only for the maintenance network
+    # and the host itself.
+    location ~* ^/reports/rwservlet/(getserverinfo|showjobs|showenv|showmap|showauth|delauth|killjobid|parsequery|stopserver) {
+        if ($ihw_admin = 0) { return 403; }
+        proxy_pass http://wls_reports;
+        proxy_cookie_path /reports /reports;
+    }
+
+    location /reports/ {
+        # limit_req: at most "rate" of the zone per address, "burst" requests
+        # may queue, nodelay answers them at once. Slows down guessing of
+        # authid passwords - not tested
+        limit_req zone=ihw_reports burst=20 nodelay;
+        proxy_pass http://wls_reports;
+        proxy_cookie_path /reports /reports;
+        # longer timeouts for large or slow report output
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+    }
+
+    location = /reports {
+        return 301 /reports/;
+    }
+
+    # =========================================================================
+    # ORDS and APEX
+    # =========================================================================
+    # The ORDS locations set their own proxy_set_header lines, so they inherit
+    # none from the server block (no WebLogic headers to ORDS).
+
+    # ^~: prefix that stops the regex search. /ords/_/ is ORDS itself (landing
+    # page, REST-enabled SQL, statistics, Instance API): class internal -
+    # not tested
+    location ^~ /ords/_/ {
+        if ($ihw_private = 0) { return 403; }
+        proxy_pass         http://ords;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Forwarded-For   $remote_addr;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-Proto https;
+        proxy_set_header   X-Forwarded-Port  443;
+        proxy_set_header   X-Forwarded-Host  $host;
+        proxy_set_header   Connection        "";
+    }
+
+    # APEX Builder on the maintenance network: an ASSUMPTION, see section 3 of
+    # the concept page. Remove the comment signs only after a test with the
+    # applications of the host.
+    #location ^~ /ords/r/apex/ {
+    #    if ($ihw_admin = 0) { return 403; }
+    #    proxy_pass         http://ords;
+    #    proxy_set_header   Host              $host;
+    #    proxy_set_header   X-Forwarded-For   $remote_addr;
+    #    proxy_set_header   X-Real-IP         $remote_addr;
+    #    proxy_set_header   X-Forwarded-Proto https;
+    #    proxy_set_header   X-Forwarded-Port  443;
+    #    proxy_set_header   X-Forwarded-Host  $host;
+    #    proxy_set_header   Connection        "";
+    #}
+
+    # /ords/: APEX applications and REST modules, class public
+    location /ords/ {
+        # limit_req: APEX pages load many files at once, so a large burst -
+        # not tested
+        limit_req zone=ihw_ords burst=100 nodelay;
+        proxy_pass         http://ords;
+        proxy_set_header   Host              $host;
+        proxy_set_header   X-Forwarded-For   $remote_addr;
+        proxy_set_header   X-Real-IP         $remote_addr;
+        proxy_set_header   X-Forwarded-Proto https;
+        # X-Forwarded-Port / X-Forwarded-Host: ORDS builds its redirects and
+        # links with the outside port and host
+        proxy_set_header   X-Forwarded-Port  443;
+        proxy_set_header   X-Forwarded-Host  $host;
+        proxy_set_header   Connection        "";
+        proxy_read_timeout 300s;
+        proxy_send_timeout 300s;
+        # proxy_buffer_size / proxy_buffers / proxy_busy_buffers_size: room for
+        # the large headers and pages of APEX
+        proxy_buffer_size       128k;
+        proxy_buffers           4 256k;
+        proxy_busy_buffers_size 256k;
+    }
+
+    # /i/: static files of APEX (IMAGE_PREFIX) straight from disk
+    location /i/ {
+        alias /srv/apex/apex_1/;
+        # expires: browsers may cache the files for 7 days
+        expires 7d;
+        access_log off;
+    }
+
+    # =========================================================================
+    # Nginx itself
+    # =========================================================================
+
+    # health check of a load balancer: answered by Nginx, nothing proxied
+    location = /nginx-health {
+        access_log off;
+        # default_type: content type for the answer of "return"
+        default_type text/plain;
+        return 200 "OK\n";
+    }
+}
+```
+
+## 10. Open points
 
 - `/ords/_/` and SQL Developer Web: rule of 4.2 to test on the test host, then
   into `12-APEX-Ords/05-setup-nginx.sh` ([TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md), "Hardening: ORDS landing page").

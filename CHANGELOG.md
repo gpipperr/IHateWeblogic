@@ -10,6 +10,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **[nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md) section 9: a complete
+  example configuration** for Forms, Reports, ORDS and APEX on one host,
+  [examples/nginx_secure_proxy_example.conf](80-FMW-Architecture/examples/nginx_secure_proxy_example.conf),
+  every directive with a comment above it (two `geo` maps as the one place for the addresses,
+  `location / { return 404; }`, `/ords/_/` internal, security headers, `limit_req`). `nginx -t` ok;
+  run once on the test host on a high port with simulated client addresses: the access classes
+  answer as planned. Open points of the page are now section 10.
 - **[80-FMW-Architecture/README.md](80-FMW-Architecture/README.md): documents grouped by product**
   (Oracle basics, Java, Nginx, WebLogic, Forms, Reports, ORDS, APEX), each group with a heading and
   one sentence; the rows themselves are unchanged. Three links of the 12c CSPU Windows pages now

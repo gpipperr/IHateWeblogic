@@ -438,7 +438,7 @@ WebLogic-deployed ORDS at a customer; verify
     the planned `07-check-ords-apex-security.sh`; then replace the sketch on the page by the
     tested rule.
 - [ ] **Nginx as the secure proxy: open paths and configuration split** (2026-12-09, concept page
-  [nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md), section 9):
+  [nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md), section 10):
   - Forms: which paths below `/forms/` (files of `forms/html`, further servlets) are test or
     diagnostic pages only and can go to the class admin;
   - APEX Builder (`/ords/r/apex/...`, `f?p=4550`) on the admin network on production without
