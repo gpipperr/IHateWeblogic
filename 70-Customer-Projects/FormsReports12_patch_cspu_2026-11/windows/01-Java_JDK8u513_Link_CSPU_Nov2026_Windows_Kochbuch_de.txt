@@ -1,0 +1,973 @@
+================================================================================
+  KOCHBUCH 01 von 05 - Java: Server-JDK 8u513 und Umstellung auf einen Link
+  Forms & Reports 12.2.1.19 / WebLogic 12.2.1.4 - CSPU November 2026
+  MICROSOFT WINDOWS Server 2022 / 2025 - Windows PowerShell 5.1
+  (Manuelle Schritt-fuer-Schritt-Anleitung, Vorlage)
+================================================================================
+  Zielgruppe : Administrator eines Windows-Servers mit Oracle Forms &
+               Reports 12.2.1.19. Jeder Befehl wird einzeln kopiert und
+               eingefuegt.
+  Fassung    : 1, 2026-12-09, Vorlage aus zwei Windows-Laeufen:
+               - Lauf A (Windows Server 2022, 2026-12-02): JDK im
+                 Wartungsfenster des FMW-Patches, altes JDK war ein echtes
+                 Verzeichnis mit neutralem Namen (Variante B)
+               - Lauf B (Windows Server 2025, 2026-12-08): eigenes Fenster,
+                 versionierter JDK-Pfad in 6 Dateien (Variante A), 15
+                 Stellen umgestellt, java_check danach 0 FAIL
+  Reihe      : 01-Java (dieses) -> 02-nginx -> 03-ORDS/APEX ->
+               04-Tomcat/OpenJDK21 -> 05-Forms & Reports Patch (full)
+               05 setzt 01 voraus (OPatch laeuft danach mit dem neuen JDK
+               ueber den Link).
+  Umgebung   : ORACLE_HOME   E:\oracle\fmw
+               DOMAIN_HOME   E:\oracle\user_projects\domains\fr_domain
+               Server-JDK    alt  E:\Java\jdk1.8.0_471
+                             neu  E:\Java\jdk1.8.0_513
+                             Link E:\Java\jdk-1.8 (entsteht hier)
+               Inventory     C:\Program Files\Oracle\Inventory
+               Domain        AdminServer :7001, WLS_FORMS :9001,
+                             WLS_REPORTS :9002, Reports-Server repserver01,
+                             Node Manager localhost:5556
+               Die echten Werte DIESES Servers liest SCHRITT 1 aus.
+  Erstellt   : 2026-12-09
+  Grundlage  : - Logs Lauf B (01_jdk_stellen_vorher.txt,
+                 06_jdk_stellen_nachher.txt, 02_jdk_install.log,
+                 java_check_fmw.ps1 2026-12-07.1), Kochbuch Lauf A
+                 Schritt 4 (Fassung 2026-12-04)
+               - 70-Customer-Projects/FormsReports12_patch_cspu_2026-11/
+                 linux/README.md, Abschnitt 3.1 (JDK 8u513) und 3.3a
+                 (LibOVD 39726402) - gelesen 2026-12-09
+               - 70-Customer-Projects/FormsReports_change_java/README.md
+                 und Java_wechsel_Kochbuch_de.txt (java.security, cacerts)
+               - MOS: CPU435 (Java CSPU November 2026), Patch 40239638
+                 (JDK 8u513 fest) / 18143322 (JDK 8 latest), KB175049
+                 (neues JDK neben das alte), Doc ID 1557737.1 (Lizenz)
+  Ausfall    : Forms / Reports ca. 30-45 Minuten (SCHRITT 3 bis 9).
+               nginx, Tomcat / ORDS laufen weiter.
+  Wichtig    : - PowerShell IMMER "Als Administrator ausfuehren".
+               - Stellen mit "PRUEFEN:" sind in keinem der beiden Laeufe
+                 gelaufen - Ausgabe genau ansehen, bei Abweichung melden.
+               - Erst VORAUSSETZUNGEN / "Wann laeuft dieses Kochbuch"
+                 lesen: davon haengt ab, ob nach SCHRITT 8 gestartet wird.
+================================================================================
+
+
+ZIELSTAND
+--------------------------------------------------------------------------------
+
+  Komponente                      vorher                  nachher       Schritt
+  ------------------------------  ----------------------  ------------  -------
+  Server-JDK (WebLogic, OPatch)   1.8.0_471 (Beispiel)    1.8.0_513     2
+  Pfad in der Konfiguration       E:\Java\jdk1.8.0_471    E:\Java\
+                                                          jdk-1.8       6
+  Link E:\Java\jdk-1.8            -                       -> jdk1.8.0_
+                                                          513           5
+  System-Variable JAVA_HOME, PATH versioniert             E:\Java\
+                                                          jdk-1.8       6.4
+  Forms default.env (PATH)        oft falscher Pfad       ueber Link    7
+  JDK im Home oracle_common\jdk   1.8.0_341               unveraendert  -
+  Client-JRE der Anwender         -                       NICHT hier    11
+
+  Beim naechsten JDK-Update wird nur noch der Link umgehaengt - keine Datei
+  und keine System-Variable mehr.
+
+
+VORAUSSETZUNGEN
+--------------------------------------------------------------------------------
+
+  Warum ein Link
+  --------------
+  WebLogic, Node Manager, OPatch und die System-Variablen nennen heute
+  meist den versionierten Pfad (E:\Java\jdk1.8.0_471). Jedes JDK-Update
+  hiesse: wieder 6 Dateien und die System-Variablen aendern. Dieses
+  Kochbuch stellt EINMAL auf E:\Java\jdk-1.8 um. Danach zeigt nur noch der
+  Link auf das versionierte Verzeichnis.
+  Link-Art: symbolischer Link (cmd /c mklink /D). Lauf A hat zuerst eine
+  Junction geplant und dann mklink /D genommen - beides lief, die
+  Vorlage nimmt mklink /D wie beide Laeufe.
+
+  Wann laeuft dieses Kochbuch  (Entscheidung VOR dem Termin)
+  ------------------------------------------------------------
+  Ab JDK 8u331 brauchen WebLogic-Konsole und EM den LibOVD-Fix (Bug
+  33903365, heute im LibOVD Bundle 39726402, kommt mit Kochbuch 05).
+  SCHRITT 1.6 prueft, ob der Fix schon im Home ist.
+
+  # Bug 33903365 im Home (1.6)        -> eigenes Fenster vor dem Web-
+  #  UND altes JDK schon >= 8u331        Stack (so Lauf B). Nach SCHRITT 8
+  #                                      wird gestartet (SCHRITT 9).
+  # Bug fehlt, oder altes JDK          -> dieses Kochbuch im Wartungs-
+  #  < 8u331, oder unsicher               fenster von Kochbuch 05, direkt
+  #                                      nach dessen Stopp (so Lauf A).
+  #                                      SCHRITT 9 entfaellt: die Domain
+  #                                      bleibt AUS, bis LibOVD 39726402
+  #                                      drin ist (Kochbuch 05).
+
+  Was wo landet
+  -------------
+    E:\oracle\patch\cspu_nov2026\          $WORK (ein Ordner pro Zyklus)
+      patches_cspu_forms_reports_12c_nov2026_windows.csv   neben diesem
+                                           Kochbuch
+      zip\                                 $ZIPDIR (= PATCH_DIR) <- von
+                                           MOS / Kochbuch 05 SCHRITT 1
+        40239638\p40239638_*_MSWIN-x86-64.zip   JDK 8u513 (ca. 200 MB)
+      stage\                               $STAGE <- SCHRITT 2.1 (kurzer
+                                           Pfad wegen 260 Zeichen)
+        jdk-8u513-windows-x64.exe          aus der ZIP <- SCHRITT 2.1
+        logs\                              $LOGDIR, alle Ausgaben 01_*
+    E:\oracle\backup\cspu_nov2026\01_java\  $BACKUP <- SCHRITT 4
+    E:\Java\                               $JBASE
+      jdk1.8.0_471\                        altes JDK, bleibt bis zur
+                                           Abnahme (Rueckweg)
+      jdk1.8.0_513\                        neu <- SCHRITT 2.2
+      jdk-1.8  -> jdk1.8.0_513             $JLINK <- SCHRITT 5
+    C:\tools\fmw_tools\tools\              Kunden-Tools von GitHub
+      java_check_fmw.ps1                   SCHRITT 1.7 und 8 (nur lesen)
+
+  Platz: ca. 1 GB auf E: (ZIP, entpackte .exe, neues JDK).
+
+  Quelldateien
+  ------------
+    Nr        Datei                               Inhalt          Schritt
+    --------  ----------------------------------  --------------  -------
+    40239638  p40239638_*_MSWIN-x86-64.zip        JDK 8u513 x64   2
+              (enthaelt jdk-8u513-windows-x64.exe)
+    18143322  p18143322_*_MSWIN-x86-64.zip        "JDK 8 latest"  2
+              (Alternative; der Name aendert sich nie - Version im
+              Inneren pruefen, MUSS 1.8.0_513 oder neuer sein)
+
+  NUR *MSWIN-x86-64*.zip (Plattform 233P). Pruefsumme gegen MOS bzw.
+  patches_sha256.txt (Kochbuch 05, SCHRITT 1.3).
+  Lizenz: Oracle JDK, das ausschliesslich Oracle-Produkte betreibt, faellt
+  unter die Ausnahme aus MOS Doc ID 1557737.1. Deshalb gibt es Oracle JDK
+  auf diesem Server nur fuer Oracle-Produkte: JDK 8 fuer Forms/WebLogic
+  (dieses Kochbuch) und JDK 21 fuer ORDS standalone (Kochbuch 03);
+  Tomcat (nur noch eigene Anwendungen) bekommt in Kochbuch 04 ein
+  OpenJDK 21 (Entscheidung 2026-12-09).
+
+  Regeln fuer den ganzen Lauf
+  ---------------------------
+  - Neues Fenster -> zuerst SCHRITT 0.
+  - Einen Link NIE mit Remove-Item loeschen (PowerShell 5.1 loescht sonst
+    den INHALT des Ziels) - nur cmd /c rmdir <Link>.
+  - Werte, die spaeter gebraucht werden, stehen in Dateien unter $LOGDIR
+    (01_oldjdk.txt, 01_newjdk.txt, 01_variante.txt).
+
+
+================================================================================
+SCHRITT 0: Fenster und Variablen  (als Administrator, in JEDEM Fenster)
+================================================================================
+
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  # Erwartet: True. False -> Fenster "Als Administrator ausfuehren".
+
+  $OH      = "E:\oracle\fmw"
+
+  $DH      = "E:\oracle\user_projects\domains\fr_domain"
+
+  $JBASE   = "E:\Java"
+
+  $JLINK   = "E:\Java\jdk-1.8"
+
+  $WORK    = "E:\oracle\patch\cspu_nov2026"
+
+  $ZIPDIR  = "$WORK\zip"
+
+  $STAGE   = "$WORK\stage"
+
+  $LOGDIR  = "$STAGE\logs"
+
+  $BACKUP  = "E:\oracle\backup\cspu_nov2026\01_java"
+
+  $TOOLS   = "C:\tools\fmw_tools\tools"
+
+  $FILES  = "$OH\oui\.globalEnv.properties", "$DH\bin\setDomainEnv.cmd", "$DH\bin\setDomainEnv.sh", "$DH\bin\setNMJavaHome.cmd", "$DH\bin\setNMJavaHome.sh", "$DH\nodemanager\nodemanager.properties"
+  # die sechs Dateien mit dem JDK-Pfad (SCHRITT 1.3)
+
+  New-Item -ItemType Directory -Force -Path $LOGDIR, $BACKUP | Out-Null
+
+  Test-Path "$OH\OPatch\opatch.bat", "$DH\config\config.xml", "$TOOLS\java_check_fmw.ps1"
+  # Erwartet: True True True. Ein False -> Pfad stimmt nicht, STOP.
+
+  # Nur in einem NEUEN Fenster nach SCHRITT 1 zusaetzlich:
+
+  $OLDJDK  = Get-Content $LOGDIR\01_oldjdk.txt
+
+  $JLINK   = Get-Content $LOGDIR\01_jlink.txt
+
+  "OLDJDK=$OLDJDK  JLINK=$JLINK"
+  # Erwartet z.B.: OLDJDK=E:\Java\jdk1.8.0_471  JLINK=E:\Java\jdk-1.8
+  # Fehlermeldung "nicht gefunden" vor SCHRITT 1.2 ist richtig; LEER
+  # danach -> SCHRITT 1.2 wiederholen.
+
+
+================================================================================
+SCHRITT 1: Ist-Stand festhalten  (als Administrator, System laeuft)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  1.1 Welches JDK nennt das Oracle Home?
+  ----------------------------------------------------------------------------
+
+  # getProperty.cmd JAVA_HOME gibt auf Windows nichts aus (Lauf B) - die
+  # Datei wird direkt gelesen.
+
+  $GE = Select-String -Path "$OH\oui\.globalEnv.properties" -Pattern '^JAVA_HOME=(.*)$'
+
+  $GE.Line
+  # Erwartet (Lauf B): JAVA_HOME=C\:\\oracle\\java\\jdk1.8.0_471
+  # hier also z.B.:    JAVA_HOME=E\:\\Java\\jdk1.8.0_471
+
+  $CONF_JDK = $GE.Matches[0].Groups[1].Value.Replace('\:', ':').Replace('\\', '\')
+
+  "CONF_JDK=$CONF_JDK"
+  # Erwartet: CONF_JDK=E:\Java\jdk1.8.0_471 (normale Schreibweise).
+
+  & "$CONF_JDK\bin\java.exe" -version
+  # Erwartet: java version "1.8.0_471" (Lauf B) bzw. "1.8.0_503" (Lauf A)
+
+  Get-Item -LiteralPath $CONF_JDK | Format-List FullName, LinkType, Target
+  # LinkType LEER = echtes Verzeichnis, sonst SymbolicLink / Junction.
+
+  ----------------------------------------------------------------------------
+  1.2 Welche Variante?  (genau EINE Zeile trifft zu)
+  ----------------------------------------------------------------------------
+
+  # A  CONF_JDK = jdk1.8.0_<nr>, echtes   -> Link NEU anlegen, 6 Dateien
+  #    Verzeichnis (Lauf B)                  + System-Variablen umstellen
+  # B  CONF_JDK = neutraler Name (z.B.    -> Verzeichnis umbenennen in
+  #    E:\Java\jdk-1.8), echtes              jdk<alte Version>, Link mit
+  #    Verzeichnis (Lauf A)                  dem neutralen Namen anlegen,
+  #                                          KEINE Datei aendern
+  # C  CONF_JDK ist schon ein Link         -> nur den Link umhaengen
+  #    (spaeterer Zyklus)                    (SCHRITT 5 Variante C)
+
+  # --- nur Variante A ---
+
+  $OLDJDK = $CONF_JDK
+
+  # --- nur Variante B (Lauf A) ---
+  #   $JLINK   = $CONF_JDK
+  #   $OLD_VER = (Select-String -Path "$CONF_JDK\release" -Pattern '^JAVA_VERSION="(.*)"').Matches[0].Groups[1].Value
+  #   $OLDJDK  = "$JBASE\jdk$OLD_VER"
+  #   "OLDJDK=$OLDJDK"
+  #   Erwartet (Lauf A): OLDJDK=C:\oracle\Java\jdk1.8.0_503 - der Name,
+  #   den das Verzeichnis in SCHRITT 5 bekommt.
+
+  # --- nur Variante C ---
+  #   $JLINK  = $CONF_JDK
+  #   $OLDJDK = (Get-Item -LiteralPath $CONF_JDK).Target
+  #   PRUEFEN: beginnt $OLDJDK mit "\??\", diese vier Zeichen weglassen.
+
+  "OLDJDK=$OLDJDK  JLINK=$JLINK"
+
+  Set-Content -Path $LOGDIR\01_oldjdk.txt -Value $OLDJDK -Encoding ASCII
+
+  Set-Content -Path $LOGDIR\01_jlink.txt -Value $JLINK -Encoding ASCII
+
+  Set-Content -Path $LOGDIR\01_variante.txt -Value "A" -Encoding ASCII
+  # "A" durch die zutreffende Variante ersetzen. Ab hier kommt der
+  # Rueckweg (SCHRITT 10) auch aus einem neuen Fenster an den Pfad.
+
+  Test-Path "$JBASE\jdk1.8.0_513"
+  # Erwartet: False (Name noch frei). True -> STOP, melden.
+
+  ----------------------------------------------------------------------------
+  1.3 Alle Stellen mit dem JDK-Pfad finden
+  ----------------------------------------------------------------------------
+
+  # Die sechs bekannten Dateien (wer liest sie):
+  #   oui\.globalEnv.properties          OPatch, WLST, Installer
+  #   bin\setDomainEnv.cmd / .sh         AdminServer, Managed Server
+  #   bin\setNMJavaHome.cmd / .sh        Node Manager
+  #   nodemanager\nodemanager.properties Node Manager (JavaHome=)
+
+  # $FILES (SCHRITT 0) = diese sechs Dateien.
+
+  Select-String -Path $FILES -Pattern "jdk1\.8\.0_" | Select-Object Filename, LineNumber, Line | Tee-Object -FilePath $LOGDIR\01_jdk_stellen_vorher.txt
+  # Erwartet Variante A (Lauf B: 15 Zeilen in 6 Dateien), gekuerzt:
+  #   .globalEnv.properties   3 JAVA_HOME=E\:\\Java\\jdk1.8.0_471
+  #   .globalEnv.properties   4 JAVA_HOME_1_8=E\:\\Java\\jdk1.8.0_471
+  #   setDomainEnv.cmd       46 set SUN_JAVA_HOME=E:\Java\jdk1.8.0_471
+  #   setDomainEnv.cmd       48 set DEFAULT_SUN_JAVA_HOME=E:\Java\jdk1...
+  #   setDomainEnv.cmd       65   set JAVA_HOME=E:\Java\jdk1.8.0_471
+  #   setDomainEnv.sh        80 SUN_JAVA_HOME="E:/Java/jdk1.8.0_471"
+  #   ... (je 3 Zeilen in setDomainEnv.sh, setNMJavaHome.cmd / .sh)
+  #   nodemanager.properties  9 JavaHome=E\:\\Java\\jdk1.8.0_471
+  # Variante B / C: keine Ausgabe (die Dateien nennen schon den
+  # neutralen Pfad) - richtig so.
+
+  # Weitere Stellen in Domain und Home suchen (ohne Logs, tmp, Cache):
+
+  $KAND = Get-ChildItem -Path $DH, "$OH\oui", "$OH\oracle_common\common\bin", "$OH\bin" -Recurse -File -Include *.cmd, *.bat, *.sh, *.properties, *.env, *.ini, *.xml -ErrorAction SilentlyContinue | Where-Object { $_.FullName -notmatch '\\(logs|tmp|cache|adr|backup)\\' }
+
+  $KAND.Count
+  # Anzahl der durchsuchten Dateien (einige hundert bis tausend).
+
+  $KAND | Select-String -Pattern "jdk1\.8\.0_|JDK18~|Program Files\\Java|Programme\\Java" | Select-Object Path, LineNumber, Line | Tee-Object -FilePath $LOGDIR\01_jdk_stellen_suche.txt
+  # PRUEFEN: In beiden Laeufen wurde nur ueber die sechs Dateien und die
+  # .env-Dateien gesucht. Erwartet: die Zeilen von oben, dazu die
+  # Forms-.env-Dateien (SCHRITT 7) und ggf. commEnv.cmd. JDK18~2.0_1 ist
+  # die kurze 8.3-Form von "jdk1.8.0_..." (Lauf A, .env-Dateien).
+  # Jede Datei, die NICHT in $FILES steht und nicht .env ist -> melden,
+  # sie wird nur nach Ruecksprache umgestellt.
+
+  ----------------------------------------------------------------------------
+  1.4 System-Variablen und Prozesse
+  ----------------------------------------------------------------------------
+
+  [Environment]::GetEnvironmentVariable("JAVA_HOME", "Machine")
+  # Erwartet: E:\Java\jdk1.8.0_471 (Variante A) bzw. der neutrale Pfad.
+  # LEER ist moeglich - dann in 6.4 nur den PATH aendern.
+
+  [Environment]::GetEnvironmentVariable("Path", "Machine") | Set-Content $LOGDIR\01_path_vorher.txt -Encoding ASCII
+
+  (Get-Content $LOGDIR\01_path_vorher.txt) -split ';' | Select-String "(?i)jdk|java"
+  # Erwartet (Lauf B): C:\Oracle\java\jdk1.8.0_471\bin
+  # Gross-/Kleinschreibung kann von den Dateien abweichen - 6.4 beachtet
+  # das.
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Select-Object ProcessId, ExecutablePath
+  # Erwartet: alle aus $OLDJDK\bin (Lauf B: 4 Prozesse - Node Manager,
+  # AdminServer, WLS_FORMS, Derby). Mit Reports dazu WLS_REPORTS.
+
+  & "$OH\OPatch\opatch.bat" lspatches | Set-Content $LOGDIR\01_lspatches_vorher.txt -Encoding ASCII
+
+  (Get-Content $LOGDIR\01_lspatches_vorher.txt | Measure-Object -Line).Lines
+  # Zahl merken (Lauf B: 20). Vergleich in SCHRITT 8.
+
+  ----------------------------------------------------------------------------
+  1.5 Dienste: startet ein Windows-Dienst Java mit festem Pfad?
+  ----------------------------------------------------------------------------
+
+  # In beiden Laeufen wurde WebLogic mit den Domain-Skripten gestartet,
+  # nicht als Windows-Dienst. Ein Dienst (z.B. Node Manager ueber
+  # installNodeMgrSvc.cmd) traegt den Java-Pfad in die Registry ein.
+
+  Get-CimInstance Win32_Service | Where-Object { $_.PathName -match '(?i)java|jdk|beasvc|wlsvc|nodemgr|tomcat|nssm' } | Format-List Name, State, StartMode, PathName | Tee-Object -FilePath $LOGDIR\01_dienste.txt
+  # Erwartet: nur Dienste, die NICHT am Server-JDK 8 haengen (Tomcat mit
+  # eigenem JDK 21, nginx ueber NSSM, nach Kochbuch 03 auch ords ueber
+  # NSSM mit E:\Java\jdk-21). Tomcat wechselt in Kochbuch 04 auf OpenJDK
+  # 21 (Lizenz: Oracle JDK nur mit Oracle-Produkten, Doc ID 1557737.1,
+  # Tomcat ist keines). Oracle JDK auf diesem Server ist danach nur fuer
+  # Oracle-Produkte: JDK 8 fuer Forms/WebLogic, JDK 21 fuer ORDS.
+
+  Get-Item -Path "HKLM:\SYSTEM\CurrentControlSet\Services\*\Parameters" -ErrorAction SilentlyContinue | Get-ItemProperty | Where-Object { ($_ | Out-String) -match 'jdk1\.8\.0_' } | Select-Object PSPath
+  # PRUEFEN: Erwartet keine Ausgabe. Eine Zeile -> dieser Dienst nennt
+  # das alte JDK fest: melden, NICHT in diesem Lauf aendern (der Dienst
+  # wird nach Ruecksprache neu registriert).
+
+  Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\*\Parameters\Java", "HKLM:\SOFTWARE\Apache Software Foundation\Procrun 2.0\*\Parameters\Java" -ErrorAction SilentlyContinue | Format-List PSPath, Jvm, JavaHome | Tee-Object -FilePath $LOGDIR\01_dienste.txt -Append
+  # Tomcat (Procrun) findet sein Java hier. Lauf B: Jvm = ein eigenes
+  # JDK 21 (...\jdk-21.0.10\bin\server\jvm.dll) - von diesem Kochbuch
+  # nicht beruehrt; Kochbuch 04 stellt es auf OpenJDK 21
+  # (C:\srv\java\openjdk-21) um.
+  #   Jvm zeigt auf $OLDJDK  -> Tomcat haengt am alten Server-JDK:
+  #                             melden, SCHRITT 11 (deinstallieren) NICHT.
+
+  ----------------------------------------------------------------------------
+  1.6 LibOVD-Fix schon im Home?  (entscheidet SCHRITT 9)
+  ----------------------------------------------------------------------------
+
+  & "$OH\OPatch\opatch.bat" lsinventory -bugs_fixed | Select-String "33903365"
+  # Eine Zeile mit 33903365 -> Fix ist drin (Lauf B: ja, ueber den
+  #   Vorgaenger 34065178; Kochbuch 05 meldet ihn spaeter als
+  #   "Sub-set patch ... has become inactive" - Hinweis, kein Fehler).
+  # Keine Ausgabe -> Fix fehlt: dieses Kochbuch gehoert in das Fenster
+  #   von Kochbuch 05, SCHRITT 9 entfaellt (VORAUSSETZUNGEN).
+
+  ----------------------------------------------------------------------------
+  1.7 java_check vorher  (nur lesen)
+  ----------------------------------------------------------------------------
+
+  powershell -ExecutionPolicy Bypass -File "$TOOLS\java_check_fmw.ps1" -OracleHome $OH -DomainHome $DH -OutBase $LOGDIR
+  # Tools-Version 2026-12-07.1 oder neuer.
+  # Erwartet (Lauf B vorher): "Result: 1 FAIL, 14 WARN" - die WARN sind
+  # die versionierten Pfade, das FAIL ist default.env (SCHRITT 7).
+  # KNOWN AND HARMLESS: "Set-ExecutionPolicy ... overridden by a policy"
+  # (GPO) - der Aufruf mit -ExecutionPolicy Bypass laeuft trotzdem.
+
+
+================================================================================
+SCHRITT 2: Neues JDK NEBEN das alte  (als Administrator, System laeuft)
+================================================================================
+
+  # Nicht ueber das alte installieren (KB175049). Bis einschliesslich
+  # SCHRITT 2 laeuft alles weiter mit dem alten JDK - hier kann
+  # unterbrochen werden.
+
+  ----------------------------------------------------------------------------
+  2.1 ZIP auspacken
+  ----------------------------------------------------------------------------
+
+  $JZIP = (Get-ChildItem "$ZIPDIR\40239638" -File -Filter "*.zip").FullName
+
+  "JZIP=$JZIP"
+  # Erwartet: EIN Pfad ...\40239638\p40239638_..._MSWIN-x86-64.zip
+  # Zwei Pfade oder LEER -> STOP, Download pruefen.
+
+  New-Item -ItemType Directory -Force -Path $STAGE | Out-Null
+
+  C:\Windows\System32\tar.exe -xf $JZIP -C $STAGE
+
+  $LASTEXITCODE
+  # Erwartet: 0. Anderer Wert -> ZIP beschaedigt, neu kopieren.
+
+  Get-ChildItem $STAGE -File -Filter "jdk-8u*windows-x64*"
+  # Erwartet: genau eine Datei, jdk-8u513-windows-x64.exe (beide Laeufe).
+  # Statt .exe ein Archiv (.zip / .tar.gz) -> Anhang 2.F (nur auspacken).
+
+  ----------------------------------------------------------------------------
+  2.2 Installieren  (still, nur das JDK, Zielordner fest)
+  ----------------------------------------------------------------------------
+
+  $JDK_EXE = (Get-ChildItem $STAGE -File -Filter "jdk-8u*windows-x64*.exe").FullName
+
+  $JDK_UPD = [regex]::Match($JDK_EXE, "jdk-8u(\d+)").Groups[1].Value
+
+  $NEWJDK  = "$JBASE\jdk1.8.0_$JDK_UPD"
+
+  "NEWJDK=$NEWJDK"
+  # Erwartet: NEWJDK=E:\Java\jdk1.8.0_513
+
+  Set-Content -Path $LOGDIR\01_newjdk.txt -Value $NEWJDK -Encoding ASCII
+  # merken - SCHRITT 5 liest den Pfad aus dieser Datei (Lauf A: nach
+  # einem Fensterwechsel war $NEW_JDK leer).
+
+  [Environment]::GetEnvironmentVariable("Path", "Machine") | Set-Content $LOGDIR\01_path_vor_installer.txt -Encoding ASCII
+
+  $JDK_RUN = Start-Process -FilePath $JDK_EXE -ArgumentList "/s ADDLOCAL=ToolsFeature INSTALLDIR=$NEWJDK /L $LOGDIR\01_jdk_install.log" -Wait -PassThru
+
+  $JDK_RUN.ExitCode
+  # Erwartet: 0 (Lauf B: 7 Sekunden, kein Fenster). /s = still,
+  # ADDLOCAL=ToolsFeature = nur das JDK (kein oeffentliches JRE).
+  # Anderer Wert -> $LOGDIR\01_jdk_install.log ansehen, melden.
+
+  Select-String -Path $LOGDIR\01_jdk_install.log -Pattern "Installation success or error status"
+  # Erwartet: "... Product Name: Java SE Development Kit 8 Update 513
+  # (64-bit). Product Version: 8.0.5130.25 ... Installation success or
+  # error status: 0."
+
+  ----------------------------------------------------------------------------
+  2.3 Version pruefen - MUSS 1.8.0_513 oder neuer sein
+  ----------------------------------------------------------------------------
+
+  & "$NEWJDK\bin\java.exe" -version
+  # Erwartet: java version "1.8.0_513" ... (build 1.8.0_513-b04)
+
+  Select-String -Path "$NEWJDK\release" -Pattern "JAVA_RUNTIME_VERSION"
+  # Erwartet: JAVA_RUNTIME_VERSION="1.8.0_513-b04" oder neuer.
+  # 1.8.0_511 o.ae. -> STOP: falscher Download (18143322 alt?).
+
+  Test-Path "$NEWJDK\jre\bin\server\jvm.dll"
+  # Erwartet: True
+
+  ----------------------------------------------------------------------------
+  2.4 Hat der Installer den System-PATH geaendert?
+  ----------------------------------------------------------------------------
+
+  Compare-Object (Get-Content $LOGDIR\01_path_vor_installer.txt) ([Environment]::GetEnvironmentVariable("Path", "Machine"))
+  # Erwartet: keine Ausgabe (so in Lauf B).
+  # Eine Zeile "C:\Program Files (x86)\Common Files\Oracle\Java\javapath"
+  # -> melden; der Eintrag wird in 6.4 nach Ruecksprache entfernt.
+
+  ----------------------------------------------------------------------------
+  2.5 java.security: SecureRandom
+  ----------------------------------------------------------------------------
+
+  # Jedes neue JDK bringt securerandom.source=file:/dev/random mit. Auf
+  # Linux setzen wir file:/dev/./urandom. Auf Windows schaltet laut
+  # Kommentar in java.security genau "file:/dev/random" oder
+  # "file:/dev/urandom" den Windows-eigenen Zufallsgenerator (CryptoAPI)
+  # ein - der Oracle-Wert bleibt deshalb hier stehen.
+
+  Select-String -Path "$OLDJDK\jre\lib\security\java.security" -Pattern "^securerandom.source="
+
+  Select-String -Path "$NEWJDK\jre\lib\security\java.security" -Pattern "^securerandom.source="
+  # PRUEFEN (in keinem Lauf angesehen): Erwartet beide Male
+  #   securerandom.source=file:/dev/random
+  # Altes JDK mit einem anderen Wert (z.B. file:/dev/./urandom) -> melden,
+  # nicht uebernehmen. Andere eigene Aenderungen in java.security des
+  # alten JDK (Compare-Object der beiden Dateien) ebenfalls melden.
+
+  ----------------------------------------------------------------------------
+  2.6 Eigene CA-Zertifikate in cacerts?
+  ----------------------------------------------------------------------------
+
+  # cacerts liegt IM JDK-Verzeichnis. Eine Firmen-CA, die jemand in das
+  # alte JDK importiert hat (LDAP, WebGate, Proxy), fehlt im neuen.
+
+  & "$OLDJDK\bin\keytool.exe" -list -keystore "$OLDJDK\jre\lib\security\cacerts" -storepass changeit | Select-String "trustedCertEntry" | ForEach-Object { ($_.Line -split ',')[0] } | Sort-Object | Set-Content $LOGDIR\01_cacerts_alt.txt -Encoding ASCII
+
+  & "$NEWJDK\bin\keytool.exe" -list -keystore "$NEWJDK\jre\lib\security\cacerts" -storepass changeit | Select-String "trustedCertEntry" | ForEach-Object { ($_.Line -split ',')[0] } | Sort-Object | Set-Content $LOGDIR\01_cacerts_neu.txt -Encoding ASCII
+
+  Compare-Object (Get-Content $LOGDIR\01_cacerts_alt.txt) (Get-Content $LOGDIR\01_cacerts_neu.txt)
+  # PRUEFEN (in keinem Windows-Lauf gelaufen):
+  #   "=>" Zeilen  = neu von Oracle - in Ordnung.
+  #   "<=" Zeilen mit emsign / emudhra = von Oracle mit 8u513 entfernt
+  #                (eMudhra-Alert, README 3.1) - in Ordnung.
+  #   jede andere "<=" Zeile = vermutlich eigene CA -> melden. Import nur
+  #                nach Ruecksprache (keytool -importcert -keystore
+  #                <neues cacerts> -alias <name> -file <ca.cer>).
+
+  (Get-Content $LOGDIR\01_cacerts_neu.txt) -match '(?i)emsign'
+  # Erwartet: keine Ausgabe (README 3.1: 0 emSign-Eintraege in 8u513).
+
+  ----------------------------------------------------------------------------
+  2.F Anhang: JDK kommt als Archiv statt als .exe  (nur dann)
+  ----------------------------------------------------------------------------
+
+  # PRUEFEN: In beiden Laeufen enthielt 40239638 die .exe. Bei einem
+  # Archiv:
+  #   C:\Windows\System32\tar.exe -xf <archiv> -C $JBASE
+  #   Get-ChildItem $JBASE   (neues Verzeichnis jdk1.8.0_513 vorhanden?)
+  # Dann weiter mit 2.3. Ein ausgepacktes JDK steht NICHT in "Programme
+  # und Features" (SCHRITT 11: dort nichts deinstallieren).
+
+
+================================================================================
+SCHRITT 3: Stoppen  (als Administrator, Beginn des Ausfalls)
+================================================================================
+
+  # Laeuft dieses Kochbuch im Fenster von Kochbuch 05, ist schon alles
+  # gestoppt -> gleich weiter mit 3.2.
+
+  ----------------------------------------------------------------------------
+  3.1 Stoppen  (Reports-Server, WLS_FORMS, WLS_REPORTS, AdminServer,
+      Node Manager)
+  ----------------------------------------------------------------------------
+
+  # Anwender informieren. Stoppen wie im Haus ueblich, sonst mit den
+  # Domain-Skripten. Kein Reports-Server in der Domain -> erste Zeile
+  # und WLS_REPORTS weglassen.
+
+  & "$DH\bin\stopComponent.cmd" repserver01
+  # Fragt ggf. nach dem Node-Manager-Kennwort (eintippen).
+
+  & "$DH\bin\stopManagedWebLogic.cmd" WLS_FORMS t3://localhost:7001
+  # Fragt ggf. nach WebLogic-Benutzer / -Kennwort. Bis 1 min.
+
+  & "$DH\bin\stopManagedWebLogic.cmd" WLS_REPORTS t3://localhost:7001
+
+  & "$DH\bin\stopWebLogic.cmd"
+
+  & "$DH\bin\stopNodeManager.cmd"
+
+  ----------------------------------------------------------------------------
+  3.2 Laeuft noch etwas mit dem alten JDK?
+  ----------------------------------------------------------------------------
+
+  $PROCS = Get-CimInstance Win32_Process
+
+  $PROCS | Where-Object { $_.ExecutablePath -like "$JBASE\*" -or $_.ExecutablePath -like "$OH\*" } | Select-Object ProcessId, Name, ExecutablePath
+  # Erwartet: keine Ausgabe.
+  # Rest java.exe mit derby -> & "$OH\wlserver\common\derby\bin\stopNetworkServer.cmd"
+  # Rest frmweb.exe (Forms-Sitzung) -> Anwender abmelden lassen, sonst
+  #   Stop-Process -Id <ProcessId>
+  # Danach die zwei Befehle wiederholen - erst bei "keine Ausgabe" weiter.
+
+
+================================================================================
+SCHRITT 4: Dateien sichern  (als Administrator, alles gestoppt)
+================================================================================
+
+  foreach ($F in $FILES) { Copy-Item -LiteralPath $F -Destination ("$BACKUP\" + ($F -replace '[:\\]', '_')) }
+
+  $ENVF = "$DH\config\fmwconfig\servers\WLS_FORMS\applications\formsapp_12.2.1\config\default.env"
+
+  Copy-Item -LiteralPath $ENVF -Destination "$BACKUP\default.env"
+
+  (Get-ChildItem $BACKUP -File).Count
+  # Erwartet: 7
+
+  reg export "HKLM\SYSTEM\CurrentControlSet\Control\Session Manager\Environment" "$BACKUP\system_environment.reg" /y
+  # Erwartet: "Der Vorgang wurde erfolgreich beendet." (englisch: "The
+  # operation completed successfully.")
+
+
+================================================================================
+SCHRITT 5: Link anlegen  (als Administrator, alles gestoppt)
+================================================================================
+
+  $NEWJDK = Get-Content $LOGDIR\01_newjdk.txt
+
+  $OLDJDK = Get-Content $LOGDIR\01_oldjdk.txt
+
+  "NEWJDK=$NEWJDK  OLDJDK=$OLDJDK  JLINK=$JLINK"
+  # Erwartet: alle drei gefuellt. LEER -> STOP (mklink legt sonst einen
+  # Link ins Leere an).
+
+  # --- Variante A (Lauf B): Link neu ---
+
+  Test-Path $JLINK
+  # Erwartet: False (Name frei). True -> STOP, Variante pruefen (1.2).
+
+  cmd /c mklink /D "$JLINK" "$NEWJDK"
+  # Erwartet: "symbolische Verknuepfung erstellt fuer E:\Java\jdk-1.8
+  # <<===>> E:\Java\jdk1.8.0_513" (englisch: "symbolic link created
+  # for ..."). "Sie verfuegen nicht ueber ausreichende Berechtigungen"
+  # -> Fenster ist nicht als Administrator gestartet.
+
+  # --- Variante B (Lauf A): echtes Verzeichnis umbenennen, dann Link ---
+  #   Rename-Item -LiteralPath $JLINK -NewName (Split-Path $OLDJDK -Leaf)
+  #   Keine Ausgabe = gut. "...wird von einem anderen Prozess verwendet"
+  #   -> SCHRITT 3.2 wiederholen.
+  #   cmd /c mklink /D "$JLINK" "$NEWJDK"
+
+  # --- Variante C (spaeterer Zyklus): Link umhaengen ---
+  #   cmd /c rmdir "$JLINK"
+  #   cmd /c mklink /D "$JLINK" "$NEWJDK"
+  #   ("cmd /c rmdir" entfernt NUR den Link, nicht das Ziel.)
+
+  # --- alle Varianten - Kontrolle: ---
+
+  Get-Item -LiteralPath $JLINK | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType SymbolicLink, Target E:\Java\jdk1.8.0_513
+
+  & "$JLINK\bin\java.exe" -version
+  # Erwartet: java version "1.8.0_513"
+
+  # Variante B und C: die Konfiguration nennt schon $JLINK - SCHRITT 6.1
+  # bis 6.2 entfallen, weiter mit 6.3 (nur Kontrolle) und 6.4.
+
+
+================================================================================
+SCHRITT 6: Konfiguration auf den Link umstellen  (als Administrator,
+           alles gestoppt, nur Variante A)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  6.1 Domain-Skripte und Node Manager  (5 Dateien)
+  ----------------------------------------------------------------------------
+
+  # Drei Schreibweisen desselben Pfads: mit \ (.cmd), mit / (.sh) und die
+  # Properties-Form E\:\\... Die Paare werden aus $OLDJDK / $JLINK
+  # gebildet, die Dateien byte-genau zurueckgeschrieben (Latin-1, keine
+  # Aenderung der Zeilenenden).
+
+  $L1 = [Text.Encoding]::GetEncoding(28591)
+
+  $P1 = @($OLDJDK, $JLINK)
+
+  $P2 = @($OLDJDK.Replace('\', '/'), $JLINK.Replace('\', '/'))
+
+  $P3 = @($OLDJDK.Replace('\', '\\').Replace(':', '\:'), $JLINK.Replace('\', '\\').Replace(':', '\:'))
+
+  $PAARE = @($P1, $P2, $P3)
+
+  $PAARE | ForEach-Object { "{0}  ->  {1}" -f $_[0], $_[1] }
+  # Erwartet drei Zeilen:
+  #   E:\Java\jdk1.8.0_471      ->  E:\Java\jdk-1.8
+  #   E:/Java/jdk1.8.0_471      ->  E:/Java/jdk-1.8
+  #   E\:\\Java\\jdk1.8.0_471   ->  E\:\\Java\\jdk-1.8
+
+  foreach ($F in ($FILES | Where-Object { $_ -notlike "*\.globalEnv.properties" })) { $T = [IO.File]::ReadAllText($F, $L1); foreach ($P in $PAARE) { $T = $T.Replace($P[0], $P[1]) }; [IO.File]::WriteAllText($F, $T, $L1); "geschrieben: $F" }
+  # Erwartet: 5 Zeilen "geschrieben: ..." (setDomainEnv.cmd / .sh,
+  # setNMJavaHome.cmd / .sh, nodemanager.properties).
+
+  ----------------------------------------------------------------------------
+  6.2 .globalEnv.properties  (OPatch, WLST) - mit dem Oracle-Werkzeug
+  ----------------------------------------------------------------------------
+
+  Test-Path "$OH\oui\bin\setProperty.cmd"
+  # Erwartet: True. False -> der Block aus 6.1 mit dieser einen Datei:
+  #   $F = "$OH\oui\.globalEnv.properties"; $T = [IO.File]::ReadAllText($F, $L1); foreach ($P in $PAARE) { $T = $T.Replace($P[0], $P[1]) }; [IO.File]::WriteAllText($F, $T, $L1)
+
+  & "$OH\oui\bin\setProperty.cmd" -name JAVA_HOME -value $JLINK
+  # Erwartet: "Property JAVA_HOME successfully set to "E:\Java\jdk-1.8""
+
+  & "$OH\oui\bin\setProperty.cmd" -name JAVA_HOME_1_8 -value $JLINK
+  # Erwartet: "Property JAVA_HOME_1_8 successfully set ..."
+
+  Select-String -Path "$OH\oui\.globalEnv.properties" -Pattern "^JAVA_HOME"
+  # Erwartet zwei Zeilen:
+  #   JAVA_HOME=E\:\\Java\\jdk-1.8
+  #   JAVA_HOME_1_8=E\:\\Java\\jdk-1.8
+
+  ----------------------------------------------------------------------------
+  6.3 Kontrolle der 6 Dateien  (alle Varianten)
+  ----------------------------------------------------------------------------
+
+  Select-String -Path $FILES -Pattern "jdk1\.8\.0_" | Select-Object Filename, LineNumber, Line
+  # Erwartet: KEINE Ausgabe. Select-String sucht ohne Gross-/Klein-
+  # schreibung, .Replace in 6.1 MIT - bleibt hier eine Zeile stehen,
+  # weicht die Schreibweise ab: melden, die Datei aus $BACKUP ist da.
+
+  Select-String -Path $FILES -Pattern ([regex]::Escape((Split-Path $JLINK -Leaf))) | Select-Object Filename, LineNumber, Line | Tee-Object -FilePath $LOGDIR\06_jdk_stellen_nachher.txt
+  # Erwartet: dieselben Stellen wie 01_jdk_stellen_vorher.txt, jetzt mit
+  # jdk-1.8 (Lauf B: 15 Zeilen in 6 Dateien).
+
+  ----------------------------------------------------------------------------
+  6.4 System-Variablen JAVA_HOME und PATH  (alle Varianten)
+  ----------------------------------------------------------------------------
+
+  # Variante B / C: nennen JAVA_HOME / PATH schon $JLINK (1.4), ist hier
+  # nichts zu tun - weiter mit SCHRITT 7.
+
+  [Environment]::SetEnvironmentVariable("JAVA_HOME", $JLINK, "Machine")
+
+  $P_ALT = [Environment]::GetEnvironmentVariable("Path", "Machine")
+
+  $OLDPAT = '(?i)^' + [regex]::Escape($OLDJDK) + '\\'
+
+  $P_NEU = (($P_ALT -split ';') | ForEach-Object { if ($_ -match $OLDPAT) { $JLINK + $_.Substring($OLDJDK.Length) } else { $_ } }) -join ';'
+
+  Compare-Object ($P_ALT -split ';') ($P_NEU -split ';')
+  # Erwartet genau zwei Zeilen:
+  #   E:\Java\jdk-1.8\bin        =>
+  #   E:\Java\jdk1.8.0_471\bin   <=
+  # Mehr oder andere Zeilen -> NICHT setzen, melden.
+  # (javapath-Eintrag aus 2.4: nur nach Ruecksprache von Hand entfernen.)
+
+  [Environment]::SetEnvironmentVariable("Path", $P_NEU, "Machine")
+  # Gilt fuer NEUE Fenster und Dienste. Dieses Fenster behaelt den alten
+  # PATH - das stoert hier nicht.
+
+
+================================================================================
+SCHRITT 7: Forms default.env und weitere .env  (als Administrator, alles
+           gestoppt)
+================================================================================
+
+  # Die PATH-Zeile von default.env nennt oft ein JDK, das es nicht gibt
+  # (Lauf B: C:\Program Files\Java\jdk1.8.0_471\jre\bin\client - "client"
+  # gibt es in keinem 64-Bit-JDK, die JVM liegt in jre\bin\server). Forms
+  # laeuft trotzdem, solange keine Form Java auf dem Server aufruft (Java-
+  # Importer, eigene Java-Klassen im frmweb). java_check meldet es als FAIL.
+  # PRUEFEN: Wer die Forms-Anwendung kennt, sollte zustimmen. Im Zweifel
+  # SCHRITT 7 auslassen - dann bleibt alles wie heute und das FAIL in
+  # SCHRITT 8 stehen.
+
+  $L1 = [Text.Encoding]::GetEncoding(28591)
+
+  $ENVF = "$DH\config\fmwconfig\servers\WLS_FORMS\applications\formsapp_12.2.1\config\default.env"
+
+  Select-String -Path $ENVF -Pattern "^PATH="
+  # Erwartet (Lauf B, Pfade angepasst):
+  #   PATH=E:\oracle\fmw\bin;C:\Program Files\Java\jdk1.8.0_471\jre\bin\
+  #   client;C:\Program Files\Java\jdk1.8.0_471\bin
+
+  $JDKDIR_ENV = [regex]::Match((Select-String -Path $ENVF -Pattern "^PATH=").Line, '[A-Za-z]:\\[^;]*?\\jdk[^\\;]*').Value
+
+  "JDKDIR_ENV=$JDKDIR_ENV"
+  # Erwartet z.B.: JDKDIR_ENV=C:\Program Files\Java\jdk1.8.0_471
+  # LEER -> default.env nennt kein JDK: weiter mit dem letzten Block.
+
+  $T = [IO.File]::ReadAllText($ENVF, $L1)
+
+  $T = $T.Replace("$JDKDIR_ENV\jre\bin\client", "$JLINK\jre\bin\server").Replace("$JDKDIR_ENV\", "$JLINK\")
+
+  [IO.File]::WriteAllText($ENVF, $T, $L1)
+
+  Select-String -Path $ENVF -Pattern "^PATH="
+  # Erwartet:
+  #   PATH=E:\oracle\fmw\bin;E:\Java\jdk-1.8\jre\bin\server;E:\Java\
+  #   jdk-1.8\bin
+
+  # Weitere .env-Dateien der Anwendung aus 1.3 (01_jdk_stellen_suche.txt)
+  # ansehen. Lauf A: vier .env-Dateien mit C:\Programme\java\JDK18~2.0_1
+  # (8.3-Kurzname, Verzeichnis gibt es nicht mehr) - dort in diesem Lauf
+  # NICHT geaendert, eigenes Thema. Gleiche Lage hier -> melden.
+
+  Select-String -Path (Join-Path (Split-Path $ENVF) "*.env") -Pattern "jdk1\.8\.0_|JDK18~" | Select-Object Filename, LineNumber, Line
+  # Erwartet: keine Ausgabe. Treffer -> melden.
+
+
+================================================================================
+SCHRITT 8: Pruefen, bevor gestartet wird  (als Administrator, alles
+           gestoppt)
+================================================================================
+
+  & "$OH\OPatch\opatch.bat" version
+  # Erwartet: OPatch Version: 13.9.4.2.22 (Lauf B) bzw. .24 (Lauf A) /
+  # OPatch succeeded. OPatch laeuft jetzt mit dem neuen JDK ueber den Link.
+
+  (& "$OH\OPatch\opatch.bat" lspatches | Measure-Object -Line).Lines
+  # Erwartet: dieselbe Zahl wie in 1.4 (Lauf B: 20). Auf Windows schreibt
+  # lspatches KEIN "OPatch succeeded." - das ist normal.
+
+  powershell -ExecutionPolicy Bypass -File "$TOOLS\java_check_fmw.ps1" -OracleHome $OH -DomainHome $DH -OutBase $LOGDIR
+  # Erwartet (Lauf B): "Result: 0 FAIL, 1 WARN"
+  #   Abschnitt 1, jede Zeile:
+  #     OK  ...  E:\Java\jdk-1.8 -> E:\Java\jdk1.8.0_513 (1.8.0_513 Oracle)
+  #   Abschnitt 2: oracle_common\jdk 1.8.0_341 "is a real directory" - OK,
+  #     wird nicht angefasst.
+  #   Abschnitt 4 (laufende Prozesse): leer - alles gestoppt.
+  #   Abschnitt 5: "OK every JDK path in <n> file(s) exists and uses a
+  #     link / the bundled JDK" (Lauf B: 37 Dateien).
+  # KNOWN AND HARMLESS: Abschnitt 3 "WARN no rwserver running - Reports
+  #   server down?" - Fehlalarm, wenn die Domain keinen Reports-Server hat
+  #   (Lauf B: die einzige WARN). Mit Reports-Server ist er hier gestoppt
+  #   - die Meldung ist dann ebenfalls erwartet.
+  # SCHRITT 7 ausgelassen -> das FAIL zu default.env bleibt stehen.
+  # Jedes andere FAIL -> NICHT starten, Log melden.
+
+
+================================================================================
+SCHRITT 9: Starten und testen  (als Administrator, NEUES Fenster)
+================================================================================
+
+  # NUR wenn 1.6 den Fix 33903365 gefunden hat (eigenes Fenster wie
+  # Lauf B). Fehlt er oder laeuft dieses Kochbuch im Fenster von Kochbuch
+  # 05: NICHT starten, auch nicht zum Testen. Weiter mit Kochbuch 05 - dort
+  # wird nach LibOVD 39726402 gestartet (Lauf A).
+
+  # Neues PowerShell-Fenster als Administrator (neuer System-PATH /
+  # JAVA_HOME), SCHRITT 0 ausfuehren. Start wie im Haus ueblich, sonst:
+
+  Start-Process -FilePath "$DH\bin\startNodeManager.cmd"
+  # Neues Fenster, warten auf "socket listener started on port 5556".
+
+  Start-Process -FilePath "$DH\bin\startWebLogic.cmd"
+  # Neues Fenster, warten auf "<Server state changed to RUNNING.>"
+  # (2-5 min).
+
+  (Invoke-WebRequest -Uri http://localhost:7001/console -UseBasicParsing).StatusCode
+  # Erwartet: 200
+
+  # Konsole http://localhost:7001/console -> Umgebung -> Server ->
+  # "Steuerung" -> WLS_FORMS (und WLS_REPORTS) anhaken -> "Starten".
+  # Warten bis RUNNING. Dann den Reports-Server:
+
+  & "$DH\bin\startComponent.cmd" repserver01
+  # Nur mit Reports-Server. Fragt ggf. nach dem Node-Manager-Kennwort.
+
+  (Invoke-WebRequest -Uri http://localhost:9001/forms/frmservlet -UseBasicParsing).StatusCode
+  # Erwartet: 200
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Select-Object ProcessId, ExecutablePath
+  # Erwartet: alle aus E:\Java\jdk-1.8\bin\java.exe (der Pfad des Links -
+  # richtig so).
+
+  Select-String -Path "$DH\servers\AdminServer\logs\AdminServer.log" -Pattern "1\.8\.0_5" | Select-Object -Last 3
+  # Erwartet: 1.8.0_513 im Startprotokoll.
+
+  # Funktionstest mit einem Anwender ueber die gewohnte Adresse: an einer
+  # Forms-Maske anmelden, eine Abfrage ausfuehren, einen Report starten.
+  # An Konsole und EM (http://localhost:7001/em) anmelden. Geht die
+  # Anmeldung an Konsole / EM nicht -> SCHRITT 10, melden (LibOVD).
+
+
+================================================================================
+SCHRITT 10: Rueckweg  (als Administrator, nur bei Fehler)
+================================================================================
+
+  # Alles gestoppt wie SCHRITT 3. Aus einem neuen Fenster: SCHRITT 0.
+
+  $OLDJDK = Get-Content $LOGDIR\01_oldjdk.txt
+
+  "OLDJDK=$OLDJDK"
+  # Erwartet: der alte Pfad aus 1.2. LEER -> STOP.
+
+  # --- Schnell, Variante A und C (Konfiguration bleibt auf dem Link) ---
+
+  cmd /c rmdir "$JLINK"
+
+  cmd /c mklink /D "$JLINK" "$OLDJDK"
+
+  & "$JLINK\bin\java.exe" -version
+  # Erwartet: java version "1.8.0_471" (die alte Version). Dann starten
+  # wie SCHRITT 9.
+
+  # --- Variante B (Lauf A): Link weg, Verzeichnis zurueckbenennen ---
+  #   cmd /c rmdir "$JLINK"
+  #   Rename-Item -LiteralPath $OLDJDK -NewName (Split-Path $JLINK -Leaf)
+
+  # --- Vollstaendig zurueck (Variante A, alter Zustand ohne Link) ---
+  # Die 7 Dateien aus $BACKUP an ihren Ort zurueckkopieren (Dateiname =
+  # Pfad mit _ statt : und \), system_environment.reg importieren
+  # (reg import), Link entfernen (cmd /c rmdir). Nur nach Ruecksprache.
+
+
+================================================================================
+SCHRITT 11: Abschluss
+================================================================================
+
+  # - Das alte JDK bleibt liegen, bis Kochbuch 05 durch und abgenommen
+  #   ist (Rueckweg). Danach ueber "Programme und Features" deinstallieren,
+  #   wenn es mit dem Installer kam - VORHER 01_dienste.txt ansehen: kein
+  #   Dienst darf auf das alte JDK zeigen.
+  # - $LOGDIR und $BACKUP bleiben als Nachweis (Kochbuch 05 raeumt stage\
+  #   auf - vorher stage\logs sichern).
+  # - Naechstes JDK-Update: neues JDK daneben installieren (SCHRITT 2),
+  #   alles stoppen, dann nur
+  #     cmd /c rmdir "E:\Java\jdk-1.8"
+  #     cmd /c mklink /D "E:\Java\jdk-1.8" "E:\Java\jdk1.8.0_<neu>"
+  #   - keine Datei mehr anfassen. Ausnahme: nach updateDomain oder
+  #   Config Wizard steht der echte Pfad wieder in den Domain-Dateien
+  #   (FormsReports_change_java/README.md) -> 1.3 und SCHRITT 6 wieder.
+  # - CLIENT: Die Forms-Anwender haben ein eigenes JRE (Client-Patch JRE
+  #   8u513, 40239650). Es ist NICHT Teil dieses Kochbuchs. Vor dem
+  #   Ausrollen die Jars pruefen (Signatur-Algorithmus, Schluessellaenge,
+  #   Zeitstempel, Ablauf des Zertifikats, Bitbreite der JACOB-DLL) -
+  #   linux/README.md Abschnitt 5.
+  # - Weiter mit Kochbuch 02-nginx.
+
+
+ROLLBACK
+--------------------------------------------------------------------------------
+
+  Was                          Wie
+  ---------------------------  ------------------------------------------------
+  neues JDK installiert (2)    nichts noetig, laeuft nicht; spaeter ueber
+                               "Programme und Features" entfernen
+  Link (5)                     cmd /c rmdir "$JLINK" - NIE Remove-Item
+  Link auf altes JDK (10)      cmd /c rmdir + cmd /c mklink /D $JLINK $OLDJDK
+  Variante B umbenannt (5)     cmd /c rmdir, Rename-Item zurueck (SCHRITT 10)
+  6 Dateien (6.1, 6.2)         Kopie aus $BACKUP zurueck
+  default.env (7)              $BACKUP\default.env zurueck
+  JAVA_HOME / PATH (6.4)       reg import $BACKUP\system_environment.reg,
+                               danach neues Fenster
+
+
+BEKANNTE PROBLEME
+--------------------------------------------------------------------------------
+
+  Problem: mklink: "Sie verfuegen nicht ueber ausreichende Berechtigungen"
+  Ursache: PowerShell nicht "Als Administrator ausfuehren" gestartet
+  Loesung: Fenster neu als Administrator, SCHRITT 0, SCHRITT 5.
+
+  Problem: mklink legt einen Link ins Leere an / Link zeigt auf "\"
+  Ursache: $NEWJDK leer nach einem Fensterwechsel (Lauf A)
+  Loesung: cmd /c rmdir "$JLINK", $NEWJDK aus 01_newjdk.txt lesen
+           (SCHRITT 5 Anfang), mklink wiederholen.
+
+  Problem: Inhalt eines JDK weg nach dem Loeschen eines Links
+  Ursache: Remove-Item -Recurse auf einen Link (PowerShell 5.1 folgt ihm)
+  Loesung: nur cmd /c rmdir; verlorenes JDK neu installieren (SCHRITT 2).
+
+  Problem: getProperty.cmd JAVA_HOME gibt nichts aus
+  Ursache: Verhalten auf Windows (Lauf B), der Wert ist trotzdem gesetzt
+  Loesung: Datei lesen: Select-String ... .globalEnv.properties (6.2).
+
+  Problem: Set-ExecutionPolicy meldet "overridden by a policy"
+  Ursache: Gruppenrichtlinie (RemoteSigned)
+  Loesung: harmlos - powershell -ExecutionPolicy Bypass -File <skript>.
+
+  Problem: java_check Abschnitt 3 "WARN no rwserver running"
+  Ursache: Domain ohne Reports-Server, oder Reports-Server gestoppt
+  Loesung: harmlos (SCHRITT 8). Tool-Korrektur ist offen.
+
+  Problem: Rename-Item (Variante B): "wird von einem anderen Prozess
+           verwendet"
+  Ursache: ein Prozess benutzt noch das alte JDK (Derby, Konsole, Explorer
+           im Verzeichnis)
+  Loesung: SCHRITT 3.2 wiederholen, Explorer-Fenster schliessen.
+
+  Problem: Konsole / EM nach dem Start nicht erreichbar oder Anmeldung
+           schlaegt fehl
+  Ursache: LibOVD-Fix (Bug 33903365) fehlt, JDK >= 8u331
+  Loesung: SCHRITT 10 (Link zurueck), oder Kochbuch 05 bis LibOVD
+           39726402 durchziehen. Vorab: 1.6.
+
+  Problem: "java" in einem neuen Fenster zeigt ein anderes Java
+  Ursache: der Installer hat "...\Common Files\Oracle\Java\javapath" vorne
+           in den System-PATH gesetzt (2.4)
+  Loesung: melden; Eintrag nach Ruecksprache entfernen. WebLogic nimmt
+           JAVA_HOME aus den Domain-Skripten und ist nicht betroffen.
+
+  Problem: Forms-.env-Dateien zeigen auf ein fehlendes JDK (auch 8.3-Name
+           JDK18~2.0_1)
+  Ursache: alter Installationspfad, nie nachgezogen (Lauf A und B)
+  Loesung: default.env in SCHRITT 7; die anderen .env-Dateien nur nach
+           Ruecksprache - der Link aendert daran nichts.
+
+================================================================================

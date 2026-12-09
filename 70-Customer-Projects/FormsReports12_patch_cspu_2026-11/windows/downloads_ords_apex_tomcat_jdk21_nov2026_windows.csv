@@ -1,0 +1,34 @@
+# Download list ORDS + APEX update (cookbook 03) and Tomcat 9.0.124 + OpenJDK 21 (cookbook 04) - CSPU November 2026 - MICROSOFT WINDOWS x64
+# Blueprint for a Windows Forms & Reports 12.2.1.19 server with ORDS standalone (Jetty, service ords via NSSM) and, only for the customer's own applications, Apache Tomcat 9 (Procrun service Tomcat9).
+# Built from run A (Windows Server 2022, 2026-12-02; ORDS/APEX part on 2026-12-03) and run B (Windows Server 2025, 2026-12-08).
+# Cookbooks: 03-ORDS_APEX_Update_CSPU_Nov2026_Windows_Kochbuch_de.txt and the cookbook of step 04 (same folder)
+# Source of numbers / hashes: OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt,
+#   09-Install/oracle_software_version.conf, run A download list (2026-12-03)
+#
+# MOS rows: APEX Patch Set Bundle 40040466 and Oracle JDK 21 35702194 (both cookbook 03). Tomcat and its OpenJDK come without login (manual lines below).
+# Who gets which JDK (decision 2026-12-09, licence exception MOS Doc ID 1557737.1 = Oracle JDK only for Oracle products):
+#   Oracle JDK 8   Forms/WebLogic          E:\Java\jdk-1.8 -> jdk1.8.0_513    cookbook 01 (patch list patches_cspu_forms_reports_12c_nov2026_windows.csv)
+#   Oracle JDK 21  ORDS standalone         E:\Java\jdk-21  -> jdk-21.0.13.1   cookbook 03, MOS 35702194 (row below)
+#   OpenJDK 21     Tomcat (own apps only)  C:\srv\java\openjdk-21 -> jdk-21.0.x+y  cookbook 04, Eclipse Temurin ZIP (manual line below)
+# ORDS no longer runs in Tomcat (ORDS 26.4 drops Tomcat 9); Tomcat without own applications is retired in cookbook 04 (no Temurin download then).
+# Download of the MOS rows (PowerShell, as Administrator):
+#   Set-Location C:\tools\fmw_tools\tools
+#   powershell.exe -ExecutionPolicy Bypass -File .\mos_patch_download.ps1 -Csv <this file> -Dir E:\oracle\patch\cspu_nov2026\zip_web            (plan)
+#   ... same line + -Apply -Java <JDK 11+>\bin\java.exe                                                                                     (download)
+# Use an OWN target directory (zip_web) - not the zip directory of the Forms & Reports patches: the tool rewrites patches_sha256.csv in its target.
+# Columns : patch;platform;file_regexp;required;step;description;dir;sha256
+#   platform  2000P = Generic, 233P = Microsoft Windows x64 (64-bit)
+#   sha256    SOFT check (WARN only) - Oracle re-issues 40040466 and 35702194 ("latest") under the same number
+#   step      cookbook number (03 / 04) and step inside it
+#
+# Files that are NOT on MOS (download by hand, no login) - the cookbooks list them too:
+# manual: ords-latest.zip (ORDS 26.3.2.329.1616 as of 2026-12-03; size and SHA-256: check at download - ords-latest changes its content without a new name; the earlier 26.3.1.303.1615 issue had 199963705 bytes, SHA-256 9f39890c26c3c2c3da1d54687827574578536fcf9700833329c0a604d2ac5f4d) from https://download.oracle.com/otn_software/java/ords/ords-latest.zip - cookbook 03 step 2.1 (used in step 5)
+# manual: apex_26.2.zip (APEX 26.2 all languages, 336985587 bytes, SHA-256 50e27e5451435aa79205acbcd22ee44353d36d96768634695eb01b93fa02d782) from https://download.oracle.com/otn_software/apex/apex_26.2.zip - cookbook 03 step 2.2 (used in step 8)
+# manual: apache-tomcat-9.0.124-windows-x64.zip + apache-tomcat-9.0.124-windows-x64.zip.sha512 (SHA-512 file of Apache, compare with Get-FileHash -Algorithm SHA512) from https://dlcdn.apache.org/tomcat/tomcat-9/v9.0.124/bin/ (current release) or https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.124/bin/ (after a newer 9.0.x is out) - cookbook 04
+# manual: OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip + OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip.sha256.txt (Eclipse Temurin 21, Windows x64, JDK, ZIP - not .msi, not jre; newest 21.0.x GA, 21.0.13.1_2 as of 2026-12-09; compare Get-FileHash -Algorithm SHA256 with the .sha256.txt) from https://adoptium.net/temurin/releases/?version=21 or via https://api.adoptium.net/v3/assets/latest/21/hotspot?os=windows&architecture=x64&image_type=jdk&vendor=eclipse (fields binary.package.link / checksum_link); https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse redirects to the newest ZIP - cookbook 04 DOWNLOAD D.2, used in step 2 (only if Tomcat keeps own applications)
+# manual: getMOSPatch.jar (download tool) from https://github.com/MarisElsins/getMOSPatch/releases - cookbook 03 step 2.3, next to mos_patch_download.ps1
+# manual: ihw_customer_tools_windows.zip (+ .sha256, customer tools) from https://github.com/gpipperr/IHateWeblogic/tree/main/70-Customer-Projects/tools - cookbook 03 step 0.5 (only if the tools are missing / old)
+#
+patch;platform;file_regexp;required;step;description;dir;sha256
+40040466;2000P;p40040466_262_Generic\.zip;yes;03-2.3;APEX 26.2 Patch Set Bundle (PSE BUNDLE FOR APEX 26.2) - issue 26.2.2 (2026-11-30, 10.8 MB) - 26.2.1 issue had SHA-256 620fa757d89d37af0a753f1062a7d17e95c86e43921c15d1329b78156699100a;;58c531c9b50cfebf8f58f52579bd8c583cc7226f793c4f41a7be15c0fb54d208
+35702194;233P;p35702194_2100_MSWIN-x86-64\.zip;yes;03-2.3;Oracle JDK 21 latest for ORDS standalone - Windows x64 - must contain jdk-21.0.13.1_windows-x64_bin.zip or newer (check inside the ZIP, only the inner .zip is used, not .exe or .msi) - unpacked to E:\Java\jdk-21.0.13.1, link E:\Java\jdk-21 (cookbook 03 step 5);;1bdefe790d9d1a39dc5dee04bba64653575c1bdf5b0dc07b6376daaf2758f0c7

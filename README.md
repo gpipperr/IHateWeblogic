@@ -599,7 +599,8 @@ IHateWeblogic/
     │   ├── README.md                     – Patch analysis Forms & Reports 12.2.1.19, CPU Oct 2026 +
     │   │                                     Java alert (server JDK 8, client JRE), manual
     │   └── Patch_Kochbuch_CPU_Okt2026_de.txt – German patch cookbook for the customer (12 steps)
-    ├── FormsReports12_patch_cspu_2026-11/ – 12.2.1.19 CSPU Nov 2026: README + full / cumulative cookbook
+    ├── FormsReports12_patch_cspu_2026-11/ – 12.2.1.19 CSPU Nov 2026: linux/ (README + full / cumulative
+    │                                         cookbook), windows/ (5 guides + 5 cookbooks, full run)
     ├── FormsReports14_patch_cspu_2026-11/ – one folder per patch cycle (current: CSPU Nov 2026)
     │   ├── README.md                     – analysis, README facts from the ZIPs, live run 2026-11-18
     │   ├── install_14c_patch_set_november_2026_manual_full.md – complete set, any older level

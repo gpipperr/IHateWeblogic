@@ -59,7 +59,7 @@ applied on the test host (FMW home, repository DB MRP, APEX 26.2.1, ORDS
 | Scripts / [`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) | **CSPU November 2026** – switched 2026-11-18 (release `v1.0.202611`, procedure [update_lib_to_act_cpu.md](../docs/update_lib_to_act_cpu.md)) |
 | DB client tools, APEX, ORDS | own release cycles beside the FMW patches: Instant Client 23.26.x (DB RU), SQLcl / ORDS / APEX (OTN releases, APEX patch set bundles via MOS) – update = run [`00-Setup/install_db_client_tools.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/00-Setup/install_db_client_tools.sh) / `04-` again, see "DB client tools, APEX, ORDS" in the patch list |
 | Forms & Reports 14.1.2 – manual guides per cycle | [`70-Customer-Projects/FormsReports14_patch_cspu_2026-11/`](../70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md) – analysis (README facts from the ZIPs, live run 2026-11-18) + guide **full** (any older level) and **cumulative from CPU Oct 2026** – the master for the scripts |
-| Forms & Reports 12.2.1.19 (customer homes) | manual analysis: [`70-Customer-Projects/FormsReports12_patch_cspu_2026-11/`](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md) |
+| Forms & Reports 12.2.1.19 (customer homes) | manual analysis: [`70-Customer-Projects/FormsReports12_patch_cspu_2026-11/`](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md), Linux and Windows Server sections |
 
 What matters in this cycle:
 

@@ -8,6 +8,27 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-09
+
+- **Forms & Reports 12.2.1.19, CSPU November 2026: Linux and Windows sections** in
+  [70-Customer-Projects/FormsReports12_patch_cspu_2026-11/](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md).
+  The landing page carries an architecture picture (which step patches which part) and the
+  client-side rule: check the jars before a client Java patch. The existing analysis and its
+  two cookbooks moved to `linux/` and were checked against the live 14c run and two Windows
+  runs (SecureRandom after a manual JDK switch, REP-50001 right after the start, UMS check,
+  rollback of one-off 35702029 before WebGate 39114058, "sub-set patch inactive", Coherence
+  1221433); additions are marked "[2026-12-09]". New `windows/`: the blueprint for the next
+  Windows request, five English guides with a German cookbook each (01 JDK 8u513 via link,
+  02 nginx 1.30.8, 03 ORDS + APEX, 04 Tomcat 9.0.124 + JDK 21, 05 Forms & Reports full run),
+  two download lists, written from two customer runs without names. Steps that ran on neither
+  host carry `PRUEFEN:`.
+- **Java on Windows customer servers: Oracle JDK only for Oracle products.** Oracle JDK 21
+  outside Oracle products needs a contract (Java SE subscription); the exception of MOS Doc ID
+  1557737.1 covers Java that only runs Oracle products. The Windows blueprint therefore runs
+  Forms / WebLogic on Oracle JDK 8u513, ORDS standalone (built-in Jetty) on Oracle JDK 21, and
+  Tomcat, only for own applications, on OpenJDK 21 (Eclipse Temurin ZIP). An ORDS found in
+  Tomcat is moved out to standalone in step 03; ORDS 26.4 drops Tomcat 9.
+
 ## 2026-12-08
 
 - **`12-APEX-Ords/06-patch-ords.sh` reviewed against the docs** before the next ORDS release:

@@ -1,0 +1,44 @@
+# Patch list Forms & Reports 12.2.1.19 (WLS 12.2.1.4) - CSPU November 2026 - MICROSOFT WINDOWS x64
+# Generic template (Fassung 1, 2026-12-09) built from two Windows runs: run A (Windows Server 2022,
+# 2026-12-02, Forms + Reports in the domain) and run B (Windows Server 2025, 2026-12-08, Forms-only
+# domain, Reports binaries in the home). Source of the numbers: ../linux/README.md sections 3.1-3.5
+# (KA1182 state 2026-11-17) plus MOS KB933265 (no Windows build of the 2026 Forms / Reports QPRs).
+# Used by: 05-Forms_Reports_Patch_CSPU_Nov2026_full_Windows_Kochbuch_de.txt (steps 5-9) and the
+# Java cookbook 01 (row step 01). Before the run: compare with the current KA1182.
+# Download (tools from 70-Customer-Projects/tools/powershell, Java 11+ needed for getMOSPatch):
+#   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_nov2026\patches_cspu_forms_reports_12c_nov2026_windows.csv -Dir E:\oracle\patch\cspu_nov2026\zip -Java E:\Java\jdk-21\bin\java.exe
+#       (plan only, loads nothing)
+#   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_nov2026\patches_cspu_forms_reports_12c_nov2026_windows.csv -Dir E:\oracle\patch\cspu_nov2026\zip -Java E:\Java\jdk-21\bin\java.exe -Apply
+#       (all rows with required=yes; asks once for the MOS account; behind a proxy add -Proxy <host>:<port>)
+#   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_nov2026\patches_cspu_forms_reports_12c_nov2026_windows.csv -Dir E:\oracle\patch\cspu_nov2026\zip -Java E:\Java\jdk-21\bin\java.exe -Only 40176880,39114058 -Apply
+#       (only if the home holds the OHS / WebGate components; add 38744525 if the Forms QPR is missing)
+#   Do NOT use -All: it also selects the rows with required=no, which have no Windows file.
+# Columns : patch;platform;file_regexp;required;step;description
+#   platform    233P = Microsoft Windows x64 (64-bit), 2000P = Generic
+#   required    yes      = always loaded
+#               optional = only with -Only <nr> (component-dependent, see description)
+#               no       = no Windows file (MOS KB933265 / Linux only) - never loaded
+#   step        01 = cookbook 01 (Java), 5-9 = steps of cookbook 05 (this patch run)
+patch;platform;file_regexp;required;step;description
+40239638;233P;p40239638_.*_MSWIN-x86-64\.zip;yes;01;JDK 8u513 server for Windows x64 (CPU435) - cookbook 01 - alternative 18143322 "JDK 8 latest" (check the version inside)
+28186730;2000P;p28186730_1394225_Generic\.zip;yes;5;OPatch 13.9.4.2.25 - also inside the SPB (tools\opatch\generic)
+40213323;2000P;p40213323_122140_Generic\.zip;yes;6;WLS Stack Patch Bundle 12.2.1.4.261027 (SPBAT on Windows) - PSU 40205342 - unpack to a short path (E:\SPB)
+40081766;2000P;p40081766_122140_Generic\.zip;yes;7;ADF Bundle Patch 12.2.1.4.260927
+34809489;2000P;p34809489_122140_Generic\.zip;yes;7;ADF conflict fix CVE-2021-42575 (with any ADF BP) - load it even if installed (re-apply if the ADF BP removes it)
+40022647;2000P;p40022647_122140_Generic\.zip;yes;7;WebCenter Core Bundle Patch 12.2.1.4.260914
+40047683;2000P;p40047683_122140_Generic\.zip;yes;7;OWSM Bundle Patch 12.2.1.4.260918
+39995014;2000P;p39995014_122140_Generic\.zip;yes;7;FMW Control (EM) Bundle Patch 12.2.1.4.260908
+40059055;2000P;p40059055_122140_Generic\.zip;yes;7;OAMCLIENT Bundle Patch 12.2.1.4.260922
+40154178;2000P;p40154178_122140_Generic\.zip;yes;7;OPSS Bundle Patch 12.2.1.4.261013
+40132160;2000P;p40132160_122130_Generic\.zip;yes;7;UMS Bundle Patch 12.2.1.3.261008 (release 12.2.1.3 is correct)
+39726402;2000P;p39726402_122140_Generic\.zip;yes;7;LibOVD Bundle Patch 12.2.1.4 (before the first start with a JDK >= 8u331)
+39425385;233P;p39425385_.*_MSWIN-x86-64\.zip;yes;8;DB Client 19.31 Update for FMW - roll back 35037811 / 35522383 (and 34976606) first - skip if already installed
+39951739;233P;p39951739_.*_MSWIN-x86-64\.zip;yes;8;PERL Security Patch Update for FMW 12.2.1.4.0 (needs DB client >= 19.29)
+38744525;233P;p38744525_.*_MSWIN-x86-64\.zip;optional;8;Forms QPR for Windows (previous stable QPR, MOS KB933265) - only if not installed yet (load with -Only 38744525)
+38787322;233P;p38787322_.*_MSWIN-x86-64\.zip;yes;8;Reports QPR for Windows (previous stable QPR, MOS KB933265) - always when Reports is in the home inventory, also for a Forms-only domain
+39888613;233P;p39888613_.*_MSWIN-x86-64\.zip;no;8;Oracle Forms QPR 12.2.1.19 - NO Windows file (MOS KB933265) - Windows uses 38744525
+39600813;233P;p39600813_.*_MSWIN-x86-64\.zip;no;8;Oracle Reports Developer QPR 12.2.1.19 - NO Windows file (MOS KB933265) - Windows uses 38787322
+40176880;233P;p40176880_.*_MSWIN-x86-64\.zip;optional;9;OHS (Native) DB19c Bundle Patch 12.2.1.4.261019 - only if the OHS component is in the home (load with -Only)
+39114058;233P;p39114058_.*_MSWIN-x86-64\.zip;optional;9;OAM WebGate DB19c Bundle Patch 12.2.1.4.260323 - only if the WebGate component is in the home - roll back one-off 35702029 first (load with -Only)
+38098858;233P;p38098858_.*_MSWIN-x86-64\.zip;no;9;LIBDMS2 SPU 12.2.1.4.260120 - Linux x86-64 only
+38832179;233P;p38832179_.*_MSWIN-x86-64\.zip;no;9;LIBIAU SPU 12.2.1.4.260120 - Linux x86-64 only

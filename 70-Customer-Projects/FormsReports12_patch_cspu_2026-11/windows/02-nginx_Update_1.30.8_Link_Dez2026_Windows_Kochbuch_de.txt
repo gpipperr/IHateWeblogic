@@ -1,0 +1,1116 @@
+================================================================================
+  KOCHBUCH 02 von 05 - nginx: Update auf 1.30.8 und Umstellung auf einen
+  Link (C:\srv\nginx)
+  MICROSOFT WINDOWS Server 2022 / 2025 - Windows PowerShell 5.1
+  (Manuelle Schritt-fuer-Schritt-Anleitung)
+================================================================================
+  Zielgruppe : Administrator eines Windows-Servers mit Oracle Forms &
+               Reports 12.2.1.19, vor dem nginx als Reverse Proxy steht.
+               Jeder Befehl wird einzeln kopiert und eingefuegt.
+  Fassung    : 1, 2026-12-09, Vorlage aus zwei Windows-Laeufen:
+               Lauf A (Windows Server 2022, 2026-12-02): nginx 1.30.4 ->
+                 1.30.8 vom Administrator erneuert, NSSM-Dienst zeigt auf
+                 den Link C:\srv\nginx, Pruefung am 03.12. (Version, Hash,
+                 OpenSSL, Dienst-Parameter).
+               Lauf B (Windows Server 2025, 2026-12-08): nur SCHRITT 1
+                 (Ist-Stand) mit Logs - NSSM-Parameter, Log-Groessen, Ende
+                 der error.log. Die Umschaltung ist dort nicht belegt.
+  Reihe      : 01-Java -> 02-nginx (dieses) -> 03-ORDS_APEX ->
+               04-Tomcat -> 05-Forms_Reports_Patch
+               Unabhaengig von 01 und 05 - kann auch als erstes laufen.
+  Umgebung   : nginx      C:\srv\nginx-1.28.2 (alt) bzw. Link C:\srv\nginx
+               Dienst     "nginx" ueber NSSM 2.24
+                          (C:\srv\nssm-2.24\win64\nssm.exe)
+               Konto      LocalSystem oder ein Dienstkonto
+                          <DOMAIN>\<nginx-dienstkonto> (beides gesehen)
+               Routen     /forms/, /reports/, /ords/, /em, /console
+               Zertifikat C:\srv\cert\ (ausserhalb des nginx-Ordners)
+               Webroot    C:\srv\<webroot> (ausserhalb des nginx-Ordners)
+  Erstellt   : 2026-12-09
+  Grundlage  : - IHateWeblogic 80-FMW-Architecture/nginx_windows.md
+                 (Layout, NSSM, Log-Rotation, Konto-Falle; gelesen
+                 2026-12-09)
+               - IHateWeblogic 80-FMW-Architecture/nginx_architecture.md
+                 Abschnitt 4 (Update-Ablauf, Mindeststand 1.30.8) und 5
+                 (Sicherheitsmeldungen nginx.org Okt./Nov. 2026); gelesen
+                 2026-12-09
+               - IHateWeblogic 70-Customer-Projects/tools/powershell/
+                 rotate_logs_nginx.ps1 (Stand 2026-12-07.1, Parameter
+                 gelesen 2026-12-09)
+               - nginx.org Download / PGP-Schluessel / "nginx for Windows"
+                 (laut nginx_windows.md dort gelesen 2026-12-07)
+               - Logs und Kochbuecher der Laeufe A und B (lokal)
+  Ausfall    : ALLES hinter nginx (Forms, Reports, ORDS/APEX, /em,
+               /console) ca. 1 Minute beim Umschalten (SCHRITT 6).
+  Wichtig    : - PowerShell "Als Administrator ausfuehren".
+               - Darf der Server nicht ins Internet: das ZIP wird auf
+                 einem Arbeitsplatz geladen, geprueft und kopiert
+                 (SCHRITT 2).
+               - Der alte nginx-Ordner bleibt bis zur Abnahme liegen
+                 (Rueckweg = Link zurueck + Dienst neu starten).
+================================================================================
+
+
+ZIELSTAND
+--------------------------------------------------------------------------------
+
+  Komponente            vorher                      nachher             Schritt
+  --------------------  --------------------------  ------------------  -------
+  nginx.exe             1.28.2 (OpenSSL 3.5.4)      1.30.8 (OpenSSL     3, 6
+                        oder 1.30.x < 1.30.8        3.5.9)
+  Ordner                C:\srv\nginx-1.28.2         C:\srv\nginx-1.30.8 3
+  Link                  keiner (oder alt)           C:\srv\nginx ->     6
+                                                    C:\srv\nginx-1.30.8
+  NSSM Application      C:\srv\nginx-1.28.2\        C:\srv\nginx\       6
+                        nginx.exe                   nginx.exe
+  Log-Rotation          keine                       geplante Aufgabe    9
+                                                    woechentlich
+
+  Beim naechsten Update wird nur der Link umgehaengt. Dienst und geplante
+  Aufgabe zeigen auf C:\srv\nginx und bleiben unveraendert.
+
+
+WARUM JETZT
+--------------------------------------------------------------------------------
+
+  nginx fuer Windows patcht niemand automatisch: ein ZIP von nginx.org, von
+  Hand entpackt, OpenSSL fest in nginx.exe. Die Version IST der Patchstand.
+
+  Die Linie 1.28 bekommt keine Fixes mehr. Mindeststand ist 1.30.8
+  (2026-11-23; nginx_architecture.md Abschnitt 4). Fuer 1.28.2 zaehlt die
+  Regelliste des Patch-Berichts 32 offene Meldungen von nginx.org
+  (nginx_architecture.md 5.1). Welche davon auf DIESEM Server greifen,
+  haengt an den Direktiven der nginx.conf - die wichtigste ist
+
+      http2 on;      (oder "listen ... http2")
+
+  Mit HTTP/2 greifen die beiden als kritisch bewerteten Luecken
+  CVE-2026-123007 und CVE-2026-123633 (behoben ab 1.30.7). Was damit
+  passieren kann und wer wie bewertet hat: nginx_architecture.md 5.1.
+  SCHRITT 1.7 zeigt, ob http2 gesetzt ist.
+
+  Muss das Update warten: ANHANG S (HTTP/2 aus, 2 Minuten).
+
+
+VORAUSSETZUNGEN
+--------------------------------------------------------------------------------
+
+  Was wo landet
+  -------------
+
+    E:\oracle\patch\cspu_nov2026\          Arbeitsverzeichnis dieses Zyklus
+      zip\nginx\                           $ZIPDIR  <- SCHRITT 2
+        nginx-1.30.8.zip                   nginx.org "Stable version",
+                                           nginx/Windows-1.30.8 (ca. 2 MB)
+        nginx-1.30.8.zip.asc               nginx.org, Link "pgp" daneben
+                                           (nur fuer die gpg-Pruefung auf
+                                           dem Arbeitsplatz)
+      stage\logs\                          $LOGDIR  <- SCHRITT 0
+        02_1_*.txt                         Ist-Stand (Beleg, nicht loeschen)
+        02_1_ngx_old.txt                   alter nginx-Ordner (fuer den
+                                           Rueckweg in jedem Fenster)
+        02_1_ngx_fall.txt                  Fall A / B / C aus SCHRITT 1.5
+
+    C:\srv\
+      nginx                                Link <- SCHRITT 6 (Fall B / C
+                                           neu, Fall A umgehaengt)
+      nginx-1.30.8\                        $NGX_NEW <- SCHRITT 3 (tar)
+        conf_default\                      mitgelieferte conf (Vergleich)
+        conf\                              Kopie der alten conf <- SCHRITT 4
+        html\  logs\  temp\  nginx.exe     logs\ startet LEER
+      nginx-1.28.2\                        alter Ordner = Rueckweg, wird in
+                                           SCHRITT 10 geloescht
+      nssm-2.24\win64\nssm.exe             $NSSM (vorhanden, bleibt)
+      cert\                                Zertifikate (bleiben, wo sie sind)
+      <webroot>\                           eigene Seiten (bleiben)
+
+    C:\tools\fmw_tools\tools\              Tools von GitHub
+      rotate_logs_nginx.ps1                (ab Tools-Stand 2026-12-07.3,
+      ihw_tools_lib.ps1                    Skript 2026-12-07.1) <- SCHRITT 9
+      collect_fmw_env.ps1                  Sammellauf nach der Abnahme
+
+    E:\oracle\backup\cspu_nov2026\
+      nginx-1.28.2_logs\                   alte Logs <- SCHRITT 10
+
+  Quelldateien
+  ------------
+
+    Datei                  Inhalt                    Pflicht  Schritt
+    ---------------------  ------------------------  -------  -------
+    nginx-1.30.8.zip       nginx fuer Windows        ja       2, 3
+    nginx-1.30.8.zip.asc   PGP-Signatur des ZIP      ja *     2
+    rotate_logs_nginx.ps1  Rotations-Tool            ja       9
+    ihw_tools_lib.ps1      Bibliothek des Tools      ja       9
+
+    * nginx.org liefert KEINE Pruefsummen-Datei, nur die PGP-Signatur.
+      Pruefung: gpg auf dem Arbeitsplatz (SCHRITT 2.1). Zusaetzlich gibt
+      es den Hash von nginx.exe aus Lauf A (SCHRITT 3.3).
+    KEINE 1.31.x nehmen (ungerade = Mainline-Linie). Gibt es eine neuere
+    1.30.x: diese nehmen, $NGX_VER in SCHRITT 0 anpassen. Der Hash-
+    Vergleichswert in 3.3 gilt dann nicht, es zaehlt die gpg-Pruefung.
+
+  Regeln fuer den ganzen Lauf
+  ---------------------------
+
+  - Der laufende nginx bleibt bis SCHRITT 6 unberuehrt. Bis dahin kann
+    jederzeit abgebrochen werden.
+  - Links nur mit "cmd /c rmdir <link>" entfernen, NIE mit Remove-Item
+    (siehe BEKANNTE PROBLEME).
+  - Die rote Zeile "NativeCommandError" bei nginx.exe -v / -t ist normal:
+    nginx schreibt nach stderr. Entscheidend ist der Text.
+
+
+================================================================================
+SCHRITT 0: Variablen setzen  (in JEDEM neuen Fenster, als Administrator)
+================================================================================
+
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  # Erwartet: True. False -> PowerShell "Als Administrator ausfuehren".
+
+  $NGX_VER = "1.30.8"
+
+  $NGX_LNK = "C:\srv\nginx"
+
+  $NGX_NEW = "C:\srv\nginx-$NGX_VER"
+
+  $NSSM = "C:\srv\nssm-2.24\win64\nssm.exe"
+
+  $NSSM_REG = "HKLM:\SYSTEM\CurrentControlSet\Services\nginx\Parameters"
+
+  $ZIPDIR = "E:\oracle\patch\cspu_nov2026\zip\nginx"
+
+  $LOGDIR = "E:\oracle\patch\cspu_nov2026\stage\logs"
+
+  $BACKUP = "E:\oracle\backup\cspu_nov2026"
+
+  $TOOLS = "C:\tools\fmw_tools\tools"
+
+  $BASE_URL = "https://<host>"
+  # <host> = der Name, ueber den die Anwender Forms aufrufen (wie im
+  # Browser), ohne Pfad am Ende.
+
+  $HTTP_URL = "http://<host>"
+  # Der unverschluesselte Listener, der nur auf https umleitet. Bei
+  # einem eigenen Port: "http://<host>:<port>" (in Lauf B: 9080).
+
+  New-Item -ItemType Directory -Force -Path $LOGDIR, $BACKUP | Out-Null
+
+  Test-Path $NSSM
+  # Erwartet: True. False -> NSSM liegt woanders: den Pfad aus
+  #   Get-CimInstance Win32_Service -Filter "Name='nginx'" | Select-Object PathName
+  # nehmen und $NSSM neu setzen.
+
+  # Nur in einem SPAETEREN Fenster (nach SCHRITT 1): die Werte aus
+  # SCHRITT 1 zurueckholen.
+
+  $NGX_OLD = Get-Content "$LOGDIR\02_1_ngx_old.txt" -ErrorAction SilentlyContinue
+
+  $NGX_FALL = Get-Content "$LOGDIR\02_1_ngx_fall.txt" -ErrorAction SilentlyContinue
+
+  "NGX_OLD=[$NGX_OLD]  NGX_FALL=[$NGX_FALL]  NGX_NEW=[$NGX_NEW]"
+  # Vor SCHRITT 1: NGX_OLD und NGX_FALL leer - das ist richtig.
+  # Ab SCHRITT 2: beide gefuellt. Leer -> erst SCHRITT 1.5 / 1.6.
+
+
+================================================================================
+SCHRITT 1: Ist-Stand und Entscheidung  (als Administrator, nginx laeuft)
+================================================================================
+
+  So in Lauf B am 2026-12-08 gelaufen (Logs liegen vor); 1.4 und 1.5 in
+  Lauf A am 2026-12-03.
+
+  ----------------------------------------------------------------------------
+  1.1 Dienst und Konto
+  ----------------------------------------------------------------------------
+
+  Get-CimInstance Win32_Service -Filter "Name='nginx'" | Format-List Name, State, StartMode, StartName, PathName
+  # Erwartet:
+  #   State     : Running
+  #   StartMode : Auto
+  #   StartName : LocalSystem                 (Lauf A, Produktion Lauf B)
+  #           oder <DOMAIN>\<nginx-dienstkonto> (Testserver Lauf B)
+  #   PathName  : C:\srv\nssm-2.24\win64\nssm.exe
+  # PathName zeigt nur NSSM. Welches nginx.exe gestartet wird, steht in
+  # der Registry (1.2). Das Konto bestimmt SCHRITT 9.
+
+  ----------------------------------------------------------------------------
+  1.2 Was NSSM startet  (in den Log)
+  ----------------------------------------------------------------------------
+
+  Get-ItemProperty $NSSM_REG | Format-List Application, AppDirectory, AppParameters | Tee-Object -FilePath "$LOGDIR\02_1_nssm_vorher.txt"
+  # Erwartet (Lauf B, 2026-12-08):
+  #   Application   : C:\srv\nginx-1.28.2\nginx.exe
+  #   AppDirectory  : C:\srv\nginx-1.28.2
+  #   AppParameters :
+  # Erwartet (Lauf A, 2026-12-03, Link schon vorhanden):
+  #   Application   : C:\srv\nginx\nginx.exe
+  #   AppDirectory  : C:\srv\nginx
+  # AppParameters NICHT leer (z.B. "-p C:\srv\nginx-1.28.2\") -> notieren,
+  # in SCHRITT 6.5 mit umstellen.
+
+  $NGX_APP = (Get-ItemProperty $NSSM_REG).Application
+
+  $NGX_SRC = Split-Path -Parent $NGX_APP
+
+  "NGX_APP=[$NGX_APP]  NGX_SRC=[$NGX_SRC]"
+  # $NGX_SRC = der Ordner, aus dem nginx heute laeuft (Quelle fuer conf
+  # in SCHRITT 4). Leer -> STOP, Ausgabe von 1.2 melden.
+
+  ----------------------------------------------------------------------------
+  1.3 Laufende Version
+  ----------------------------------------------------------------------------
+
+  $NGX_V = "$(& $NGX_APP -v 2>&1)"
+
+  $NGX_CUR = if ($NGX_V -match 'nginx/(\d+\.\d+\.\d+)') { $Matches[1] } else { '' }
+
+  "nginx aktuell: [$NGX_CUR]  -  Update noetig: $(if ($NGX_CUR) { [version]$NGX_CUR -lt [version]$NGX_VER } else { 'VERSION NICHT GELESEN' })"
+  # Erwartet z.B.: nginx aktuell: [1.28.2]  -  Update noetig: True
+  # False (schon 1.30.8 oder neuer) -> SCHRITT 2 bis 8 entfallen, weiter
+  #   mit SCHRITT 9 (Log-Rotation). So in Lauf A am 03.12.
+  # [] / VERSION NICHT GELESEN -> STOP, "$NGX_V" anzeigen und melden.
+  # (Lauf A: ohne die Pruefung auf leer ergab eine leere Variable
+  # faelschlich "True".)
+
+  & $NGX_APP -V 2>&1 | Select-String "OpenSSL"
+  # Erwartet bei 1.28.2: built with OpenSSL 3.5.4 ...
+
+  ----------------------------------------------------------------------------
+  1.4 Ist der neue Name frei?
+  ----------------------------------------------------------------------------
+
+  Test-Path $NGX_NEW
+  # Erwartet: False. True -> der Ordner existiert schon (halber Lauf?):
+  # STOP, Inhalt pruefen und melden, nicht ueberschreiben.
+
+  ----------------------------------------------------------------------------
+  1.5 Welcher Fall?  (Link, versionierter Ordner, echtes Verzeichnis)
+  ----------------------------------------------------------------------------
+
+  Get-Item $NGX_LNK -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+  # Keine Ausgabe = C:\srv\nginx gibt es nicht.
+
+  # Entscheidung aus 1.2 (Application) und dieser Ausgabe:
+  #
+  #   Application                C:\srv\nginx ist          Fall
+  #   -------------------------  ------------------------  ------------
+  #   C:\srv\nginx-<v>\nginx.exe nicht vorhanden           B (Lauf B)
+  #   C:\srv\nginx\nginx.exe     SymbolicLink / Junction   A (Lauf A)
+  #   C:\srv\nginx\nginx.exe     LinkType leer (Ordner)    C
+  #   anderer Pfad (C:\nginx..)  -                         STOP, melden
+  #
+  # Fall A: Link umhaengen, NSSM bleibt.
+  # Fall B: Link neu anlegen, NSSM EINMAL auf den Link umstellen.
+  # Fall C: Ordner C:\srv\nginx in nginx-<alt> umbenennen, dann Link.
+
+  $NGX_FALL = "B"
+  # Den eigenen Fall eintragen: "A", "B" oder "C".
+
+  # Den alten Ordner (= Rueckweg) festhalten - EINE der drei Zeilen:
+
+  # Fall A (Ziel des Links):
+  #   $NGX_OLD = @((Get-Item $NGX_LNK).Target)[0]
+  # Fall B (der versionierte Ordner aus NSSM):
+  #   $NGX_OLD = $NGX_SRC
+  # Fall C (Name NACH dem Umbenennen in SCHRITT 6.4):
+  #   $NGX_OLD = "C:\srv\nginx-$NGX_CUR"
+
+  $NGX_OLD = $NGX_SRC
+
+  "NGX_FALL=[$NGX_FALL]  NGX_OLD=[$NGX_OLD]"
+  # Erwartet (Lauf B): NGX_FALL=[B]  NGX_OLD=[C:\srv\nginx-1.28.2]
+  # Leer, oder NGX_OLD = C:\srv\nginx -> falsche Zeile, wiederholen.
+
+  Set-Content -Path "$LOGDIR\02_1_ngx_old.txt" -Value $NGX_OLD
+
+  Set-Content -Path "$LOGDIR\02_1_ngx_fall.txt" -Value $NGX_FALL
+
+  ----------------------------------------------------------------------------
+  1.6 Inhalt des alten Ordners
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem $NGX_SRC | Select-Object Name
+  # Erwartet: conf, contrib, docs, html, logs, temp, nginx.exe
+  # Weitere EIGENE Ordner oder Dateien notieren - sie kommen in SCHRITT 4
+  # mit.
+
+  ----------------------------------------------------------------------------
+  1.7 Pfade und HTTP/2 in der nginx.conf
+  ----------------------------------------------------------------------------
+
+  Select-String -Path "$NGX_SRC\conf\nginx.conf" -Pattern 'nginx-1\.|C:/srv/nginx|ssl_certificate|^\s*include|^\s*root|error_log|access_log|^\s*pid|http2' | Select-Object LineNumber, Line
+  # Erwartet (Lauf B, sinngemaess):
+  #   include mime.types;                          relativ, kommt mit conf
+  #   root /srv/<webroot>;                         ausserhalb, bleibt
+  #   http2 on;                                    HTTP/2 an (WARUM JETZT)
+  #   ssl_certificate     C:/srv/cert/...pem       ausserhalb, bleibt
+  #   ssl_certificate_key C:/srv/cert/...pem       ausserhalb, bleibt
+  # In Lauf B KEINE Zeile mit error_log / access_log / pid: nginx nimmt
+  # dann logs\ in seinem Startverzeichnis (AppDirectory).
+  # Eine Zeile mit "nginx-1." (fester Versionspfad) -> in SCHRITT 4.4 auf
+  # C:/srv/nginx/... aendern.
+  # Eine Zeile mit "C:/srv/nginx/" -> geht nach dem Umschalten durch den
+  # Link, in SCHRITT 5 zeigt sie noch auf den alten Ordner (harmlos).
+
+  ----------------------------------------------------------------------------
+  1.8 Vergleichswerte der URLs  (notieren)
+  ----------------------------------------------------------------------------
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/forms/frmservlet"
+  # Erwartet: 200. Zertifikatsfehler (curl: (60) ...) -> fuer den Test
+  # -k ergaenzen und das so notieren.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/reports/rwservlet"
+  # Erwartet: 200, wenn /reports/ geroutet ist. 404 = nicht geroutet.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/ords/"
+  # Erwartet: 302, wenn ORDS hinter nginx laeuft (Lauf A).
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$HTTP_URL/"
+  # Erwartet: 301 (Umleitung auf https; "return 301" in der nginx.conf).
+
+  # Die vier Werte notieren - SCHRITT 7 vergleicht damit. Ein Wert, der
+  # schon jetzt nicht stimmt (502 = Ziel laeuft nicht), ist der Zustand
+  # der Anwendung dahinter, nicht von nginx.
+
+  ----------------------------------------------------------------------------
+  1.9 Logs vorher  (in den Log)
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem "$NGX_SRC\logs" -File | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}, LastWriteTime | Tee-Object -FilePath "$LOGDIR\02_1_logs_vorher.txt"
+  # Erwartet (Lauf B, 2026-12-08):
+  #   Name         MB LastWriteTime
+  #   access.log 40,9 07.12.2026 13:44:53
+  #   error.log  12,9 07.12.2026 13:44:46
+  #   nginx.pid     0 24.11.2026 12:10:39
+  # Grosse Dateien = keine Rotation (SCHRITT 9). LastWriteTime kann
+  # hinterherhinken (BEKANNTE PROBLEME).
+
+  Get-Content "$NGX_SRC\logs\error.log" -Tail 2000 | ForEach-Object { if ($_ -match '\[(emerg|alert|crit|error|warn|notice|info)\]') { $Matches[1] } } | Group-Object | Select-Object Count, Name
+  # Zaehlt die letzten 2000 Zeilen nach Stufe. In Lauf B fast nur
+  # [error] eines Schwachstellen-Scanners (naechster Befehl).
+
+  Get-Content "$NGX_SRC\logs\error.log" -Tail 15 | Tee-Object -FilePath "$LOGDIR\02_1_error_log_ende.txt"
+  # Erwartet (Lauf B, gekuerzt und anonymisiert):
+  #   2026/12/07 17:04:23 [error] 12200#7348: *15446 CreateFile()
+  #   "C:/srv/<webroot>/wp-login.php" failed (2: The system cannot find
+  #   the file specified), client: <interne-adresse>, ...
+  #   ... "GET /trace.axd HTTP/1.1" ...
+  #   ... request: "GET /api/getServices?name[]=$(bash ... by_nessus ...
+  # KNOWN AND HARMLESS: Viele Zeilen 'CreateFile() ... failed' fuer
+  # Dateien, die es nicht gibt (wp-login.php, whois.cgi, trace.axd ...),
+  # alle von EINER internen Adresse, Anfragen mit Scanner-Kennung = ein
+  # Schwachstellen-Scanner im eigenen Netz. Kein Fehler von nginx. Ob der
+  # Scan beauftragt ist, intern bestaetigen lassen.
+  # Anderes, z.B. "upstream ... connect() failed" -> ein Ziel hinter
+  # nginx laeuft nicht. Aendert am Update nichts, melden.
+
+
+================================================================================
+SCHRITT 2: ZIP holen und pruefen  (Arbeitsplatz mit Internet, dann Server)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  2.1 Auf dem Arbeitsplatz: laden und Signatur pruefen
+  ----------------------------------------------------------------------------
+
+  # Browser: https://nginx.org/en/download.html
+  #   "Stable version" -> nginx/Windows-1.30.8   = nginx-1.30.8.zip
+  #   daneben der Link "pgp"                     = nginx-1.30.8.zip.asc
+  # Schluessel: https://nginx.org/en/pgp_keys.html (in gpg importieren,
+  # z.B. mit Gpg4win).
+
+  gpg --verify nginx-1.30.8.zip.asc nginx-1.30.8.zip
+  # Erwartet: "Good signature from ..." (deutsch: "Korrekte Signatur
+  # von ..."). "BAD signature" -> STOP, ZIP verwerfen.
+  # Die Warnung "This key is not certified with a trusted signature" ist
+  # normal, solange der Schluessel nicht selbst beglaubigt wurde.
+  # PRUEFEN: in keinem der beiden Laeufe mitgeschnitten.
+  # Ohne gpg: weiter; dann zaehlt der Hash von nginx.exe in SCHRITT 3.3.
+
+  (Get-FileHash .\nginx-1.30.8.zip).Hash
+  # Wert notieren (Textdatei neben dem ZIP). Damit prueft der Server die
+  # Kopie, und jeder weitere Server dieselbe Datei.
+
+  ----------------------------------------------------------------------------
+  2.2 Transfer auf den Server
+  ----------------------------------------------------------------------------
+
+  # nginx-1.30.8.zip nach $ZIPDIR kopieren (Weg wie im Haus ueblich).
+
+  ----------------------------------------------------------------------------
+  2.3 Auf dem Server: Kopie pruefen  (als Administrator)
+  ----------------------------------------------------------------------------
+
+  New-Item -ItemType Directory -Force -Path $ZIPDIR | Out-Null
+
+  $NGX_ZIP = "$ZIPDIR\nginx-$NGX_VER.zip"
+
+  Test-Path $NGX_ZIP
+  # Erwartet: True
+
+  Get-Item $NGX_ZIP | Unblock-File
+
+  (Get-FileHash $NGX_ZIP).Hash
+  # Erwartet: derselbe Wert wie in 2.1 notiert. Anders -> noch einmal
+  # kopieren.
+
+
+================================================================================
+SCHRITT 3: Neue Version NEBEN die alte auspacken  (nginx laeuft weiter)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  3.1 Auspacken
+  ----------------------------------------------------------------------------
+
+  C:\Windows\System32\tar.exe -xf $NGX_ZIP -C C:\srv
+
+  $LASTEXITCODE
+  # Erwartet: 0. Das ZIP enthaelt den Ordner nginx-1.30.8, es entsteht
+  # direkt $NGX_NEW. Anderer Wert -> STOP, ZIP neu kopieren.
+
+  ----------------------------------------------------------------------------
+  3.2 Version und OpenSSL
+  ----------------------------------------------------------------------------
+
+  & "$NGX_NEW\nginx.exe" -v
+  # Erwartet: nginx version: nginx/1.30.8
+
+  & "$NGX_NEW\nginx.exe" -V 2>&1 | Select-String "OpenSSL"
+  # Erwartet: built with OpenSSL 3.5.9 ...  (Lauf A, 2026-12-03)
+
+  ----------------------------------------------------------------------------
+  3.3 nginx.exe pruefen
+  ----------------------------------------------------------------------------
+
+  (Get-FileHash "$NGX_NEW\nginx.exe").Hash
+  # Vergleichswert (nginx.exe aus nginx-1.30.8.zip, Lauf A, 2026-12-03):
+  #   4114597A00814C144DE174F7D2A586A0233E9BDA53C5D39CC7A19C26438B5FAD
+  # Gleich = dieselbe Datei wie in Lauf A. Anders -> STOP (falsches oder
+  # veraendertes ZIP). Bei einer neueren 1.30.x gilt der Wert nicht -
+  # dann zaehlt die gpg-Pruefung aus 2.1.
+
+
+================================================================================
+SCHRITT 4: Konfiguration uebernehmen  (nginx laeuft weiter)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  4.1 conf kopieren
+  ----------------------------------------------------------------------------
+
+  Rename-Item -Path "$NGX_NEW\conf" -NewName "conf_default"
+  # Die mitgelieferte conf bleibt zum Vergleich liegen.
+
+  Copy-Item -Path "$NGX_SRC\conf" -Destination "$NGX_NEW\conf" -Recurse
+
+  Test-Path "$NGX_NEW\conf\nginx.conf"
+  # Erwartet: True
+
+  ----------------------------------------------------------------------------
+  4.2 Eigene Seiten im html-Ordner
+  ----------------------------------------------------------------------------
+
+  Compare-Object (Get-ChildItem "$NGX_SRC\html").Name (Get-ChildItem "$NGX_NEW\html").Name
+  # Keine Ausgabe = keine eigenen Seiten.
+  # "<=" = eigene Datei im alten html (z.B. Wartungsseite) ->
+  #   Copy-Item "$NGX_SRC\html\<datei>" "$NGX_NEW\html\"
+
+  ----------------------------------------------------------------------------
+  4.3 Eigene Ordner im alten nginx
+  ----------------------------------------------------------------------------
+
+  Compare-Object (Get-ChildItem $NGX_SRC).Name ((Get-ChildItem $NGX_NEW).Name | Where-Object { $_ -ne "conf_default" })
+  # Keine Ausgabe = keine eigenen Ordner.
+  # "<=" = eigener Ordner / eigene Datei (z.B. ssl, certs) ->
+  #   Copy-Item "$NGX_SRC\<ordner>" $NGX_NEW -Recurse
+  # logs und temp NICHT kopieren - die legt nginx neu an.
+
+  ----------------------------------------------------------------------------
+  4.4 Feste Versionspfade in der kopierten conf
+  ----------------------------------------------------------------------------
+
+  Select-String -Path "$NGX_NEW\conf\*.conf" -Pattern 'nginx-1\.'
+  # Erwartet: keine Ausgabe (so in Lauf A und B).
+  # Ein Treffer -> die Zeile im NEUEN Ordner auf C:/srv/nginx/... aendern:
+  #   notepad "$NGX_NEW\conf\nginx.conf"
+  # Danach den Befehl wiederholen, bis keine Ausgabe kommt.
+
+  Compare-Object (Get-Content "$NGX_NEW\conf_default\mime.types") (Get-Content "$NGX_NEW\conf\mime.types") | Measure-Object
+  # Nur zur Info: Count groesser 0 = die eigene mime.types weicht von der
+  # neuen ab (meist neue Typen). Kein Handlungsbedarf fuer Forms.
+
+
+================================================================================
+SCHRITT 5: Neue Version mit der uebernommenen conf testen
+           (nginx laeuft weiter)
+================================================================================
+
+  & "$NGX_NEW\nginx.exe" -t -p "$NGX_NEW\" 2>&1
+  # Erwartet (Wortlaut von nginx):
+  #   nginx: the configuration file C:\srv\nginx-1.30.8\/conf/nginx.conf
+  #   syntax is ok
+  #   nginx: configuration file C:\srv\nginx-1.30.8\/conf/nginx.conf
+  #   test is successful
+  # PRUEFEN: in keinem der beiden Laeufe mitgeschnitten - Ausgabe melden.
+  # Fehler (unbekannte Direktive, Zertifikat nicht gefunden) -> NICHT
+  # umschalten, Ausgabe melden. Meist fehlt ein Ordner aus 4.3.
+  # Der Test bindet keine Ports und stoert den laufenden nginx nicht.
+  # Er deckt NICHT ab: Pfade "C:/srv/nginx/..." zeigen hier noch auf den
+  # alten Ordner (der Link ist noch nicht umgehaengt).
+
+
+================================================================================
+SCHRITT 6: Umschalten  (als Administrator - ca. 1 Minute Ausfall fuer
+           alles hinter nginx)
+================================================================================
+
+  Ergebnis in Lauf A belegt (Link, NSSM auf dem Link, 2026-12-02); die
+  Befehle in dieser Form sind auf keinem der beiden Hosts mitgeschnitten.
+  PRUEFEN: Ausgaben von 6.3 bis 6.7 melden.
+
+  ----------------------------------------------------------------------------
+  6.1 Werte pruefen
+  ----------------------------------------------------------------------------
+
+  "NGX_FALL=[$NGX_FALL]  NGX_OLD=[$NGX_OLD]  NGX_NEW=[$NGX_NEW]"
+  # Erwartet: alle drei gefuellt. Leer -> SCHRITT 0 (Werte aus $LOGDIR).
+
+  ----------------------------------------------------------------------------
+  6.2 nginx anhalten
+  ----------------------------------------------------------------------------
+
+  Stop-Service nginx
+
+  Get-Process nginx -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe. Laeuft noch ein nginx.exe: 10 s warten,
+  # dann
+  #   Stop-Process -Name nginx -Force
+
+  ----------------------------------------------------------------------------
+  6.3 Platz fuer den Link schaffen  (nur Fall A oder C)
+  ----------------------------------------------------------------------------
+
+  # Fall B: nichts zu tun, weiter mit 6.4.
+
+  # Fall A (C:\srv\nginx ist ein Link) - nur den Link entfernen:
+  #   cmd /c rmdir $NGX_LNK
+
+  # Fall C (C:\srv\nginx ist ein echter Ordner) - umbenennen:
+  #   Rename-Item -Path $NGX_LNK -NewName (Split-Path -Leaf $NGX_OLD)
+  #   Test-Path $NGX_OLD
+  #   # Erwartet: True ($NGX_OLD = C:\srv\nginx-<alt>, aus 1.5)
+
+  Test-Path $NGX_LNK
+  # Erwartet: False (Name frei).
+
+  ----------------------------------------------------------------------------
+  6.4 Link anlegen
+  ----------------------------------------------------------------------------
+
+  cmd /c mklink /D $NGX_LNK $NGX_NEW
+  # Erwartet: symbolic link created for C:\srv\nginx <<===>>
+  #   C:\srv\nginx-1.30.8
+  # (deutsches Windows: "symbolische Verknuepfung erstellt fuer ...")
+
+  Get-Item $NGX_LNK | Format-List LinkType, Target
+  # Erwartet: LinkType SymbolicLink, Target C:\srv\nginx-1.30.8
+  # (So in Lauf A gesehen. Eine Junction (mklink /J) geht auch; dieses
+  # Kochbuch bleibt bei /D wie Lauf A.)
+
+  ----------------------------------------------------------------------------
+  6.5 NSSM auf den Link stellen  (nur Fall B, einmalig)
+  ----------------------------------------------------------------------------
+
+  # Fall A und C: NSSM zeigt schon auf C:\srv\nginx - weiter mit 6.6.
+
+  & $NSSM set nginx Application "$NGX_LNK\nginx.exe"
+  # Erwartet: Set parameter "Application" for service "nginx".
+
+  & $NSSM set nginx AppDirectory $NGX_LNK
+  # Erwartet: Set parameter "AppDirectory" for service "nginx".
+
+  Get-ItemProperty $NSSM_REG | Format-List Application, AppDirectory, AppParameters
+  # Erwartet:
+  #   Application   : C:\srv\nginx\nginx.exe
+  #   AppDirectory  : C:\srv\nginx
+  #   AppParameters : (wie in 02_1_nssm_vorher.txt)
+  # Steht in AppParameters ein Pfad mit dem alten Ordner: ebenfalls auf
+  # C:\srv\nginx setzen:
+  #   & $NSSM set nginx AppParameters "<wert mit C:\srv\nginx>"
+
+  ----------------------------------------------------------------------------
+  6.6 nginx starten
+  ----------------------------------------------------------------------------
+
+  Start-Service nginx
+
+  Get-Service nginx | Select-Object Name, Status
+  # Erwartet: Running. Startet nicht -> sofort SCHRITT 8 (Rueckweg),
+  # dann "$NGX_NEW\logs\error.log" und die Ereignisanzeige (System)
+  # ansehen.
+
+  ----------------------------------------------------------------------------
+  6.7 Prozess laeuft aus dem neuen Ordner
+  ----------------------------------------------------------------------------
+
+  Get-Process nginx | Select-Object Id, Path, StartTime
+  # Erwartet: zwei Prozesse (Master + Worker), Path C:\srv\nginx\
+  # nginx.exe, StartTime = eben.
+
+
+================================================================================
+SCHRITT 7: Testen  (als Administrator)
+================================================================================
+
+  & "$NGX_LNK\nginx.exe" -v
+  # Erwartet: nginx version: nginx/1.30.8
+
+  & $NSSM get nginx Application
+  # Erwartet: C:\srv\nginx\nginx.exe
+
+  Get-NetTCPConnection -State Listen -LocalPort 443 | Select-Object LocalAddress, LocalPort, OwningProcess
+  # Erwartet: Port 443 (und weitere Listener aus der nginx.conf, z.B.
+  # der http-Port aus $HTTP_URL).
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/forms/frmservlet"
+  # Erwartet: 200 (wie in 1.8)
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/reports/rwservlet"
+  # Erwartet: wie in 1.8
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/ords/"
+  # Erwartet: wie in 1.8
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$HTTP_URL/"
+  # Erwartet: 301 (wie in 1.8)
+
+  Get-Content "$NGX_LNK\logs\error.log" -Tail 20
+  # Erwartet: keine [emerg] / [alert] / [crit] seit dem Start. [error]
+  # zu einem Ziel, das schon in 1.8 nicht lief, ist der Zustand der
+  # Anwendung dahinter. Scanner-Zeilen wie in 1.9 sind harmlos.
+
+  # Funktionstest mit einem Anwender: Forms ueber die gewohnte Adresse
+  # starten, anmelden, eine Maske oeffnen; einen Report aufrufen; APEX /
+  # ORDS, wenn vorhanden. Erst danach gilt die Umschaltung als
+  # abgenommen.
+  # Hinweis: der neue Ordner startet mit LEEREN logs\. Die Logs bis zum
+  # Umschalten liegen in $NGX_OLD\logs (sichern in SCHRITT 10).
+
+
+================================================================================
+SCHRITT 8: Rueckweg  (nur bei Fehler in SCHRITT 6 / 7, als Administrator)
+================================================================================
+
+  $NGX_OLD = Get-Content "$LOGDIR\02_1_ngx_old.txt"
+
+  $NGX_FALL = Get-Content "$LOGDIR\02_1_ngx_fall.txt"
+
+  "NGX_FALL=[$NGX_FALL]  NGX_OLD=[$NGX_OLD]"
+  # Erwartet: beide gefuellt, NGX_OLD = der alte Versionsordner.
+
+  Stop-Service nginx
+
+  cmd /c rmdir $NGX_LNK
+  # Entfernt nur den Link, nicht den Inhalt von $NGX_NEW.
+
+  # Fall A und B: Link auf den alten Ordner:
+
+  cmd /c mklink /D $NGX_LNK $NGX_OLD
+
+  # Fall C STATT der Zeile oben (alter Ordner bekommt seinen Namen
+  # zurueck):
+  #   Rename-Item -Path $NGX_OLD -NewName "nginx"
+
+  Start-Service nginx
+
+  & "$NGX_LNK\nginx.exe" -v
+  # Erwartet: die alte Version (z.B. nginx/1.28.2). Der alte Stand laeuft
+  # wieder, die Logs gehen wieder nach $NGX_OLD\logs.
+
+  # Fall B, ganz zurueck auf den Stand vor dem Kochbuch (nur wenn der
+  # Link wieder weg soll):
+  #   Stop-Service nginx
+  #   & $NSSM set nginx Application "$NGX_OLD\nginx.exe"
+  #   & $NSSM set nginx AppDirectory $NGX_OLD
+  #   cmd /c rmdir $NGX_LNK
+  #   Start-Service nginx
+  # Vergleich mit $LOGDIR\02_1_nssm_vorher.txt.
+
+  # $NGX_NEW bleibt fuer die Fehlersuche liegen. Fehlerausgabe aus
+  # SCHRITT 5 / 6 / 7 melden.
+
+
+================================================================================
+SCHRITT 9: Log-Rotation pruefen und einrichten  (als Administrator,
+           nginx laeuft)
+================================================================================
+
+  nginx rotiert access.log / error.log NIE selbst, Windows hat kein
+  logrotate, NSSM rotiert nur seine eigene Konsolen-Umleitung. Ohne Job
+  wachsen die Dateien, bis C: voll ist - dann stehen auch WebLogic und
+  Forms. In Lauf B: keine Rotation, keine Aufgabe, 54 MB Logs.
+  WICHTIG: Die Aufgabe MUSS unter dem Konto laufen, unter dem nginx
+  laeuft. Nur dieses Konto darf nginx das Signal "reopen" geben - sonst:
+    OpenEvent("Global\ngx_reopen_<pid>") failed (5: Access is denied)
+  und nginx schreibt in die umbenannte Datei weiter
+  (nginx_windows.md Abschnitt 3).
+  PRUEFEN: SCHRITT 9 ist auf keinem der beiden Hosts gelaufen. Das Tool
+  rotate_logs_nginx.ps1 ist auf Windows noch nie gelaufen - die Ausgaben
+  von 9.2 und 9.5 melden.
+
+  ----------------------------------------------------------------------------
+  9.1 Gibt es schon einen Job?
+  ----------------------------------------------------------------------------
+
+  Get-ScheduledTask | Where-Object { (($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join " ") -match "nginx" } | Select-Object TaskPath, TaskName, State, @{n="User";e={$_.Principal.UserId}}
+  # Keine Ausgabe = kein Rotations-Job -> 9.2 (so in Lauf B gesammelt).
+  # Ein Treffer -> Name und User notieren. Zeigt er auf einen Versions-
+  # ordner (nginx-1.x) statt auf C:\srv\nginx: anpassen oder loeschen
+  # und durch 9.4 ersetzen.
+
+  ----------------------------------------------------------------------------
+  9.2 Tool - erst der Plan
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem "$TOOLS\*.ps1" | Unblock-File
+
+  & "$TOOLS\rotate_logs_nginx.ps1" -Version
+  # Erwartet: 2026-12-07.1 oder neuer. Fehlt die Datei -> Tools-ZIP von
+  # GitHub (ab Stand 2026-12-07.3).
+
+  & "$TOOLS\rotate_logs_nginx.ps1"
+  # NUR der Plan, aendert nichts. Erwartet (aus dem Code des Tools):
+  #   OK   Nginx directory C:\srv\nginx -> C:\srv\nginx-1.30.8 (link)
+  #   OK   log directory   C:\srv\nginx\logs
+  #   OK   Nginx running   2 process(es), master pid ..., account ...
+  #   rotate  access.log ...
+  #   rotate  error.log ...
+  #   Result: 0 FAIL, 0 WARN - plan only, nothing changed (use -Apply)
+  # KNOWN AND HARMLESS beim Plan: "FAIL  this session runs as
+  # <DOMAIN>\<admin>, Nginx as NT AUTHORITY\SYSTEM ..." - dieses Fenster
+  # laeuft unter einem anderen Konto als nginx. Die Aufgabe (9.4) laeuft
+  # unter dem richtigen Konto. Mit -Apply bricht das Tool in diesem Fall
+  # VOR dem Umbenennen ab.
+  # Eine Gruppenrichtlinie fuer die Execution Policy (Lauf B:
+  # RemoteSigned) stoert nicht: die Datei ist lokal und freigegeben
+  # (Unblock-File).
+
+  ----------------------------------------------------------------------------
+  9.3 Unter welchem Konto laeuft nginx?
+  ----------------------------------------------------------------------------
+
+  (Get-CimInstance Win32_Service -Filter "Name='nginx'").StartName
+  # LocalSystem                  -> 9.4a (Aufgabe als SYSTEM, kein
+  #                                 Kennwort noetig)
+  # <DOMAIN>\<nginx-dienstkonto> -> 9.4b (Aufgabe unter DIESEM Konto)
+
+  # Aufbewahrung: -RetentionDays 180 loescht gepackte Logs nach 180
+  # Tagen. Die access.log enthaelt Client-Adressen - wie lange sie
+  # aufbewahrt werden, entscheidet der Betrieb (Datenschutz, Revision).
+
+  $A = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File $TOOLS\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply" -WorkingDirectory $TOOLS
+
+  $T = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
+
+  ----------------------------------------------------------------------------
+  9.4a Variante SYSTEM  (Dienst laeuft als LocalSystem)
+  ----------------------------------------------------------------------------
+
+  $P = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+
+  Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Principal $P
+  # Erwartet: eine Zeile mit TaskName "nginx log rotation", State Ready.
+
+  ----------------------------------------------------------------------------
+  9.4b Variante Dienstkonto  (Dienst laeuft unter einem Benutzerkonto)
+  ----------------------------------------------------------------------------
+
+  $C = Get-Credential -Message "Konto des nginx-Dienstes" -UserName "<DOMAIN>\<nginx-dienstkonto>"
+  # Kennwort im Dialog eingeben, NICHT auf die Befehlszeile schreiben.
+
+  Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -User $C.UserName -Password $C.GetNetworkCredential().Password -RunLevel Highest
+  # Erwartet: eine Zeile mit TaskName "nginx log rotation", State Ready.
+  # Das Konto braucht das Recht "Anmelden als Stapelverarbeitungsauftrag"
+  # (bekommt es beim Anlegen in der Regel automatisch; eine Gruppen-
+  # richtlinie kann es verbieten -> Fehlermeldung melden).
+  # Alternative ohne Kennwort in einer Variablen: Aufgabenplanung
+  # (taskschd.msc), "Unabhaengig von der Benutzeranmeldung ausfuehren".
+
+  Remove-Variable C
+
+  ----------------------------------------------------------------------------
+  9.5 Erster Lauf von Hand und pruefen
+  ----------------------------------------------------------------------------
+
+  Start-ScheduledTask -TaskName "nginx log rotation"
+
+  Start-Sleep -Seconds 30
+
+  Get-ScheduledTaskInfo -TaskName "nginx log rotation" | Select-Object LastRunTime, LastTaskResult
+  # Erwartet: LastTaskResult 0. 1 = Warnungen, 2 = fehlgeschlagen.
+  # 267009 = laeuft noch -> 30 s warten, wiederholen.
+
+  Get-ChildItem "$NGX_LNK\logs" | Select-Object Name, Length, LastWriteTime
+  # Erwartet: nginx-logs-<datum>_<zeit>.zip und neue, kleine access.log /
+  # error.log. Keine access-<datum>_<zeit>.log mehr daneben (im ZIP).
+  # access.log FEHLT, daneben access-<datum>_<zeit>.log -> das Signal
+  # "reopen" wurde abgelehnt (falsches Konto): Restart-Service nginx
+  # (nginx legt die Dateien neu an), dann das Konto der Aufgabe pruefen.
+
+  ----------------------------------------------------------------------------
+  9.6 Rueckweg Rotation
+  ----------------------------------------------------------------------------
+
+  #   Unregister-ScheduledTask -TaskName "nginx log rotation" -Confirm:$false
+  # Schon geschriebene ZIPs bleiben liegen.
+
+
+================================================================================
+SCHRITT 10: Abschluss  (als Administrator, NACH der Abnahme)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  10.1 Alte Logs sichern
+  ----------------------------------------------------------------------------
+
+  $NGX_OLD = Get-Content "$LOGDIR\02_1_ngx_old.txt"
+
+  "NGX_OLD=[$NGX_OLD]"
+  # Erwartet: der alte Versionsordner, z.B. C:\srv\nginx-1.28.2. Leer oder
+  # C:\srv\nginx -> STOP, nicht weitermachen.
+
+  $OLD_LOGS = "$BACKUP\$(Split-Path -Leaf $NGX_OLD)_logs"
+
+  Copy-Item -Path "$NGX_OLD\logs" -Destination $OLD_LOGS -Recurse
+
+  Get-ChildItem $OLD_LOGS | Select-Object Name, Length
+  # Erwartet: access.log, error.log (die Groessen aus 1.9 plus die Zeit
+  # bis zum Umschalten).
+
+  ----------------------------------------------------------------------------
+  10.2 Alten Ordner loeschen
+  ----------------------------------------------------------------------------
+
+  # Eine zweite, alte Kopie kann aus Versehen gestartet werden und wird
+  # nie gepatcht (nginx_architecture.md 5.3). Erst loeschen, wenn der
+  # Rueckweg nicht mehr gebraucht wird.
+
+  (Get-Item $NGX_OLD).LinkType
+  # Erwartet: keine Ausgabe (echter Ordner, KEIN Link). Steht dort
+  # SymbolicLink oder Junction -> STOP, nicht loeschen.
+
+  @((Get-Item $NGX_LNK).Target)[0]
+  # Erwartet: C:\srv\nginx-1.30.8 - also NICHT $NGX_OLD.
+
+  Remove-Item -LiteralPath $NGX_OLD -Recurse
+
+  Test-Path $NGX_OLD
+  # Erwartet: False
+
+  ----------------------------------------------------------------------------
+  10.3 Sammellauf
+  ----------------------------------------------------------------------------
+
+  & "$TOOLS\collect_fmw_env.ps1" -Version
+
+  & "$TOOLS\collect_fmw_env.ps1"
+  # Liest u.a. Dienst-Parameter, Log-Dateien und Rotations-Aufgabe von
+  # nginx (Datei 61_webserver.txt). Ohne -OutBase landet das Archiv unter
+  # $TOOLS\out (die erste Zeile der Ausgabe nennt das Verzeichnis).
+
+  ----------------------------------------------------------------------------
+  10.4 Naechstes nginx-Update
+  ----------------------------------------------------------------------------
+
+  # Neues ZIP neben den aktuellen Ordner auspacken (SCHRITT 3), conf
+  # uebernehmen (SCHRITT 4), "nginx -t -p" (SCHRITT 5), dann Fall A:
+  #   Stop-Service nginx
+  #   cmd /c rmdir C:\srv\nginx
+  #   cmd /c mklink /D C:\srv\nginx C:\srv\nginx-<neu>
+  #   Start-Service nginx
+  # NSSM und die geplante Aufgabe werden nicht mehr angefasst.
+
+
+================================================================================
+ANHANG S: Sofortmassnahme ohne Update - HTTP/2 aus  (nur wenn das Update
+          warten muss; als Administrator)
+================================================================================
+
+  Workaround fuer CVE-2026-123007 / -123633 laut nginx_architecture.md
+  5.1. Die Browser fallen auf HTTP/1.1 zurueck. PRUEFEN: auf keinem der
+  beiden Hosts gelaufen. Braucht $NGX_APP und $NGX_SRC aus SCHRITT 1.2
+  (im selben Fenster).
+
+  $CONF = "$NGX_SRC\conf\nginx.conf"
+
+  Copy-Item $CONF "$CONF.vor_http2_off"
+
+  Select-String -Path $CONF -Pattern '^\s*http2\s+on'
+  # Erwartet: eine Zeile "http2 on;". Steht http2 stattdessen in einer
+  # listen-Zeile ("listen 443 ssl http2;") -> diese Zeile von Hand
+  # aendern (notepad), der Ersatz unten greift dann nicht.
+
+  # Die nginx.conf kann Umlaute in Kommentaren haben. Deshalb byte-genau
+  # lesen und schreiben (Latin-1 bildet jedes Byte 1:1 ab) - Umlaute und
+  # Zeilenenden bleiben, wie sie sind.
+
+  $L1 = [Text.Encoding]::GetEncoding(28591)
+
+  $TXT = [IO.File]::ReadAllText($CONF, $L1)
+
+  $TXT2 = [regex]::Replace($TXT, '(?m)^(\s*)http2\s+on;', '$1# http2 on;   # aus bis nginx >= 1.30.8')
+
+  [IO.File]::WriteAllText($CONF, $TXT2, $L1)
+
+  Compare-Object (Get-Content "$CONF.vor_http2_off") (Get-Content $CONF) | Format-Table -AutoSize -Wrap
+  # Erwartet: genau 2 Zeilen - "http2 on;" (<=) und "# http2 on; ..."
+  # (=>). Mehr Zeilen -> Sicherung zurueck und melden:
+  #   Copy-Item "$CONF.vor_http2_off" $CONF -Force
+
+  & $NGX_APP -t -p "$NGX_SRC\" 2>&1
+  # Erwartet: syntax is ok / test is successful
+
+  Restart-Service nginx
+
+  curl.exe -s -o NUL -w "%{http_code}`n" "$BASE_URL/forms/frmservlet"
+  # Erwartet: 200
+
+  # Rueckweg: Copy-Item "$CONF.vor_http2_off" $CONF -Force, dann
+  # Restart-Service nginx.
+  # Beim spaeteren Update kommt die conf so mit (SCHRITT 4). Ob HTTP/2
+  # wieder an soll, entscheidet der Betrieb (ANHANG H).
+
+
+================================================================================
+ANHANG H: Haertung - NICHT Teil dieses Kochbuchs, mit dem Betrieb
+          entscheiden
+================================================================================
+
+  # In beiden Laeufen offen geblieben:
+  # - /console und /em sind ohne Einschraenkung geroutet (jeder, der den
+  #   Server erreicht, sieht die Admin-Anmeldung): auf das Admin-Netz
+  #   beschraenken (allow <admin-netz>; deny all;) oder nicht routen. Die
+  #   Linux-Vorlage der Bibliothek macht das mit ADMIN_IP_RANGE
+  #   (nginx_architecture.md 5.2).
+  # - "server_tokens off;" im http-Block (Version nicht mehr in
+  #   Fehlerseiten und im Server-Header).
+  # - Wird HTTP/2 gebraucht? Wenn nicht: "http2 on;" entfernen - das
+  #   nimmt eine ganze Klasse kuenftiger Luecken weg.
+  # - Tomcat (Ziel von /ords/) lauscht auf 8080 an ALLEN Adressen. Ohne
+  #   Sperre in der Windows-Firewall ist Tomcat am nginx vorbei ohne TLS
+  #   erreichbar: nur 127.0.0.1 (Kochbuch 04).
+  # - nginx als LocalSystem: ein eigenes Konto ohne Administratorrechte
+  #   ist der bessere Weg (nginx_windows.md Abschnitt 2). Danach gilt
+  #   SCHRITT 9.4b fuer die Rotation.
+  # - Viele Scanner-Zeilen in der error.log: "log_not_found off;" im
+  #   server-Block unterdrueckt die Meldung fuer nicht gefundene Dateien.
+  #   Auf diesen Hosts nicht getestet.
+  # Jede Aenderung: conf sichern, nginx -t, Restart-Service nginx,
+  # URLs wie in SCHRITT 7.
+
+
+================================================================================
+ROLLBACK
+================================================================================
+
+  Was                          Wie
+  ---------------------------  ------------------------------------------------
+  Umschaltung (Fall A / B)     Stop-Service nginx; cmd /c rmdir C:\srv\nginx;
+                               cmd /c mklink /D C:\srv\nginx <alter Ordner>;
+                               Start-Service nginx   (SCHRITT 8)
+  Umschaltung (Fall C)         Stop-Service nginx; cmd /c rmdir C:\srv\nginx;
+                               Rename-Item <alter Ordner> nginx;
+                               Start-Service nginx   (SCHRITT 8)
+  NSSM-Parameter (Fall B)      nssm set nginx Application / AppDirectory auf
+                               den alten Ordner (Werte: 02_1_nssm_vorher.txt)
+  Neuer Ordner                 bleibt liegen; loeschen erst, wenn nicht mehr
+                               gebraucht (Remove-Item -LiteralPath, NIE auf
+                               den Link)
+  Log-Rotation                 Unregister-ScheduledTask -TaskName
+                               "nginx log rotation" -Confirm:$false
+  HTTP/2 aus (ANHANG S)        Copy-Item "$CONF.vor_http2_off" $CONF -Force;
+                               Restart-Service nginx
+  Alter Ordner (nach 10.2)     kein Rueckweg mehr - deshalb erst nach der
+                               Abnahme
+
+
+================================================================================
+BEKANNTE PROBLEME
+================================================================================
+
+  Problem : Rote Zeile "NativeCommandError" bei nginx.exe -v / -t.
+  Ursache : nginx schreibt seine Meldungen nach stderr; PowerShell 5.1
+            markiert das mit 2>&1 rot.
+  Loesung : Harmlos. Entscheidend ist der Text (SCHRITT 1.3, 3.2, 5).
+
+  Problem : error.log ist sehr gross, voller 'CreateFile() "C:/srv/
+            <webroot>/<name>" failed (2: The system cannot find the file
+            specified)'.
+  Ursache : Ein Schwachstellen-Scanner im eigenen Netz fragt Hunderte
+            Dateien ab, die es nicht gibt (Lauf B: alle Zeilen von einer
+            internen Adresse, Anfragen mit Scanner-Kennung). Ohne
+            Rotation sammelt sich das an.
+  Loesung : Kein Fehler von nginx. Scan intern bestaetigen lassen,
+            Rotation einrichten (SCHRITT 9), optional log_not_found
+            (ANHANG H).
+
+  Problem : LastWriteTime von access.log / error.log ist Stunden alt,
+            obwohl die Datei neuere Zeilen enthaelt (Lauf B: Zeitstempel
+            07.12. 13:44, letzte Zeile 08.12. 08:55).
+  Ursache : Vermutlich aktualisiert Windows den Zeitstempel einer Datei,
+            die nginx offen haelt, nicht bei jedem Schreiben (nicht
+            belegt).
+  Loesung : Aktivitaet an den letzten Zeilen (Get-Content -Tail) ablesen,
+            nicht am Zeitstempel.
+
+  Problem : Die Suche nach "nginx" in den Dienst-Pfaden findet nichts.
+  Ursache : Win32_Service.PathName zeigt nur nssm.exe. Das Programm
+            steht in HKLM\...\Services\nginx\Parameters\Application.
+  Loesung : SCHRITT 1.2 (Registry) oder "nssm get nginx Application".
+
+  Problem : Versionspruefung meldet "Update noetig: True", obwohl nichts
+            gelesen wurde.
+  Ursache : Leere Variable (Lauf A, 03.12.).
+  Loesung : Pruefung auf leer wie in SCHRITT 1.3; bei [] STOP.
+
+  Problem : nginx -t meldet ein Zertifikat oder eine include-Datei als
+            nicht gefunden.
+  Ursache : Ein eigener Ordner im alten nginx wurde nicht mitkopiert,
+            oder ein fester Versionspfad steht in der conf.
+  Loesung : SCHRITT 4.3 und 4.4, dann SCHRITT 5 wiederholen. Nicht
+            umschalten, bevor der Test durchlaeuft.
+
+  Problem : Dienst startet nach dem Umschalten nicht.
+  Ursache : Ein alter nginx.exe haelt noch den Port, oder die conf passt
+            nicht zum Pfad hinter dem Link.
+  Loesung : SCHRITT 8 (Rueckweg), dann $NGX_NEW\logs\error.log und die
+            Ereignisanzeige lesen; Get-Process nginx vor dem Start leer?
+
+  Problem : Remove-Item auf C:\srv\nginx loescht den Inhalt des Ziels.
+  Ursache : Windows PowerShell 5.1 folgt bei Remove-Item -Recurse dem
+            Link (bekanntes Verhalten, von uns nicht getestet).
+  Loesung : Links nur mit "cmd /c rmdir <link>" entfernen.
+
+  Problem : Rotation: access.log fehlt nach dem Lauf, daneben
+            access-<datum>_<zeit>.log, im Log
+            OpenEvent("Global\ngx_reopen_<pid>") failed (5: Access is
+            denied).
+  Ursache : Aufgabe laeuft unter einem anderen Konto als der nginx-
+            Dienst.
+  Loesung : Restart-Service nginx (legt die Dateien neu an), Aufgabe
+            unter dem Dienstkonto neu anlegen (SCHRITT 9.3 / 9.4).
+
+  Problem : rotate_logs_nginx.ps1 meldet beim Plan "FAIL this session
+            runs as ..., Nginx as ...".
+  Ursache : Das Admin-Fenster laeuft unter einem anderen Konto als nginx.
+  Loesung : Beim Plan harmlos. Mit -Apply nur ueber die Aufgabe (9.4).
+
+  Problem : Set-ExecutionPolicy wird von einer Gruppenrichtlinie
+            ueberschrieben (Lauf B: RemoteSigned).
+  Ursache : Richtlinie der Domaene.
+  Loesung : Harmlos. Skripte mit "powershell -ExecutionPolicy Bypass
+            -File ..." starten (so in der Aufgabe in SCHRITT 9.3).
+
+================================================================================

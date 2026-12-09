@@ -1,0 +1,1746 @@
+================================================================================
+  KOCHBUCH 04 von 05 - Tomcat 9 (Dienst Tomcat9, NUR eigene Anwendungen
+  des Kunden): Update auf 9.0.124, Java von Oracle JDK 21 auf OpenJDK 21
+  (Eclipse Temurin, ZIP) - beides ueber einen Link. Oder: Tomcat
+  stilllegen, wenn nach Kochbuch 03 keine eigene Anwendung mehr darin ist
+  MICROSOFT WINDOWS Server - Windows PowerShell 5.1
+  (Manuelle Schritt-fuer-Schritt-Anleitung, Vorlage)
+================================================================================
+  Zielgruppe : Administrator eines Windows-Servers mit Oracle Forms &
+               Reports 12.2.1.19, auf dem Apache Tomcat 9 laeuft
+               (Procrun-Dienst Tomcat9). ORDS laeuft seit Kochbuch 03
+               standalone und NICHT mehr in Tomcat. Jeder Befehl wird
+               einzeln kopiert und eingefuegt.
+  Fassung    : 2, 2026-12-09, Vorlage aus zwei Windows-Laeufen:
+               - Lauf A (Windows Server 2022, 2026-12-03): Tomcat 9.0.121
+                 -> 9.0.124 ueber den schon vorhandenen Link C:\srv\tomcat,
+                 conf uebernommen, server.xml unveraendert. GELAUFEN.
+               - Lauf B (Windows Server 2025, 2026-12-08): Ist-Stand eines
+                 Tomcat 9.0.115 gelesen (echtes Verzeichnis, Jvm fest auf
+                 jdk-21.0.10). Das Update selbst lief dort NICHT.
+               Der Wechsel des JDK im Dienst (SCHRITT 5) lief auf KEINEM
+               der beiden Server -> dort steht PRUEFEN.
+               Java-Teil am 2026-12-09 auf OpenJDK 21 (Temurin-ZIP)
+               umgestellt (Entscheidung Lizenz, siehe "Wichtig"). Auch
+               das OpenJDK lief auf keinem der beiden Server.
+               Fassung 2 (2026-12-09): ORDS ist aus Tomcat heraus
+               (Kochbuch 03, standalone auf Oracle JDK 21). Alle
+               ORDS-Teile sind hier entfernt; neu ist die ENTSCHEIDUNG
+               VORWEG und ANHANG C (Tomcat stilllegen).
+               In Lauf A lief ORDS waehrend des Tomcat-Updates noch in
+               Tomcat - die "Erwartet"-Zeilen dazu sind auf "eigene
+               Anwendung" umgeschrieben.
+  Reihe      : 01-Java -> 02-nginx -> 03-ORDS/APEX -> 04-Tomcat (dieses)
+               -> 05-Forms_Reports_Patch. Webstapel zuerst, das
+               FMW-Fenster zuletzt. 04 kommt nach 03: danach ist ORDS
+               aus Tomcat heraus, und dieses Kochbuch betrifft nur noch
+               die eigenen Anwendungen des Kunden.
+  Umgebung   : Tomcat     Link C:\srv\tomcat -> C:\srv\tomcat-9.0.115
+                          (Variante: echtes Verzeichnis C:\srv\tomcat)
+                          Dienst Tomcat9 (Apache Procrun), Programm
+                          C:\srv\tomcat\bin\Tomcat9.exe //RS//Tomcat9
+               Java heute ein Oracle JDK 21, z.B. E:\Java\jdk-21.0.10,
+                          fest im Dienst eingetragen (Registry-Wert
+                          Jvm). NICHT das JDK 8 von WebLogic
+                          (E:\Java\jdk-1.8).
+               Java Ziel  OpenJDK 21 (Eclipse Temurin), Link
+                          C:\srv\java\openjdk-21 ->
+                          C:\srv\java\jdk-21.0.x+y (Name aus dem ZIP).
+                          E:\Java bleibt nur fuer das Oracle JDK von
+                          Forms/WebLogic.
+               Anwendung  eigene Anwendung(en) des Kunden unter webapps\
+                          (in dieser Vorlage <app>)
+               Zugang     nginx (Dienst nginx, C:\srv\nginx) auf 443:
+                          /<app>/ -> http://localhost:8080/<app>/ (wenn
+                          nginx die Anwendung ausliefert)
+               ORDS       NICHT in Tomcat: Dienst ords (standalone,
+                          127.0.0.1:8081, Kochbuch 03)
+  Erstellt   : 2026-12-09
+  Grundlage / Sources (gelesen 2026-12-09):
+               - Kochbuch ORDS/APEX Lauf A, SCHRITT 1, 7a (Tomcat-Update),
+                 Anhang A (8080 auf 127.0.0.1) und Anhang B (JDK 21), am
+                 Lauf korrigiert 2026-12-03, mit Analyse nach dem Lauf
+                 (lokale Kundendaten, nicht im Repository)
+               - Lauf B: Ausgabe 01_tomcat.txt aus Kochbuch 01, Schritt
+                 1.2, vom 2026-12-08, und Produktions-Kochbuch 04
+                 Fassung 1 vom 2026-12-08 (lokal)
+               - IHateWeblogic/80-FMW-Architecture/ords_architecture.md
+                 (Abschnitt 1: "ORDS 26.4 drops Tomcat 9")
+               - Apache Tomcat 9.0.x End of Support,
+                 https://tomcat.apache.org/tomcat-9.0.x-eos.html (Seite
+                 vom 2026-02-11, gelesen 2026-12-09, Inhalt vom Betreuer
+                 weitergegeben): Support fuer 9.0.x endet am 31.03.2027,
+                 Download-Links nach dem 30.06.2027 weg, ein Zweig 9.1.x
+                 laeuft bis 31.12.2030; Apache empfiehlt einen neueren
+                 Tomcat (Jakarta EE Migration Tool)
+               - ORDS 26.1.0 Release Notes (zitiert von oracle-base.com,
+                 2026-04-13): ab ORDS 26.4 nur noch Tomcat 10 /
+                 WebLogic 15 - der Grund, warum ORDS in Kochbuch 03 auf
+                 standalone geht
+               - IHateWeblogic/70-Customer-Projects/cookbook-Skill.md
+               - Apache Tomcat 9: https://tomcat.apache.org/download-90.cgi
+                 und "Windows Service How-To" (Procrun, //US//)
+               - Eclipse Temurin 21 (Adoptium), geoeffnet 2026-12-09:
+                 https://adoptium.net/temurin/releases/?version=21 und
+                 https://api.adoptium.net/v3/assets/latest/21/hotspot
+                 (os=windows, architecture=x64, image_type=jdk): ZIP
+                 OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip, daneben
+                 <zip>.sha256.txt; Ordner im ZIP jdk-21.0.x+y (am
+                 2026-12-09: jdk-21.0.13.1+2, aus dem ZIP-Verzeichnis
+                 gelesen). https://api.adoptium.net/v3/binary/latest/21/
+                 ga/windows/x64/jdk/hotspot/normal/eclipse leitet auf
+                 dieselbe Datei um (HTTP 307).
+               - Download-Liste daneben:
+                 downloads_ords_apex_tomcat_jdk21_nov2026_windows.csv
+                 (Zeile "# manual:" fuer Temurin)
+               - Lizenz: MOS Doc ID 1557737.1 (Ausnahme fuer Java, das
+                 nur Oracle-Produkte betreibt), siehe WARUM
+  Ausfall    : nur die eigenen Anwendungen in Tomcat, zweimal je 1-2
+               Minuten (SCHRITT 5 und SCHRITT 6). Forms, Reports,
+               WebLogic, ORDS/APEX und nginx laufen weiter (nginx
+               antwortet fuer die Tomcat-Anwendung in der Zeit mit 502).
+  Wichtig    : - Lizenz (Entscheidung 2026-12-09): Oracle JDK 21 darf
+                 ausserhalb von Oracle-Produkten nur mit Vertrag (Java SE
+                 Subscription) laufen. Die Ausnahme MOS Doc ID 1557737.1
+                 deckt Java, das nur Oracle-Produkte betreibt. Tomcat ist
+                 kein Oracle-Produkt - deshalb laeuft Tomcat mit den
+                 eigenen Anwendungen ab diesem Kochbuch auf OpenJDK 21
+                 (Eclipse Temurin, ZIP). Oracle JDK auf diesem Server:
+                 JDK 8 fuer Forms/WebLogic (Kochbuch 01) und JDK 21 fuer
+                 ORDS standalone (E:\Java\jdk-21, Kochbuch 03).
+               - PowerShell "Als Administrator ausfuehren".
+               - Stellen mit "PRUEFEN:" sind auf keinem der beiden Server
+                 gelaufen - Ausgabe genau ansehen, bei Abweichung NICHT
+                 weiter, melden.
+               - Einen Link NIE mit Remove-Item loeschen (PowerShell 5.1
+                 loescht sonst den INHALT des Ziels) - nur cmd /c rmdir.
+================================================================================
+
+
+ZIELSTAND
+--------------------------------------------------------------------------------
+  Komponente          Heute (Beispiel)               Ziel              Schritt
+  ------------------  -----------------------------  ----------------  -------
+  Java (Tomcat)       Oracle JDK 21, z.B.            OpenJDK 21          2, 5
+                      E:\Java\jdk-21.0.10, Pfad      (Temurin), Link
+                      fest im Dienst                 C:\srv\java\
+                                                     openjdk-21 ->
+                                                     jdk-21.0.x+y
+  Dienst Tomcat9      Jvm = ...\jdk-21.0.10\bin\     Jvm = C:\srv\java\  5
+                      server\jvm.dll                 openjdk-21\bin\
+                                                     server\jvm.dll
+  altes Oracle JDK 21 E:\Java\jdk-21.0.10            entfernt, nach der  Anh. B
+                                                     Abnahme
+  Tomcat              9.0.115 (Lauf A: 9.0.121)      Link C:\srv\tomcat  3, 6
+                                                     -> C:\srv\
+                                                     tomcat-9.0.124
+  Port 8080           alle Adressen (::)             127.0.0.1           Anh. A
+                                                     (empfohlen, eigenes
+                                                     Fenster)
+
+  Danach ist jedes weitere Update nur noch ein Link: neues Verzeichnis
+  daneben, Dienst stoppen, Link umhaengen, Dienst starten. Der Dienst
+  selbst wird nicht mehr angefasst. Die alten Verzeichnisse bleiben bis
+  zur Abnahme liegen (Rueckweg).
+
+  Gilt nur, wenn die ENTSCHEIDUNG VORWEG "Tomcat bleibt" ergibt. Sonst
+  ist das Ziel: Dienst Tomcat9 gestoppt und deaktiviert, nach der
+  Abnahme entfernt (ANHANG C).
+
+
+ENTSCHEIDUNG VORWEG  (vor allem anderen, nur lesen)
+--------------------------------------------------------------------------------
+  Tomcat ist fuer neue Umgebungen Geschichte (Entscheidung 2026-12-09).
+  Er bleibt nur fuer eigene Anwendungen des Kunden. Zuerst klaeren, ob
+  es die noch gibt:
+
+  Get-ChildItem C:\srv\tomcat\webapps | Select-Object Mode, Name, Length
+  # ENTSCHEIDUNG (ROOT, docs, examples, manager, host-manager sind
+  # Tomcat-eigen und zaehlen nicht):
+  #   ords.war oder Ordner ords   -> ORDS laeuft noch in Tomcat: STOP.
+  #                                  ZUERST Kochbuch 03 (Migration auf
+  #                                  ORDS standalone), dann hierher.
+  #   nur Tomcat-eigene Eintraege -> Tomcat hat keine eigene Anwendung
+  #                                  mehr: NICHT updaten. Weiter mit
+  #                                  ANHANG C (Dienst stoppen, auf
+  #                                  "Deaktiviert" setzen, Dateien bis
+  #                                  zur Abnahme behalten, dann
+  #                                  entfernen). DOWNLOAD und SCHRITT
+  #                                  1-8 entfallen; SCHRITT 0
+  #                                  (Variablen) trotzdem setzen.
+  #   weitere Eintraege           -> eigene Anwendungen: dieses Kochbuch
+  #                                  ab DOWNLOAD. Die Namen notieren -
+  #                                  sie ersetzen <app> in SCHRITT 0.
+
+  Get-ChildItem C:\srv\tomcat\conf\Catalina\localhost -Filter *.xml -ErrorAction SilentlyContinue | Select-Object Name
+  # Kontext-Dateien = Anwendungen ausserhalb von webapps\. Erwartet:
+  # keine Ausgabe oder nur die Dateien der eigenen Anwendungen. ords.xml
+  # -> wie oben, ZUERST Kochbuch 03.
+  # Ist C:\srv\tomcat kein Link (Bauart Lauf B, z.B. C:\srv\tomcat9):
+  # denselben Pfad nehmen, den der Dienst nennt (SCHRITT 1.1).
+
+
+WARUM
+--------------------------------------------------------------------------------
+  Tomcat fuer Windows patcht niemand automatisch: ein ZIP von
+  tomcat.apache.org, von Hand entpackt. Die Version IST der Patchstand.
+  Welche Sicherheitsmeldungen zwischen der heutigen Version und 9.0.124
+  diesen Server treffen, ist NICHT bewertet (offen, siehe OFFENE PUNKTE).
+  Der Sprung bleibt innerhalb von Tomcat 9 (gleiche Servlet-Version, die
+  Konfiguration wird unveraendert uebernommen). NICHT auf Tomcat 10 oder
+  11 gehen: dort aendert sich javax -> jakarta.
+
+  Das Java laeuft im Prozess von Tomcat (jvm.dll). Java-Luecken
+  treffen damit die eigenen Anwendungen in Tomcat.
+
+  Tomcat 9 selbst hat ein Ende: Apache beendet den Support fuer 9.0.x am
+  31.03.2027; die Download-Links fuer 9.0.x verschwinden nach dem
+  30.06.2027. Ein Zweig 9.1.x wird bis 31.12.2030 gepflegt. Apache
+  empfiehlt den Umstieg auf einen neueren Tomcat (mit dem Jakarta EE
+  Migration Tool fuer die Anwendung). Folge fuer diesen Server: fuer die
+  eigenen Anwendungen braucht es VOR Maerz 2027 einen Plan - Tomcat
+  9.1.x oder Tomcat 10.1 mit Umstellung der Anwendung auf jakarta.*
+  (OFFENE PUNKTE). Dieses Kochbuch bleibt bei 9.0.124.
+
+  Lizenz (Entscheidung 2026-12-09): Oracle JDK 21 darf ausserhalb von
+  Oracle-Produkten nur mit Vertrag (Java SE Subscription) laufen. Die
+  Ausnahme MOS Doc ID 1557737.1 deckt Java, das nur Oracle-Produkte
+  betreibt. Tomcat ist kein Oracle-Produkt. Deshalb bekommt Tomcat ein
+  OpenJDK 21: Eclipse Temurin 21 von Adoptium, das Windows-x64-JDK als
+  ZIP, neueste 21.0.x GA. Kein Installer (.msi): ein ZIP aendert weder
+  Registry noch PATH. Oracle JDK bleibt auf diesem Server nur fuer
+  Oracle-Produkte: JDK 8 fuer Forms/WebLogic (Kochbuch 01) und JDK 21
+  fuer ORDS standalone (E:\Java\jdk-21, Kochbuch 03). Das alte Oracle
+  JDK 21 des Tomcat-Dienstes bleibt bis zur Abnahme liegen (Rueckweg)
+  und wird dann entfernt (ANHANG B) - aber NIE das JDK von ORDS.
+
+  ORDS laeuft seit Kochbuch 03 nicht mehr in Tomcat: ORDS 26.4
+  unterstuetzt Tomcat 9 nicht mehr (Release Notes 26.1.0,
+  ords_architecture.md Abschnitt 1), und ORDS geht auch nicht auf Tomcat
+  10 - ein Produkt weniger.
+
+
+VORAUSSETZUNGEN
+--------------------------------------------------------------------------------
+  - Kochbuch 03 (ORDS + APEX) ist durch und getestet: ORDS laeuft
+    standalone, ords.war liegt NICHT mehr in Tomcat (ENTSCHEIDUNG
+    VORWEG).
+  - VM-Snapshot durch das zustaendige Team (zusaetzlich zu SCHRITT 4).
+  - Die Dateien aus DOWNLOAD liegen auf dem Server und sind geprueft.
+  - Freier Platz auf C: >= 1,5 GB (neuer Tomcat mit Kopie der
+    Anwendungen; OpenJDK ausgepackt ca. 345 MB, ZIP ca. 200 MB).
+  - Vom Fachbereich erfragt: URL und Funktionstest jeder eigenen
+    Anwendung in Tomcat (Aufruf, Anmeldung, eine echte Aktion). Das ist
+    der Funktionstest in SCHRITT 5 und 6.
+
+  Was wo landet:
+
+    E:\oracle\patch\cspu_nov2026\          $WORK (Arbeitsordner Zyklus)
+      downloads_ords_apex_tomcat_jdk21_nov2026_windows.csv
+                                           neben diesem Kochbuch
+      zip_web\                             $ZIPDIR <- DOWNLOAD (eigener
+                                           Ordner fuer 03/04, NICHT zip\
+                                           - dort liegt patches_sha256.csv
+                                           der Patches aus 05)
+        apache-tomcat-9.0.124-windows-x64.zip         D.1, Browser
+        apache-tomcat-9.0.124-windows-x64.zip.sha512  D.1, Browser
+        OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip  D.2, Adoptium
+        OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip.sha256.txt
+                                           D.2, Adoptium (Pruefsumme)
+      stage\                               $STAGE
+        logs\                              $LOGDIR, alle Ausgaben 04_*.txt
+          04_openjdk_new.txt               Pfad des neuen OpenJDK
+                                           <- SCHRITT 2.1
+    E:\oracle\backup\cspu_nov2026\04_tomcat\
+                                           $BACKUP <- SCHRITT 4
+      procrun_Tomcat9.reg                  Registry des Dienstes
+      tomcat_conf_vorher.zip               conf\ vor der Aenderung
+    E:\Java\                               NUR Oracle JDKs (Oracle-Produkte)
+      jdk-1.8 -> jdk1.8.0_513              JDK 8 von WebLogic (Kochbuch 01,
+                                           hier NICHT anfassen)
+      jdk-21 -> jdk-21.0.13.1              JDK 21 von ORDS standalone
+                                           (Kochbuch 03, hier NICHT
+                                           anfassen)
+      jdk-21.0.10\                         $J21_OLD, altes Oracle JDK 21
+                                           des Dienstes (bleibt bis zur
+                                           Abnahme, dann ANHANG B)
+    C:\srv\java\                           $JAVA_BASE <- SCHRITT 2
+      jdk-21.0.x+y\                        $J21_NEW <- SCHRITT 2 (Name =
+                                           Ordner im ZIP, nie getippt)
+      openjdk-21  (Link)                   $J21_LNK <- SCHRITT 2.4
+    C:\srv\
+      tomcat  (Link)                       $TC_LNK, Pfad des Dienstes,
+                                           umgehaengt in SCHRITT 6
+      tomcat-9.0.115\                      $TC_OLD, alter Tomcat (bleibt)
+      tomcat-9.0.124\                      $TC_NEW <- SCHRITT 3
+        conf_default\                      Original-conf von 9.0.124
+      nginx  (Link)                        Kochbuch 02, unveraendert
+
+  Quelldateien:
+
+    Nr.        Datei                                  Inhalt        Schritt
+    ---------  -------------------------------------  ------------  -------
+    -          apache-tomcat-9.0.124-windows-x64.zip  Tomcat 9,     3
+               (+ .sha512)                            64-Bit-ZIP
+    -          OpenJDK21U-jdk_x64_windows_hotspot_    OpenJDK 21    2
+               <ver>.zip (+ .sha256.txt)              (Temurin),
+                                                      Windows x64,
+                                                      JDK, ZIP
+
+  - NUR "jdk_x64_windows_hotspot" und ".zip" laden: NICHT "jre_", NICHT
+    ".msi" (Installer), NICHT "aarch64". <ver> ist z.B. 21.0.13.1_2
+    (Stand 2026-12-09); die Versionsnummer wird nie getippt, SCHRITT 2
+    liest sie aus dem ZIP.
+  - Pruefsumme OpenJDK: die Datei <zip>.sha256.txt von Adoptium (Inhalt:
+    "<sha256>  <dateiname>"). Sie prueft die Uebertragung. Die Echtheit
+    kommt vom HTTPS-Download bei Adoptium/GitHub; daneben liegt eine
+    Signatur <zip>.sig - deren Pruefung ist hier NICHT beschrieben
+    (offen).
+  - Pruefsumme Tomcat: die .sha512-Datei von tomcat.apache.org.
+  - Kein MOS-Download in diesem Kochbuch (die MOS-Zeile 35702194 der
+    CSV gehoert zu Kochbuch 03, Oracle JDK 21 fuer ORDS).
+
+  Regeln fuer den ganzen Lauf:
+  - Ein Befehl pro Zeile. Neues Fenster -> zuerst SCHRITT 0.
+  - Rote Zeilen "NativeCommandError" (java -version, tar) sind harmlos.
+  - Logs aus Tee-Object sind UTF-16 (PowerShell 5.1) - mit Notepad oder
+    Get-Content oeffnen.
+
+
+================================================================================
+DOWNLOAD  (auf einem Rechner mit Internet, kein Login noetig)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  D.1 Tomcat  (Browser, kein Login)
+  ----------------------------------------------------------------------------
+
+  # Browser: https://tomcat.apache.org/download-90.cgi
+  #   9.0.124, Binary Distributions -> Core:
+  #   "64-bit Windows zip"   apache-tomcat-9.0.124-windows-x64.zip
+  #   daneben "sha512"       apache-tomcat-9.0.124-windows-x64.zip.sha512
+  # Bietet die Seite schon eine neuere 9.0.x an: 9.0.124 liegt im Archiv
+  # https://archive.apache.org/dist/tomcat/tomcat-9/v9.0.124/bin/
+  # (oder die neuere 9.0.x nehmen und die Zahl ueberall anpassen).
+
+  (Get-FileHash -Algorithm SHA512 .\apache-tomcat-9.0.124-windows-x64.zip).Hash.ToLower()
+
+  (Get-Content .\apache-tomcat-9.0.124-windows-x64.zip.sha512).Split(' ')[0].ToLower()
+  # Erwartet: zweimal derselbe Wert (128 Zeichen). Anders -> neu laden.
+
+  ----------------------------------------------------------------------------
+  D.2 OpenJDK 21 (Eclipse Temurin)  (Adoptium, kein Login)
+  ----------------------------------------------------------------------------
+
+  # Weg 1, Browser: https://adoptium.net/temurin/releases/?version=21
+  #   Betriebssystem Windows, Architektur x64, Paket JDK, Version 21 -
+  #   LTS, die Datei ".zip" (NICHT ".msi") und daneben die Pruefsumme
+  #   (sha256) laden:
+  #     OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip
+  #     OpenJDK21U-jdk_x64_windows_hotspot_<ver>.zip.sha256.txt
+  #
+  # Weg 2, PowerShell: Name und Links der neuesten 21.0.x GA aus der
+  # Adoptium-API (gelesen 2026-12-09). Mit dem Ordner, in dem auch die
+  # Tomcat-Dateien liegen:
+
+  New-Item -ItemType Directory -Force -Path .\zip_web | Out-Null
+
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+  # Nur fuer Invoke-RestMethod in PowerShell 5.1 (TLS 1.2). Keine Ausgabe.
+
+  $REL = Invoke-RestMethod -Uri "https://api.adoptium.net/v3/assets/latest/21/hotspot?os=windows&architecture=x64&image_type=jdk&vendor=eclipse"
+
+  $PKG = $REL[0].binary.package
+
+  $PKG | Format-List name, link, checksum_link, checksum
+  # Erwartet (Stand 2026-12-09, gelesen aus der API):
+  #   name          : OpenJDK21U-jdk_x64_windows_hotspot_21.0.13.1_2.zip
+  #   link          : https://github.com/adoptium/temurin21-binaries/
+  #                   releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-...zip
+  #   checksum_link : ...zip.sha256.txt
+  #   checksum      : <64 Zeichen>
+  # Spaeter steht hier eine neuere 21.0.x - das ist richtig. Endet name
+  # NICHT auf ".zip" oder fehlt "windows" / "x64" -> STOP, melden.
+
+  curl.exe -L -o ".\zip_web\$($PKG.name)" $PKG.link
+
+  curl.exe -L -o ".\zip_web\$($PKG.name).sha256.txt" $PKG.checksum_link
+
+  # Die feste Adresse
+  #   https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse
+  # leitet (HTTP 307, gesehen 2026-12-09) auf dieselbe ZIP-Datei um, nennt
+  # aber den Dateinamen nicht - deshalb hier der Weg ueber die API.
+
+  $JZIP = (Get-ChildItem ".\zip_web\OpenJDK21U-jdk_x64_windows_hotspot_*.zip").FullName
+
+  "JZIP=$JZIP"
+  # Erwartet: GENAU ein Pfad. Zwei -> die aeltere Datei loeschen.
+
+  (Get-FileHash -Algorithm SHA256 $JZIP).Hash.ToLower()
+
+  (Get-Content "$JZIP.sha256.txt").Split(' ')[0].ToLower()
+  # Erwartet: zweimal derselbe Wert (64 Zeichen). Anders -> neu laden.
+
+  ----------------------------------------------------------------------------
+  D.3 Transfer und Pruefung auf dem Server  (als Administrator)
+  ----------------------------------------------------------------------------
+
+  # Den Ordner zip_web nach E:\oracle\patch\cspu_nov2026\zip_web kopieren
+  # (Weg wie beim Patch-Lauf, zusammen ca. 220 MB). Liegt dort schon
+  # zip_web aus Kochbuch 03: die Dateien dazulegen.
+
+  $ZIPDIR = "E:\oracle\patch\cspu_nov2026\zip_web"
+
+  Get-ChildItem $ZIPDIR -Recurse -File | Unblock-File
+
+  (Get-FileHash -Algorithm SHA512 "$ZIPDIR\apache-tomcat-9.0.124-windows-x64.zip").Hash.ToLower()
+
+  (Get-Content "$ZIPDIR\apache-tomcat-9.0.124-windows-x64.zip.sha512").Split(' ')[0].ToLower()
+  # Erwartet: zweimal derselbe Wert.
+
+  $JZIP = (Get-ChildItem "$ZIPDIR\OpenJDK21U-jdk_x64_windows_hotspot_*.zip").FullName
+
+  "JZIP=$JZIP"
+  # Erwartet: GENAU ein Pfad.
+
+  (Get-FileHash -Algorithm SHA256 $JZIP).Hash.ToLower()
+
+  (Get-Content "$JZIP.sha256.txt").Split(' ')[0].ToLower()
+  # Erwartet: zweimal derselbe Wert.
+
+
+================================================================================
+SCHRITT 0: Fenster und Variablen  (als Administrator, alles laeuft)
+================================================================================
+
+  # In JEDEM neuen Fenster diesen Block wieder setzen, bevor es weitergeht.
+
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  # Erwartet: True
+
+  $SVC      = "Tomcat9"
+
+  $TC_LNK   = "C:\srv\tomcat"
+
+  $TC_VER   = "9.0.124"
+
+  $TC_NEW   = "C:\srv\tomcat-$TC_VER"
+
+  $JAVA_BASE = "C:\srv\java"
+
+  $J21_LNK  = "$JAVA_BASE\openjdk-21"
+  # Der Link des OpenJDK. Das neue Verzeichnis ($J21_NEW) wird NICHT
+  # getippt: SCHRITT 2.1 liest es aus dem ZIP und legt es in
+  # $LOGDIR\04_openjdk_new.txt ab.
+
+  $PRKEY    = "HKLM\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\$SVC"
+
+  $PRKEY_PS = "HKLM:\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\$SVC"
+
+  $WORK     = "E:\oracle\patch\cspu_nov2026"
+
+  $ZIPDIR   = "$WORK\zip_web"
+
+  $STAGE    = "$WORK\stage"
+
+  $LOGDIR   = "$STAGE\logs"
+
+  $BACKUP   = "E:\oracle\backup\cspu_nov2026\04_tomcat"
+
+  $URL_LOC  = "http://localhost:8080/<app>/"
+
+  $URL_NGX  = "https://<host>/<app>/"
+  # <app> = Kontextpfad der eigenen Anwendung (ENTSCHEIDUNG VORWEG).
+  # Liefert nginx die Anwendung nicht aus: $URL_NGX = "" und die
+  # Befehle mit $URL_NGX auslassen.
+
+  New-Item -ItemType Directory -Force -Path $LOGDIR, $BACKUP | Out-Null
+
+  # Ab SCHRITT 1 gibt es Werte, die in Dateien unter $LOGDIR stehen
+  # (04_tc_old.txt, 04_weg.txt, 04_jvm_old.txt, ab 2.1 auch
+  # 04_openjdk_new.txt). In einem NEUEN Fenster nach SCHRITT 1
+  # zusaetzlich:
+
+  $TC_OLD  = Get-Content "$LOGDIR\04_tc_old.txt"
+
+  $WEG     = Get-Content "$LOGDIR\04_weg.txt"
+
+  $JVM_OLD = Get-Content "$LOGDIR\04_jvm_old.txt"
+
+  $J21_OLD = $JVM_OLD -replace '\\bin\\server\\jvm\.dll$', ''
+
+  $J21_NEW = Get-Content "$LOGDIR\04_openjdk_new.txt"
+
+  "TC_OLD=$TC_OLD  WEG=$WEG  JVM_OLD=$JVM_OLD"
+
+  "J21_OLD=$J21_OLD  J21_NEW=$J21_NEW"
+  # Vor SCHRITT 1: Fehlermeldungen "nicht gefunden" sind hier richtig.
+  # Nach SCHRITT 1: drei Werte und J21_OLD. LEER -> SCHRITT 1 noch
+  # einmal. J21_NEW erst nach 2.1 (z.B. C:\srv\java\jdk-21.0.13.1+2).
+
+
+================================================================================
+SCHRITT 1: Ist-Stand festhalten  (als Administrator, nur lesen, alles laeuft)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  1.1 Dienst und seine Parameter
+  ----------------------------------------------------------------------------
+
+  Get-CimInstance Win32_Service | Where-Object { $_.PathName -match '(?i)tomcat' } | Format-List Name, State, StartMode, StartName, PathName | Tee-Object -FilePath $LOGDIR\04_01_dienst.txt
+  # Erwartet (Lauf A): GENAU ein Dienst:
+  #   Name      : Tomcat9
+  #   State     : Running
+  #   StartMode : Auto
+  #   StartName : NT Authority\LocalService
+  #   PathName  : C:\srv\tomcat\bin\Tomcat9.exe //RS//Tomcat9
+  # Lauf B: anderer Dienstname und ein Domaenenkonto mit
+  # Administratorrechten als StartName. Anderer Name -> $SVC, $PRKEY,
+  # $PRKEY_PS in SCHRITT 0 anpassen. Zwei Dienste -> STOP, melden.
+
+  reg query $PRKEY /s | Tee-Object -FilePath $LOGDIR\04_01_procrun.txt
+  # Alle Parameter des Dienstes. Wichtig (Lauf A / Lauf B):
+  #   Jvm        REG_SZ    E:\Java\jdk-21.0.10\bin\server\jvm.dll
+  #   Classpath  REG_SZ    C:\srv\tomcat\bin\bootstrap.jar;C:\srv\tomcat\
+  #                        bin\tomcat-juli.jar
+  #   Options    REG_MULTI_SZ  -Dcatalina.home=C:\srv\tomcat ...
+  #                        (Lauf A, aus der ORDS-Zeit: -Dconfig.url=
+  #                        C:\srv\ords_config - nach Kochbuch 03 ein
+  #                        harmloser Rest, ORDS laeuft nicht mehr hier)
+  #   JvmMs / JvmMx  (Lauf A: 512 / 2024)
+  # Procrun legt die Parameter auch beim 64-Bit-Dienst unter WOW6432Node
+  # ab (beide Laeufe). "Der angegebene Registrierungsschluessel wurde
+  # nicht gefunden" -> in SCHRITT 0 "WOW6432Node\" aus $PRKEY und
+  # $PRKEY_PS entfernen, wiederholen.
+  # Steht in Options ein Kennwort: die Datei vor dem Zurueckmelden
+  # schwaerzen.
+
+  $JVM_OLD = (Get-ItemProperty "$PRKEY_PS\Parameters\Java").Jvm
+
+  "JVM_OLD=$JVM_OLD"
+  # Erwartet: E:\Java\jdk-21.0.10\bin\server\jvm.dll
+  # (Lauf B: fester Pfad auf jdk-21.0.10, Lauf A: auf jdk-21.0.9). Das
+  # Oracle JDK 21 kann in jedem Ordner liegen - der Wert zaehlt.
+  #   C:\srv\java\openjdk-21\...    -> OpenJDK-Link aus einem
+  #                                     frueheren Zyklus: SCHRITT 5 wird
+  #                                     zum reinen Link-Wechsel (5.2
+  #                                     Variante).
+  #   E:\Java\jdk-21\...             -> der Link des Oracle JDK von ORDS
+  #                                     (Kochbuch 03): normal weiter,
+  #                                     SCHRITT 5 stellt Tomcat auf den
+  #                                     OpenJDK-Link um. ANHANG B entfaellt
+  #                                     dann - Link und JDK gehoeren ORDS.
+
+  Set-Content -Path "$LOGDIR\04_jvm_old.txt" -Value $JVM_OLD
+
+  $J21_OLD = $JVM_OLD -replace '\\bin\\server\\jvm\.dll$', ''
+
+  "J21_OLD=$J21_OLD"
+  # Erwartet: E:\Java\jdk-21.0.10
+
+  Select-String -Path $LOGDIR\04_01_procrun.txt -Pattern "jdk|tomcat-9|9\.0\.1" | Select-Object LineNumber, Line
+  # Jede Stelle des Dienstes mit einem Java- oder Versionspfad.
+  # Erwartet: NUR die Zeile "Jvm ... \bin\server\jvm.dll".
+  # Lauf A: kein fester Tomcat-Versionspfad in Procrun.
+  # Weitere Zeilen mit dem alten JDK (JavaHome, -Djava.home=...) ->
+  # notieren, 5.2 sagt wie. Eine Zeile mit "tomcat-9.0.x" (fester
+  # Versionspfad, z.B. LogPath) -> STOP, melden.
+
+  Select-String -Path $LOGDIR\04_01_procrun.txt -Pattern "trustStore|keyStore"
+  # PRUEFEN (in keinem Lauf gelesen). Keine Ausgabe = Tomcat und seine
+  # Anwendungen nehmen die cacerts des JDK - 2.3 vergleicht alte und neue cacerts.
+  # Eine Zeile -Djavax.net.ssl.trustStore=<datei> = eigener Truststore
+  # ausserhalb des JDK: bleibt beim Java-Wechsel gleich, notieren.
+
+  ----------------------------------------------------------------------------
+  1.2 Tomcat: Link oder Verzeichnis, Version, Inhalt
+  ----------------------------------------------------------------------------
+
+  $TC_ITEM = Get-Item $TC_LNK
+
+  $TC_ITEM | Format-List FullName, LinkType, Target | Tee-Object -FilePath $LOGDIR\04_01_tomcat_dir.txt
+  # ENTSCHEIDUNG fuer SCHRITT 6:
+  #   LinkType SymbolicLink oder Junction  -> Weg B (Lauf A: SymbolicLink,
+  #                                           Target {C:\srv\tomcat-9.0.121})
+  #   LinkType LEER (echtes Verzeichnis)   -> Weg A (Bauart Lauf B)
+
+  $RN = Select-String -Path "$TC_LNK\RELEASE-NOTES" -Pattern "Apache Tomcat Version" | Select-Object -First 1
+
+  $RN.Line
+  # Erwartet (Lauf B): "                     Apache Tomcat Version 9.0.115"
+
+  $TC_VER_OLD = $RN.Line.Trim().Split(' ')[-1]
+
+  "TC_VER_OLD=$TC_VER_OLD"
+  # Erwartet: 9.0.115 (Lauf A: 9.0.121). Schon 9.0.124 -> nur SCHRITT 2,
+  # 4, 5 (Java), SCHRITT 3 und 6 entfallen.
+
+  # ---- nur Weg B (Link):
+  #   $TC_OLD = @($TC_ITEM.Target)[0]
+  #   $WEG = "B"
+  # ---- nur Weg A (echtes Verzeichnis):
+  #   $TC_OLD = "C:\srv\tomcat-$TC_VER_OLD"
+  #   $WEG = "A"
+  # Die zwei passenden Zeilen ohne "#" eingeben.
+
+  "TC_OLD=$TC_OLD  WEG=$WEG"
+  # Erwartet (Weg B): TC_OLD=C:\srv\tomcat-9.0.115  WEG=B
+  # PRUEFEN: die Ableitung aus Target ist so noch nicht gelaufen - der
+  # Wert muss ein Pfad ohne geschweifte Klammern sein.
+
+  Set-Content -Path "$LOGDIR\04_tc_old.txt" -Value $TC_OLD
+
+  Set-Content -Path "$LOGDIR\04_weg.txt" -Value $WEG
+
+  Test-Path $TC_NEW
+  # Erwartet: False. True -> STOP, melden (Rest eines frueheren Versuchs).
+
+  & "$J21_OLD\bin\java.exe" -cp "$TC_LNK\lib\catalina.jar" org.apache.catalina.util.ServerInfo | Tee-Object -FilePath $LOGDIR\04_01_serverinfo.txt
+  # PRUEFEN (auf beiden Servern noch nicht gelaufen). Erwartet u.a.:
+  #   Server version: Apache Tomcat/9.0.115
+  #   JVM Version:    21.0.10+...
+  # Tomcat und Java in einer Ausgabe. Fehler -> nur notieren, die
+  # Version aus RELEASE-NOTES oben genuegt.
+
+  Get-ChildItem "$TC_LNK\webapps" | Select-Object Mode, Name, Length, LastWriteTime | Tee-Object -FilePath $LOGDIR\04_01_webapps.txt
+  # Erwartet: die eigenen Anwendungen, ROOT und evtl. die mitgelieferten
+  # docs, examples, manager, host-manager. KEIN ords / ords.war (sonst
+  # ENTSCHEIDUNG VORWEG: zuerst Kochbuch 03).
+
+  Get-ChildItem "$TC_LNK\conf" -Recurse -File | Select-Object FullName, Length, LastWriteTime | Tee-Object -FilePath $LOGDIR\04_01_conf.txt
+  # Die Konfiguration (nur Namen und Datum, kein Inhalt).
+
+  Select-String -Path "$TC_LNK\conf\server.xml" -Pattern '<Connector|<Server |address=|keystore|certificate' | Select-Object LineNumber, Line | Tee-Object -FilePath $LOGDIR\04_01_server_xml.txt
+  # Erwartet (Lauf A): <Server port="8005" ...> und
+  #   69: <Connector port="8080" protocol="HTTP/1.1"   (ohne address=)
+  # (Lauf B: Shutdown-Port 8006.) Zeigt eine Zeile ein Kennwort
+  # (keystorePass ...): in der Datei schwaerzen, bevor sie zurueckgeht.
+
+  ----------------------------------------------------------------------------
+  1.3 Java: welches JDK hat der Dienst heute, was liegt schon da
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem E:\Java | Select-Object Name, LinkType, Target, LastWriteTime | Tee-Object -FilePath $LOGDIR\04_01_java_dirs.txt
+  # Erwartet u.a.: jdk-21.0.10 (LinkType leer, das alte JDK des
+  # Tomcat-Dienstes), jdk-1.8 (Link aus Kochbuch 01), jdk1.8.0_513,
+  # jdk-21 (Link) und jdk-21.0.13.1 (ORDS, Kochbuch 03).
+
+  Test-Path $JAVA_BASE, $J21_LNK
+  # Erwartet: False False (C:\srv\java gibt es noch nicht).
+  #   True True  und Jvm in 1.1 zeigte auf C:\srv\java\openjdk-21
+  #              -> OpenJDK-Link aus einem frueheren Zyklus: 2.4
+  #                 entfaellt, 5.2 Variante.
+  #   True nur bei $JAVA_BASE -> Get-ChildItem $JAVA_BASE ansehen;
+  #              ein Rest eines frueheren Versuchs -> melden.
+  #   True bei $J21_LNK, sonst -> STOP, melden.
+
+  & "$J21_OLD\bin\java.exe" -version 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $LOGDIR\04_01_java_version.txt
+  # ENTSCHEIDUNG:
+  #   java version "21.0.10" ...
+  #   Java(TM) SE Runtime Environment (build 21.0.10+...)
+  #     = Oracle JDK (beide Laeufe). Dieses Kochbuch ersetzt es durch
+  #       das OpenJDK (SCHRITT 2 und 5).
+  #   openjdk version "21.0.x" ...
+  #   OpenJDK Runtime Environment Temurin-21.0.x+y (...)
+  #     = schon OpenJDK (Temurin). SCHRITT 2 und 5 nur, wenn das ZIP aus
+  #       DOWNLOAD neuer ist (Versionen vergleichen).
+  #   "OpenJDK Runtime Environment" mit einem anderen Namen als Temurin
+  #     -> melden, vor SCHRITT 2 klaeren.
+  # Der Ordnername ist kein Beweis: in Lauf A hiess der Ordner
+  # jdk-21.0.9, die Sammlung nach dem Lauf meldete Java 21.0.12.
+
+  (Get-Process Tomcat9).Modules | Where-Object { $_.ModuleName -eq 'jvm.dll' } | Select-Object FileName | Tee-Object -FilePath $LOGDIR\04_01_jvm_dll.txt
+  # Erwartet (Lauf B): E:\Java\jdk-21.0.10\bin\server\jvm.dll
+
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$J21_OLD\*" } | Select-Object ProcessId, Name, ExecutablePath | Tee-Object -FilePath $LOGDIR\04_01_jdk21_prozesse.txt
+  # Erwartet: keine Ausgabe (Tomcat9.exe laedt jvm.dll, startet kein
+  # java.exe). Ein Treffer = etwas anderes laeuft mit diesem JDK ->
+  # melden. Es laeuft weiter, das alte Verzeichnis bleibt liegen; vor
+  # ANHANG B muss es auf das OpenJDK oder bleibt beim Oracle JDK.
+  # ORDS (Kochbuch 03) laeuft aus E:\Java\jdk-21 und erscheint hier
+  # nur, wenn J21_OLD dasselbe JDK ist - dann ANHANG B NICHT ausfuehren.
+
+  ----------------------------------------------------------------------------
+  1.4 Ports und Vergleichswerte fuer die Tests
+  ----------------------------------------------------------------------------
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080, 8005, 8006 -ErrorAction SilentlyContinue | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess | Tee-Object -FilePath $LOGDIR\04_01_ports.txt
+  # Erwartet (Lauf A):  ::  8080  <PID Tomcat9>   und  127.0.0.1  8005
+  # "::" = alle Adressen: Tomcat ist am nginx vorbei ohne TLS
+  # erreichbar, wenn die Firewall 8080 nicht sperrt (ANHANG A).
+
+  curl.exe -s -o NUL -w "%{http_code}`n" $URL_LOC | Tee-Object -FilePath $LOGDIR\04_01_http_lokal.txt
+  # Direkt an Tomcat, eigene Anwendung. Erwartet: 200 oder 302 (je nach
+  # Anwendung; Lauf A mass hier noch ORDS: 302). Das ist der
+  # VERGLEICHSWERT fuer SCHRITT 5 und 6. "000" = keine Verbindung -> STOP.
+
+  curl.exe -s -k -o NUL -w "%{http_code}`n" $URL_NGX | Tee-Object -FilePath $LOGDIR\04_01_http_nginx.txt
+  # Ueber nginx (nur wenn $URL_NGX gesetzt). Erwartet: derselbe Wert wie
+  # direkt. 502 -> nginx erreicht Tomcat nicht, STOP, erst das klaeren.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" http://localhost:8080/ | Tee-Object -FilePath $LOGDIR\04_01_http_root.txt
+  # Die Startseite von Tomcat (webapps\ROOT). Vergleichswert, meist 200.
+
+  Get-ChildItem "$TC_LNK\logs" | Sort-Object LastWriteTime -Descending | Select-Object -First 8 Name, Length, LastWriteTime | Tee-Object -FilePath $LOGDIR\04_01_logs.txt
+  # Die neuesten Log-Dateien: catalina.<datum>.log, tomcat9-stderr.<datum>.
+  # log, commons-daemon.<datum>.log, localhost_access_log.<datum>.txt.
+
+
+================================================================================
+SCHRITT 2: OpenJDK 21 (Temurin) NEBEN das alte JDK legen, Link anlegen
+           (als Administrator, alles laeuft weiter)
+================================================================================
+
+  Warum: Oracle JDK 21 darf ausserhalb von Oracle-Produkten nur mit
+  Vertrag (Java SE Subscription) laufen; die Ausnahme MOS Doc ID
+  1557737.1 deckt nur Java, das Oracle-Produkte betreibt. Tomcat ist
+  kein Oracle-Produkt -> Tomcat bekommt OpenJDK 21 (Temurin-ZIP).
+  Entscheidung 2026-12-09. Das Oracle JDK bleibt nur fuer Forms/WebLogic.
+
+  PRUEFEN: das OpenJDK lief auf keinem der beiden Server. Name des
+  ZIP, Ordner im ZIP, release-Datei, java.security und jvm.dll sind aus
+  dem Temurin-ZIP 21.0.13.1+2 gelesen (2026-12-09), nicht am Server.
+
+  ----------------------------------------------------------------------------
+  2.1 Welcher Ordner steckt im ZIP?
+  ----------------------------------------------------------------------------
+
+  $JZIP = (Get-ChildItem "$ZIPDIR\OpenJDK21U-jdk_x64_windows_hotspot_*.zip").FullName
+
+  "JZIP=$JZIP"
+  # Erwartet: ...\zip_web\OpenJDK21U-jdk_x64_windows_hotspot_21.0.x_y.zip
+  # (GENAU ein Pfad; in DOWNLOAD D.3 geprueft).
+
+  $JTOPS = @(C:\Windows\System32\tar.exe -tf $JZIP | ForEach-Object { $_.Split('/')[0] } | Sort-Object -Unique)
+
+  $JTOPS
+  # Erwartet: GENAU EINE Zeile, der Ordner im ZIP, z.B.
+  #   jdk-21.0.13.1+2
+  # (so im ZIP 21.0.13.1_2, gelesen 2026-12-09). Mehrere Zeilen -> STOP,
+  # melden (falsches ZIP).
+
+  $J21_NEW = Join-Path $JAVA_BASE $JTOPS[0]
+
+  "J21_NEW=$J21_NEW"
+  # Erwartet: C:\srv\java\jdk-21.0.x+y
+
+  Test-Path $J21_NEW
+  # Erwartet: False. True -> STOP, melden (Rest eines frueheren Versuchs).
+
+  Set-Content -Path "$LOGDIR\04_openjdk_new.txt" -Value $J21_NEW
+  # Fuer neue Fenster (SCHRITT 0, zweiter Teil) und den Rueckweg.
+
+  ----------------------------------------------------------------------------
+  2.2 Auspacken
+  ----------------------------------------------------------------------------
+
+  New-Item -ItemType Directory -Force -Path $JAVA_BASE | Out-Null
+
+  C:\Windows\System32\tar.exe -xf $JZIP -C $JAVA_BASE
+
+  $LASTEXITCODE
+  # Erwartet: 0. Legt $J21_NEW an (ca. 345 MB). tar.exe hat in Lauf A
+  # die Tomcat- und ORDS-ZIPs ausgepackt.
+  # Ohne tar.exe statt dessen (langsamer, gleiches Ergebnis):
+  #   Expand-Archive -Path $JZIP -DestinationPath $JAVA_BASE
+
+  Get-ChildItem $JAVA_BASE | Select-Object Name, LinkType
+  # Erwartet: genau der Ordner aus 2.1.
+
+  icacls $J21_NEW | Select-Object -First 4
+  # Rechte: der Dienst (Lauf A: LocalService) muss lesen. Erwartet:
+  # Eintraege mit "(I)" = geerbt von C:\srv, wie beim Tomcat-Ordner in
+  # 3.2. Fehlt BUILTIN\Users bzw. LOCAL SERVICE mit (RX) -> melden.
+
+  ----------------------------------------------------------------------------
+  2.3 Pruefen
+  ----------------------------------------------------------------------------
+
+  & "$J21_NEW\bin\java.exe" -version 2>&1 | ForEach-Object { "$_" } | Tee-Object -FilePath $LOGDIR\04_02_java_version.txt
+  # Erwartet (Muster):
+  #   openjdk version "21.0.x" <datum> LTS
+  #   OpenJDK Runtime Environment Temurin-21.0.x+y (build 21.0.x+y-LTS)
+  #   OpenJDK 64-Bit Server VM Temurin-21.0.x+y (build ..., mixed mode, ...)
+  # "Java(TM) SE" -> falsches Paket, STOP.
+
+  Select-String -Path "$J21_NEW\release" -Pattern '^(IMPLEMENTOR|IMPLEMENTOR_VERSION|JAVA_VERSION|OS_ARCH)='
+  # Erwartet (ZIP 21.0.13.1+2, gelesen 2026-12-09):
+  #   IMPLEMENTOR="Eclipse Adoptium"
+  #   IMPLEMENTOR_VERSION="Temurin-21.0.13.1+2"
+  #   JAVA_VERSION="21.0.13.1"
+  #   OS_ARCH="x86_64"
+
+  Test-Path "$J21_NEW\bin\server\jvm.dll"
+  # Erwartet: True (bei JDK 21 in bin\server, nicht in jre\bin\server;
+  # im ZIP 21.0.13.1+2 vorhanden).
+
+  Select-String -Path "$J21_NEW\conf\security\java.security" -Pattern '^securerandom.source='
+  # Erwartet: securerandom.source=file:/dev/random
+  # Pruefen, NICHT aendern (wie Kochbuch 01, Schritt 2.5). Das
+  # java.security des Temurin 21.0.13.1+2 hat denselben Windows-Kommentar
+  # wie das Oracle JDK (gelesen 2026-12-09): genau "file:/dev/random"
+  # oder "file:/dev/urandom" schaltet unter Windows den Windows-eigenen
+  # Zufallsgenerator (CryptoAPI) ein.
+
+  # Truststore: das OpenJDK bringt eigene Stammzertifikate mit
+  # (lib\security\cacerts), nicht dieselben wie das Oracle JDK. Wichtig
+  # nur, wenn 1.1 keinen eigenen trustStore zeigte UND eine Anwendung selbst
+  # TLS-Verbindungen aufbaut (DB mit TCPS, Mail, REST nach aussen) mit
+  # einer eigenen Firmen-CA. PRUEFEN (in keinem Lauf gesehen):
+
+  $FP_OLD = & "$J21_OLD\bin\keytool.exe" -list -cacerts -storepass changeit 2>&1 | Select-String 'SHA-256' | ForEach-Object { $_.Line.Split(' ')[-1] }
+
+  $FP_NEW = & "$J21_NEW\bin\keytool.exe" -list -cacerts -storepass changeit 2>&1 | Select-String 'SHA-256' | ForEach-Object { $_.Line.Split(' ')[-1] }
+
+  "alt: $($FP_OLD.Count)  neu: $($FP_NEW.Count)"
+  # Anzahl der Zertifikate (Fingerabdruck SHA-256) im alten und im neuen
+  # cacerts. 0 bei einem der beiden -> Befehl pruefen, melden.
+
+  $NUR_ALT = @(Compare-Object $FP_OLD $FP_NEW | Where-Object { $_.SideIndicator -eq '<=' } | ForEach-Object { $_.InputObject })
+
+  $NUR_ALT.Count
+  # Zertifikate, die NUR im alten Oracle-cacerts stehen. 0 -> weiter mit
+  # 2.4. Groesser 0 -> die Namen (Alias) dazu ansehen:
+
+  & "$J21_OLD\bin\keytool.exe" -list -cacerts -storepass changeit 2>&1 | Select-String -SimpleMatch -Pattern $NUR_ALT -Context 1,0 | Tee-Object -FilePath $LOGDIR\04_02_cacerts_nur_alt.txt
+  # Nur ausfuehren, wenn $NUR_ALT.Count groesser 0 war. Die Zeile ueber
+  # jedem Fingerabdruck ist der Alias. Oeffentliche Stamm-CAs, die nur
+  # Oracle mitliefert: in der Regel harmlos. Eine EIGENE Firmen-CA (von
+  # Hand in das alte cacerts importiert) und eine Anwendung braucht sie ->
+  # vor SCHRITT 5 in das neue cacerts importieren:
+  #   & "$J21_OLD\bin\keytool.exe" -exportcert -cacerts -storepass changeit -alias "<alias>" -file "$LOGDIR\<alias>.cer"
+  #   & "$J21_NEW\bin\keytool.exe" -importcert -cacerts -storepass changeit -alias "<alias>" -file "$LOGDIR\<alias>.cer" -noprompt
+  # Im Zweifel: melden, nicht raten.
+
+  ----------------------------------------------------------------------------
+  2.4 Link C:\srv\java\openjdk-21 anlegen  (noch benutzt ihn niemand)
+  ----------------------------------------------------------------------------
+
+  cmd /c mklink /D "$J21_LNK" "$J21_NEW"
+  # Erwartet: "symbolic link created for C:\srv\java\openjdk-21 <<===>>
+  # C:\srv\java\jdk-21.0.x+y" (deutsches Windows: "symbolische
+  # Verknuepfung erstellt fuer ..."). mklink /D (symbolischer Link) lief
+  # in Lauf A fuer JDK und Tomcat.
+
+  Get-Item $J21_LNK | Format-List FullName, LinkType, Target
+  # Erwartet: SymbolicLink, Target {C:\srv\java\jdk-21.0.x+y}
+
+  & "$J21_LNK\bin\java.exe" -version
+  # Erwartet: openjdk version "21.0.x" ... Temurin-21.0.x+y
+
+  & "$J21_LNK\bin\java.exe" -cp "$TC_LNK\lib\catalina.jar" org.apache.catalina.util.ServerInfo
+  # PRUEFEN. Erwartet: "Server version: Apache Tomcat/9.0.115" und
+  # "JVM Version: 21.0.x+y-LTS", "JVM Vendor: Eclipse Adoptium" - das
+  # OpenJDK laedt die Tomcat-Klassen.
+
+  # Bis hierher ist am laufenden System nichts geaendert.
+
+
+================================================================================
+SCHRITT 3: Neuen Tomcat NEBEN den alten legen  (als Administrator, alles
+           laeuft weiter)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  3.1 Auspacken
+  ----------------------------------------------------------------------------
+
+  C:\Windows\System32\tar.exe -xf "$ZIPDIR\apache-tomcat-$TC_VER-windows-x64.zip" -C C:\srv
+
+  $LASTEXITCODE
+  # Erwartet: 0. Das ZIP enthaelt den Ordner apache-tomcat-9.0.124.
+
+  Rename-Item -Path "C:\srv\apache-tomcat-$TC_VER" -NewName "tomcat-$TC_VER"
+
+  Get-ChildItem "$TC_NEW\bin" -Filter "tomcat9*.exe" | Select-Object Name
+  # Erwartet (Lauf A): tomcat9.exe, tomcat9w.exe (Gross / klein ist fuer
+  # Windows egal - der Dienst ruft Tomcat9.exe).
+
+  Select-String -Path "$TC_NEW\RELEASE-NOTES" -Pattern "Apache Tomcat Version"
+  # Erwartet: Apache Tomcat Version 9.0.124
+
+  ----------------------------------------------------------------------------
+  3.2 Was ist am alten Tomcat eigen?  (nur lesen)
+  ----------------------------------------------------------------------------
+
+  # $TC_LNK (C:\srv\tomcat) ist bis SCHRITT 6 noch der ALTE Tomcat - in
+  # Weg A gibt es $TC_OLD erst ab 6.2. Deshalb lesen 3.x und 4 ueber
+  # $TC_LNK.
+
+  Compare-Object (Get-ChildItem "$TC_LNK\lib").Name (Get-ChildItem "$TC_NEW\lib").Name | Tee-Object -FilePath $LOGDIR\04_03_eigen_lib.txt
+  # Erwartet (Lauf A): keine Ausgabe. "<=" = Datei NUR im alten lib (z.B.
+  # ein JDBC-Treiber) -> Namen notieren, 3.3 kopiert sie.
+  # "=>" = Datei nur im neuen lib (neu in 9.0.124) - nichts zu tun.
+
+  Compare-Object (Get-ChildItem "$TC_LNK\bin").Name (Get-ChildItem "$TC_NEW\bin").Name | Tee-Object -FilePath $LOGDIR\04_03_eigen_bin.txt
+  # Erwartet (Lauf A): keine Ausgabe. "<=" setenv.bat oder eigene
+  # Skripte -> notieren, 3.3 kopiert sie.
+
+  Compare-Object (Get-Content "$TC_NEW\conf\server.xml") (Get-Content "$TC_LNK\conf\server.xml") | Tee-Object -FilePath $LOGDIR\04_03_eigen_server_xml.txt
+  # Die eigenen Aenderungen an server.xml ("=>" = alt). Erwartet (Lauf
+  # A): keine Ausgabe = Original. Nur zur Info - die alte conf wird in
+  # 3.3 komplett uebernommen. Kennwoerter vor dem Zurueckmelden
+  # schwaerzen.
+
+  Compare-Object (Get-Content "$TC_NEW\conf\tomcat-users.xml") (Get-Content "$TC_LNK\conf\tomcat-users.xml") | Measure-Object
+  # Erwartet (Lauf A): Count 0 = Original-Datei. Die <user ...>-Zeilen
+  # darin stehen in einem Kommentar = KEIN Benutzer -> manager und
+  # host-manager werden nicht gebraucht, 3.3 nimmt sie nicht mit.
+  # Count groesser 0 -> in 3.3 die Haertung fuer manager AUSLASSEN und
+  # melden.
+
+  icacls $TC_LNK
+
+  icacls "$TC_LNK\logs"
+  # Rechte ablesen. Erwartet (Lauf A): alle Zeilen mit "(I)" = geerbt
+  # von C:\srv -> der neue Ordner erbt dasselbe, nichts zu tun.
+  # Laeuft der Dienst als LocalService (Lauf A) und gibt es Eintraege
+  # OHNE "(I)" fuer LOCAL SERVICE -> dieselben in 3.4 setzen.
+
+  ----------------------------------------------------------------------------
+  3.3 Konfiguration, Anwendungen und Eigenes uebernehmen
+  ----------------------------------------------------------------------------
+
+  Rename-Item -Path "$TC_NEW\conf" -NewName "conf_default"
+
+  Copy-Item -Path "$TC_LNK\conf" -Destination "$TC_NEW\conf" -Recurse
+  # Die komplette alte conf: server.xml, web.xml, context.xml,
+  # tomcat-users.xml, logging.properties, Catalina\localhost\*.xml.
+  # Innerhalb 9.0.x kompatibel (Lauf A: so gelaufen). conf_default =
+  # Original der neuen Version zum Nachsehen.
+
+  $STD = "ROOT", "docs", "examples", "manager", "host-manager"
+
+  Get-ChildItem "$TC_LNK\webapps" | Where-Object { $STD -notcontains $_.Name } | Select-Object Mode, Name, Length
+  # Die EIGENEN Anwendungen (wie in der ENTSCHEIDUNG VORWEG). Leere
+  # Ausgabe -> STOP: keine eigene Anwendung, ANHANG C statt Update (oder
+  # die Anwendung liegt woanders, siehe conf\Catalina\localhost\*.xml
+  # und appBase in server.xml). ords / ords.war -> STOP, Kochbuch 03.
+
+  # Je eigene Anwendung aus der Liste oben (in Lauf A so mit ords.war
+  # gelaufen):
+  #   <name>.war vorhanden  -> nur die war kopieren, den ausgepackten
+  #                            Ordner NICHT (Tomcat packt beim Start neu
+  #                            aus):
+  #     Copy-Item -LiteralPath "$TC_LNK\webapps\<name>.war" -Destination "$TC_NEW\webapps\"
+  #   nur ein Ordner <name> -> den Ordner kopieren:
+  #     Copy-Item -LiteralPath "$TC_LNK\webapps\<name>" -Destination "$TC_NEW\webapps" -Recurse
+  # Ein Ordner mit APEX-Bildern unter webapps (z.B. i) gehoert NICHT
+  # mehr hierher: die Images liefert nginx unter /i/ (Kochbuch 03).
+
+  # Nur wenn 3.2 Eigenes in lib\ oder bin\ gezeigt hat ("<="), je Datei:
+  #   Copy-Item "$TC_LNK\lib\<datei>" "$TC_NEW\lib\"
+  #   Copy-Item "$TC_LNK\bin\<datei>" "$TC_NEW\bin\"
+
+  Remove-Item -Path "$TC_NEW\webapps\docs", "$TC_NEW\webapps\examples", "$TC_NEW\webapps\host-manager", "$TC_NEW\webapps\manager" -Recurse -Force
+  # Haertung: Beispiele, Doku und Verwaltungs-Anwendungen gehoeren nicht
+  # auf den Server (Lauf A: so gelaufen). Hatte 3.2 Tomcat-Benutzer
+  # gezeigt -> "manager" und "host-manager" aus der Liste nehmen.
+  # Hier ist Remove-Item richtig: echte Ordner im NEUEN Tomcat.
+
+  Get-ChildItem "$TC_NEW\webapps" | Select-Object Mode, Name, Length
+  # Erwartet: ROOT (Ordner) und die eigenen Anwendungen aus 3.3.
+
+  ----------------------------------------------------------------------------
+  3.4 Rechte  (nur wenn 3.2 Eintraege OHNE "(I)" gezeigt hat)
+  ----------------------------------------------------------------------------
+
+  # S-1-5-19 = LOCAL SERVICE (sprachunabhaengig). Dieselben Eintraege wie
+  # am alten Ordner setzen, z.B.:
+  #   icacls "$TC_NEW" /grant "*S-1-5-19:(OI)(CI)RX"
+  #   icacls "$TC_NEW\logs" /grant "*S-1-5-19:(OI)(CI)M"
+  #   (ebenso temp, work, webapps, conf - wie am alten Ordner gesehen)
+
+  icacls "$TC_NEW\logs"
+  # Erwartet: dieselben Eintraege wie in 3.2 am alten logs-Ordner.
+
+  # Bis hierher ist am laufenden System nichts geaendert. Hier kann
+  # unterbrochen werden.
+
+
+================================================================================
+SCHRITT 4: Sichern  (als Administrator, alles laeuft)
+================================================================================
+
+  reg export $PRKEY "$BACKUP\procrun_$SVC.reg" /y
+  # Erwartet: "Der Vorgang wurde erfolgreich beendet." (englisch: "The
+  # operation completed successfully.") Rueckweg fuer die Parameter des
+  # Dienstes (SCHRITT 5).
+
+  Compress-Archive -Path "$TC_LNK\conf" -DestinationPath "$BACKUP\tomcat_conf_vorher.zip"
+
+  Get-ChildItem $BACKUP | Select-Object Name, Length
+  # Erwartet: procrun_Tomcat9.reg, tomcat_conf_vorher.zip.
+  # Der Ordner kann Kennwoerter enthalten (server.xml, Options) - er
+  # bleibt auf dem Server und geht NICHT mit den Logs zurueck.
+
+
+================================================================================
+SCHRITT 5: Java des Dienstes auf den OpenJDK-Link stellen  (als
+           Administrator, Tomcat bleibt die alte Version, eigene
+           Anwendungen 1-2 Minuten weg)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  5.1 Tomcat stoppen
+  ----------------------------------------------------------------------------
+
+  "J21_LNK=$J21_LNK  J21_NEW=$J21_NEW  JVM_OLD=$JVM_OLD"
+  # Erwartet: C:\srv\java\openjdk-21, C:\srv\java\jdk-21.0.x+y und der
+  # alte Pfad aus 1.1. LEER -> SCHRITT 0 (zweiter Teil).
+
+  Stop-Service -Name $SVC
+
+  Get-Service -Name $SVC | Select-Object Name, Status
+  # Erwartet: Stopped
+
+  Get-Process Tomcat9 -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe. Nach 2 Minuten noch da ->
+  # Stop-Process -Name Tomcat9 -Force
+
+  ----------------------------------------------------------------------------
+  5.2 Jvm auf den OpenJDK-Link umstellen
+  ----------------------------------------------------------------------------
+
+  & "$TC_LNK\bin\Tomcat9.exe" //US//$SVC --Jvm="$J21_LNK\bin\server\jvm.dll"
+  # //US// = Parameter des Dienstes aendern (Procrun). Keine Ausgabe =
+  # gut. PRUEFEN: auf beiden Servern noch nicht gelaufen.
+
+  reg query "$PRKEY\Parameters\Java" /v Jvm
+  # PRUEFEN. Erwartet:
+  #   Jvm    REG_SZ    C:\srv\java\openjdk-21\bin\server\jvm.dll
+
+  # Nur wenn 1.1 WEITERE Stellen mit dem alten JDK gezeigt hat:
+  #   JavaHome -> & "$TC_LNK\bin\Tomcat9.exe" //US//$SVC --JavaHome="$J21_LNK"
+  #   eine Option (-D...=...jdk-21.0.10...) -> NICHT selbst aendern,
+  #   melden: --JvmOptions ersetzt ALLE Optionen auf einmal.
+
+  # Variante: Jvm zeigte schon in 1.1 auf C:\srv\java\openjdk-21\...
+  # (OpenJDK-Link aus einem frueheren Zyklus, 2.4 entfallen) -> statt
+  # //US// nur den Link umhaengen (Tomcat ist gestoppt):
+  #   cmd /c rmdir "$J21_LNK"
+  #   cmd /c mklink /D "$J21_LNK" "$J21_NEW"
+
+  reg query $PRKEY /s | Select-String -Pattern "jdk|java\\"
+  # Erwartet: nur noch Zeilen mit "C:\srv\java\openjdk-21\" (dem Link),
+  # keine mit dem alten Pfad aus 04_jvm_old.txt (E:\Java\...).
+
+  ----------------------------------------------------------------------------
+  5.3 Starten und testen
+  ----------------------------------------------------------------------------
+
+  Start-Service -Name $SVC
+
+  Get-Service -Name $SVC | Select-Object Name, Status
+  # Erwartet: Running. Startet der Dienst nicht -> 5.4 (Rueckweg).
+
+  Start-Sleep -Seconds 60
+  # Die Anwendungen starten (Lauf A mit ORDS: 1-2 Minuten bis zur
+  # ersten Antwort).
+
+  (Get-Process Tomcat9).Modules | Where-Object { $_.ModuleName -eq 'jvm.dll' } | Select-Object FileName | Tee-Object -FilePath $LOGDIR\04_05_jvm_dll.txt
+  # PRUEFEN. Erwartet: C:\srv\java\openjdk-21\bin\server\jvm.dll oder
+  # C:\srv\java\jdk-21.0.x+y\bin\server\jvm.dll (Windows zeigt den Link
+  # oder sein Ziel - beides ist richtig). NICHT mehr der alte Pfad.
+
+  $TODAY = Get-Date -Format yyyy-MM-dd
+
+  Select-String -Path "$TC_LNK\logs\catalina.$TODAY.log" -Pattern 'Apache Tomcat/9|Java Home|JVM Version|JVM Vendor|SEVERE|Server startup' | Select-Object -Last 10 | Tee-Object -FilePath $LOGDIR\04_05_catalina_start.txt
+  # PRUEFEN. Erwartet (letzter Start):
+  #   Server version name:   Apache Tomcat/9.0.115
+  #   Java Home:             C:\srv\java\openjdk-21 (oder ...jdk-21.0.x+y)
+  #   JVM Version:           21.0.x+y-LTS
+  #   JVM Vendor:            Eclipse Adoptium
+  #   Server startup in [...] milliseconds
+  # Auf deutschem Windows koennen die Texte uebersetzt sein - daher das
+  # Muster 'Apache Tomcat/9' (Lauf A). SEVERE nach dem Start -> kopieren,
+  # melden; Fehler der Anwendung -> 5.4. "PKIX path building failed" im
+  # Log einer Anwendung -> eine CA fehlt im neuen cacerts (2.3).
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080, 8005, 8006 -ErrorAction SilentlyContinue | Format-Table -AutoSize LocalAddress, LocalPort
+  # Erwartet: wie in 04_01_ports.txt.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" $URL_LOC | Tee-Object -FilePath $LOGDIR\04_05_http_lokal.txt
+  # Erwartet: derselbe Wert wie in 04_01_http_lokal.txt.
+  # 404 -> Anwendung noch nicht oben, nach einer Minute wiederholen.
+
+  curl.exe -s -k -o NUL -w "%{http_code}`n" $URL_NGX | Tee-Object -FilePath $LOGDIR\04_05_http_nginx.txt
+  # Erwartet: derselbe Wert wie in 04_01_http_nginx.txt.
+
+  # Funktionstest der eigenen Anwendung (VORAUSSETZUNGEN). Erst wenn das
+  # geht, weiter mit SCHRITT 6. Zwischen 5 und 6 kann beliebig lange
+  # Pause sein.
+
+  ----------------------------------------------------------------------------
+  5.4 Rueckweg Java  (nur bei Fehler in 5.3)
+  ----------------------------------------------------------------------------
+
+  # Zurueck auf das alte Oracle JDK 21, Pfad aus $LOGDIR\04_jvm_old.txt
+  # (SCHRITT 0, zweiter Teil, setzt $JVM_OLD):
+  #   Stop-Service -Name $SVC
+  #   & "$TC_LNK\bin\Tomcat9.exe" //US//$SVC --Jvm="$JVM_OLD"
+  #   reg query "$PRKEY\Parameters\Java" /v Jvm      (alter Pfad)
+  #   Start-Service -Name $SVC
+  # Oder: reg import "$BACKUP\procrun_$SVC.reg", dann Start-Service.
+  # Variante Link (5.2): cmd /c rmdir "$J21_LNK", mklink /D auf das
+  # vorige OpenJDK. Der Link C:\srv\java\openjdk-21 und das neue
+  # Verzeichnis koennen liegen bleiben. Das alte Oracle JDK ist bis
+  # ANHANG B unveraendert da. Fehlerausgabe und
+  # commons-daemon.<datum>.log melden, NICHT mit SCHRITT 6 weitermachen.
+
+  # (Fassung 1 stellte hier in 5.5 die ORDS-Kommandozeile auf das
+  # OpenJDK um. Entfallen: ORDS laeuft standalone auf dem Oracle JDK 21
+  # unter E:\Java\jdk-21, Kochbuch 03 - hier NICHT anfassen.)
+
+
+================================================================================
+SCHRITT 6: Tomcat wechseln, 9.0.x -> 9.0.124  (als Administrator, eigene
+           Anwendungen 1-2 Minuten weg)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  6.1 Stoppen
+  ----------------------------------------------------------------------------
+
+  # Vorher: kein Explorer-Fenster, kein Editor und keine Konsole in
+  # C:\srv\tomcat offen lassen (sperrt das Umbenennen in Weg A).
+
+  Set-Location $WORK
+
+  Stop-Service -Name $SVC
+
+  Get-Service -Name $SVC | Select-Object Name, Status
+  # Erwartet: Stopped
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080 -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe.
+
+  # War seit SCHRITT 3 ein Deployment (neue Version einer eigenen
+  # Anwendung): diese jetzt noch einmal nach $TC_NEW\webapps kopieren.
+
+  ----------------------------------------------------------------------------
+  6.2 C:\srv\tomcat auf den neuen Tomcat legen
+  ----------------------------------------------------------------------------
+
+  "WEG=$WEG  TC_OLD=$TC_OLD"
+  # Erwartet: die Werte aus 1.2. LEER -> SCHRITT 0 (zweiter Teil).
+
+  # ---- Weg B: C:\srv\tomcat ist schon ein Link (Lauf A) ----
+
+  Get-Item $TC_LNK | Format-List FullName, LinkType, Target
+  # Erwartet (Lauf A): LinkType SymbolicLink (oder Junction), Target
+  # {C:\srv\tomcat-9.0.121}. LinkType LEER -> NICHT rmdir, Weg A nehmen.
+
+  cmd /c rmdir "$TC_LNK"
+  # Loescht NUR den Link, nicht den Inhalt des alten Tomcat.
+
+  cmd /c mklink /D "$TC_LNK" "$TC_NEW"
+  # Erwartet (Lauf A): "symbolic link created for C:\srv\tomcat <<===>>
+  # C:\srv\tomcat-9.0.124"
+
+  # ---- Weg A: C:\srv\tomcat ist ein echtes Verzeichnis (Bauart Lauf B) ----
+  # Statt der zwei Befehle von Weg B (PRUEFEN, so noch nicht gelaufen):
+  #   Rename-Item -Path $TC_LNK -NewName (Split-Path $TC_OLD -Leaf)
+  #     Keine Ausgabe = gut. "... von einem anderen Prozess verwendet" ->
+  #     Explorer-Fenster schliessen, resmon.exe -> CPU -> "Zugeordnete
+  #     Handles" nach "tomcat" suchen. Geht es nicht: Start-Service -Name
+  #     $SVC (alles ist noch wie vorher), melden.
+  #   Test-Path $TC_LNK, $TC_OLD          (Erwartet: False True)
+  #   cmd /c mklink /D "$TC_LNK" "$TC_NEW"
+
+  Get-Item $TC_LNK | Format-List FullName, LinkType, Target
+  # Erwartet: SymbolicLink, Target {C:\srv\tomcat-9.0.124}
+
+  Test-Path "$TC_LNK\bin\Tomcat9.exe", "$TC_LNK\conf\server.xml"
+  # Erwartet: True True
+
+  ----------------------------------------------------------------------------
+  6.3 Starten und testen
+  ----------------------------------------------------------------------------
+
+  Start-Service -Name $SVC
+
+  Get-Service -Name $SVC | Select-Object Name, Status
+  # Erwartet: Running. Startet der Dienst nicht -> SCHRITT 7.
+
+  Start-Sleep -Seconds 90
+  # Tomcat packt die war-Dateien der eigenen Anwendungen aus.
+
+  $TODAY = Get-Date -Format yyyy-MM-dd
+
+  Select-String -Path "$TC_LNK\logs\catalina.$TODAY.log" -Pattern 'Apache Tomcat/9|JVM Version|Deployment of web application|SEVERE' | Tee-Object -FilePath $LOGDIR\04_06_catalina_start.txt
+  # Der neue Tomcat beginnt mit einem LEEREN logs-Ordner. Erwartet
+  # (Lauf A, dort mit ords.war):
+  #   ... Apache Tomcat/9.0.124
+  #   ... Deployment of web application archive [C:\srv\tomcat\webapps\
+  #       <app>.war] has finished in [...] ms
+  # Zusaetzlich (PRUEFEN, Java-Wechsel lief nirgends):
+  #   JVM Version:  21.0.x+y-LTS   (das OpenJDK aus SCHRITT 5)
+  # SEVERE -> kopieren, melden; geht die Anwendung nicht: SCHRITT 7.
+
+  & "$J21_LNK\bin\java.exe" -cp "$TC_LNK\lib\catalina.jar" org.apache.catalina.util.ServerInfo | Tee-Object -FilePath $LOGDIR\04_06_serverinfo.txt
+  # PRUEFEN. Erwartet: Server version: Apache Tomcat/9.0.124
+  #                    JVM Version:    21.0.x+y-LTS
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080, 8005, 8006 -ErrorAction SilentlyContinue | Format-Table -AutoSize LocalAddress, LocalPort | Tee-Object -FilePath $LOGDIR\04_06_ports.txt
+  # Erwartet (Lauf A): wie in 04_01_ports.txt (:: 8080, 127.0.0.1 8005) -
+  # die alte server.xml gilt weiter.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" $URL_LOC | Tee-Object -FilePath $LOGDIR\04_06_http_lokal.txt
+  # Erwartet: derselbe Wert wie in 04_01_http_lokal.txt.
+
+  curl.exe -s -k -o NUL -w "%{http_code}`n" $URL_NGX | Tee-Object -FilePath $LOGDIR\04_06_http_nginx.txt
+  # Erwartet: derselbe Wert wie in 04_01_http_nginx.txt. 502 -> eine
+  # Minute warten, wiederholen.
+
+  curl.exe -s -o NUL -w "%{http_code}`n" http://localhost:8080/ | Tee-Object -FilePath $LOGDIR\04_06_http_root.txt
+  # Erwartet: derselbe Wert wie in 04_01_http_root.txt.
+
+  # Funktionstest der eigenen Anwendung, mit einem Anwender.
+  # Die Logs bis zum Wechsel liegen in $TC_OLD\logs.
+
+
+================================================================================
+SCHRITT 7: Rueckweg Tomcat  (nur bei Fehler in SCHRITT 6, als Administrator)
+================================================================================
+
+  Stop-Service -Name $SVC
+
+  Get-Item $TC_LNK | Format-List FullName, LinkType, Target
+  # MUSS ein Link sein (LinkType SymbolicLink). LinkType leer -> NICHT
+  # weiter, melden.
+
+  cmd /c rmdir "$TC_LNK"
+  # Loescht nur den Link.
+
+  cmd /c mklink /D "$TC_LNK" "$TC_OLD"
+  # Weg B: der Link zeigt wieder auf den alten Tomcat.
+  # Weg A statt dessen (der alte Name kommt zurueck):
+  #   Rename-Item -Path $TC_OLD -NewName (Split-Path $TC_LNK -Leaf)
+
+  Start-Service -Name $SVC
+
+  curl.exe -s -o NUL -w "%{http_code}`n" $URL_LOC
+  # Erwartet: der Wert aus 04_01_http_lokal.txt. Der alte Tomcat laeuft
+  # wieder, mit dem OpenJDK (SCHRITT 5 bleibt). $TC_NEW bleibt fuer die
+  # Fehlersuche liegen.
+  # Fehlerausgabe aus SCHRITT 6 und $TC_NEW\logs melden.
+
+
+================================================================================
+SCHRITT 8: Abschluss  (als Administrator)
+================================================================================
+
+  Get-ChildItem C:\srv, C:\srv\java, E:\Java | Where-Object { $_.Name -match "tomcat|jdk-21|openjdk" } | Select-Object FullName, LinkType, Target | Tee-Object -FilePath $LOGDIR\04_08_endstand.txt
+  # Erwartet:
+  #   C:\srv\tomcat               SymbolicLink  {C:\srv\tomcat-9.0.124}
+  #   C:\srv\tomcat-9.0.115       (leer)        alter Tomcat
+  #   C:\srv\tomcat-9.0.124       (leer)
+  #   C:\srv\java\jdk-21.0.x+y    (leer)        OpenJDK (Temurin)
+  #   C:\srv\java\openjdk-21      SymbolicLink  {C:\srv\java\jdk-21.0.x+y}
+  #   E:\Java\jdk-21.0.10         (leer)        altes Oracle JDK 21 des
+  #                                             Tomcat-Dienstes, bis
+  #                                             ANHANG B
+  #   E:\Java\jdk-21              SymbolicLink  {E:\Java\jdk-21.0.13.1}
+  #   E:\Java\jdk-21.0.13.1       (leer)        Oracle JDK 21 von ORDS
+  #                                             (Kochbuch 03), bleibt
+
+  reg query "$PRKEY\Parameters\Java" /v Jvm | Tee-Object -FilePath $LOGDIR\04_08_jvm.txt
+  # Erwartet: Jvm  REG_SZ  C:\srv\java\openjdk-21\bin\server\jvm.dll
+
+  # - $LOGDIR\04_* an uns zurueckgeben. $BACKUP bleibt auf dem Server.
+  # - Nach der Abnahme (einige Tage ohne Probleme) - jeden Pfad VORHER
+  #   mit Get-Item auf LinkType pruefen, Remove-Item nie auf einen Link:
+  #     Get-Item C:\srv\tomcat-9.0.115 | Format-List FullName, LinkType
+  #     Remove-Item -LiteralPath C:\srv\tomcat-9.0.115 -Recurse -Force
+  #   Die alten Logs darin vorher sichern, wenn sie gebraucht werden.
+  # - Das alte Oracle JDK 21: nach der Abnahme mit ANHANG B entfernen.
+  # - Naechstes Tomcat-Update (SCHRITT 3 mit der neuen Version, dann):
+  #     Stop-Service Tomcat9
+  #     cmd /c rmdir C:\srv\tomcat
+  #     cmd /c mklink /D C:\srv\tomcat C:\srv\tomcat-9.0.<neu>
+  #     Start-Service Tomcat9
+  # - Naechstes OpenJDK-21-Update (DOWNLOAD D.2 und SCHRITT 2.1-2.3 mit
+  #   dem neuen ZIP, dann):
+  #     Stop-Service Tomcat9
+  #     cmd /c rmdir C:\srv\java\openjdk-21
+  #     cmd /c mklink /D C:\srv\java\openjdk-21 C:\srv\java\jdk-21.0.<neu>
+  #     Start-Service Tomcat9
+  #   Der Dienst wird nicht mehr angefasst.
+  # - Tomcat 9.0.x endet am 31.03.2027 (Apache): fuer die eigenen
+  #   Anwendungen bis dahin 9.1.x oder Tomcat 10.1 + jakarta-Umstellung
+  #   planen (OFFENE PUNKTE).
+  # - Tomcat-Logs (logs\) rotieren taeglich, werden aber nie geloescht.
+  #   Platz auf C: im Blick behalten.
+
+
+================================================================================
+ANHANG A: Port 8080 nur auf 127.0.0.1  (empfohlen, eigenes Fenster,
+          als Administrator)
+================================================================================
+
+  Befund in Lauf A: Tomcat lauscht auf :::8080 (alle Adressen) und
+  umgeht damit nginx (TLS, Zugriffsregeln). Die Windows-Firewall hatte
+  dort keine Allow-Regel fuer 8080 - trotzdem gehoert Tomcat nur auf
+  127.0.0.1, wenn nginx seine Anwendungen ausliefert. Greifen Clients
+  direkt auf 8080 zu (ohne nginx), diesen Anhang NICHT ausfuehren.
+  PRUEFEN: dieser Anhang lief auf keinem der beiden Server.
+  Kurze Unterbrechung (Neustart Tomcat und nginx).
+
+  ----------------------------------------------------------------------------
+  A.1 Wie spricht nginx Tomcat an?
+  ----------------------------------------------------------------------------
+
+  Select-String -Path C:\srv\nginx\conf\nginx.conf -Pattern 'proxy_pass'
+  # Erwartet: proxy_pass http://localhost:8080/<app>...; fuer die
+  # eigenen Anwendungen und proxy_pass http://127.0.0.1:8081/ords/; fuer
+  # ORDS standalone (Kochbuch 03, 7.8 - NICHT aendern).
+  # "localhost" kann unter Windows zuerst ::1 (IPv6) ergeben - Tomcat
+  # lauscht danach nur auf 127.0.0.1, nginx antwortet dann mit 502.
+  # Deshalb wird proxy_pass auf 127.0.0.1 umgestellt (A.3).
+
+  ----------------------------------------------------------------------------
+  A.2 Tomcat: Connector mit address
+  ----------------------------------------------------------------------------
+
+  $SX = "$TC_LNK\conf\server.xml"
+
+  Copy-Item $SX "$SX.bak_vor_127"
+
+  Select-String -Path $SX -Pattern '<Connector port="8080"'
+  # Erwartet: genau EINE Zeile, z.B.
+  #   server.xml:69:    <Connector port="8080" protocol="HTTP/1.1"
+
+  notepad.exe $SX
+
+  # In Notepad: Strg+F  Connector port="8080"  . Die Zeile
+
+    <Connector port="8080" protocol="HTTP/1.1"
+
+  # aendern in (nur  address="127.0.0.1"  einfuegen):
+
+    <Connector port="8080" address="127.0.0.1" protocol="HTTP/1.1"
+
+  # Strg+S, Notepad schliessen. Die Folgezeilen bleiben, wie sie sind.
+
+  Select-String -Path $SX -Pattern 'address="127.0.0.1"'
+  # Erwartet: die geaenderte Zeile.
+
+  ----------------------------------------------------------------------------
+  A.3 nginx: proxy_pass auf 127.0.0.1
+  ----------------------------------------------------------------------------
+
+  Copy-Item C:\srv\nginx\conf\nginx.conf C:\srv\nginx\conf\nginx.conf.bak_vor_127
+
+  notepad.exe C:\srv\nginx\conf\nginx.conf
+
+  # In Notepad: in der/den proxy_pass-Zeile(n) aus A.1 nur
+  #   localhost:8080   ersetzen durch   127.0.0.1:8080
+  # (die ORDS-Zeile mit 8081 bleibt). Strg+S, schliessen.
+
+  Set-Location C:\srv\nginx
+
+  .\nginx.exe -t
+  # Erwartet: "... syntax is ok" und "... test is successful"
+  # Fehler -> nginx.conf.bak_vor_127 zurueckkopieren, STOP.
+
+  Set-Location $WORK
+
+  ----------------------------------------------------------------------------
+  A.4 Neustart und Pruefung
+  ----------------------------------------------------------------------------
+
+  Restart-Service -Name $SVC
+
+  Restart-Service -Name nginx
+
+  Start-Sleep -Seconds 90
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080 | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess
+  # Erwartet: 127.0.0.1  8080  (NICHT mehr "::")
+
+  curl.exe -s -k -o NUL -w "%{http_code}`n" $URL_NGX
+  # Erwartet: der Wert aus 04_01_http_nginx.txt. 502 -> A.1 / A.3
+  # pruefen.
+
+  # Rueckweg: beide *.bak_vor_127 zurueckkopieren, beide Dienste neu
+  # starten.
+
+
+================================================================================
+ANHANG B: Altes Oracle JDK 21 entfernen  (NACH der Abnahme, als
+          Administrator, alles laeuft)
+================================================================================
+
+  Erst wenn Tomcat und seine Anwendungen einige Tage ohne Probleme auf
+  dem OpenJDK laufen. Danach gibt es keinen schnellen Rueckweg auf das
+  alte Oracle JDK 21 mehr (nur VM-Snapshot / Sicherung oder neu von MOS
+  laden). Ziel: auf diesem Server laeuft kein Oracle JDK fuer ein
+  Nicht-Oracle-Produkt. Die Oracle JDKs von Forms/WebLogic (JDK 8) und
+  ORDS (E:\Java\jdk-21 -> jdk-21.0.13.1, Kochbuch 03) bleiben.
+  PRUEFEN: dieser Anhang lief auf keinem der beiden Server.
+
+  ----------------------------------------------------------------------------
+  B.1 Welches Verzeichnis ist es?
+  ----------------------------------------------------------------------------
+
+  "J21_OLD=$J21_OLD"
+  # Erwartet: der Pfad aus 04_jvm_old.txt ohne \bin\server\jvm.dll, z.B.
+  # E:\Java\jdk-21.0.10. LEER -> SCHRITT 0 (zweiter Teil).
+
+  Get-Item $J21_OLD | Format-List FullName, LinkType, Target
+  # LinkType leer  -> echtes Verzeichnis: $J21_OLD_DIR = $J21_OLD
+  # SymbolicLink / Junction -> $J21_OLD_DIR = das Target; den Link
+  #                  entfernt B.4 getrennt.
+  # J21_OLD = E:\Java\jdk-21 -> STOP, ANHANG B NICHT ausfuehren: das ist
+  #                  seit Kochbuch 03 der Link des Oracle JDK von ORDS.
+
+  @((Get-Item E:\Java\jdk-21 -ErrorAction SilentlyContinue).Target)[0]
+  # Das JDK von ORDS (Kochbuch 03), z.B. E:\Java\jdk-21.0.13.1. Ist das
+  # derselbe Ordner wie $J21_OLD_DIR unten -> STOP, ANHANG B NICHT
+  # ausfuehren (ORDS laeuft daraus).
+
+  $J21_OLD_DIR = $J21_OLD
+  # Nur bei einem Link statt dessen:  $J21_OLD_DIR = @((Get-Item $J21_OLD).Target)[0]
+
+  $J21_LEAF = Split-Path $J21_OLD_DIR -Leaf
+
+  "J21_OLD_DIR=$J21_OLD_DIR  J21_LEAF=$J21_LEAF"
+  # Erwartet z.B.: J21_OLD_DIR=E:\Java\jdk-21.0.10  J21_LEAF=jdk-21.0.10
+
+  & "$J21_OLD_DIR\bin\java.exe" -version 2>&1 | ForEach-Object { "$_" }
+  # Erwartet: "Java(TM) SE Runtime Environment" = das Oracle JDK 21.
+  # NICHT 1.8 - das JDK von WebLogic bleibt (Kochbuch 01). NICHT der
+  # Ordner hinter E:\Java\jdk-21 - das JDK von ORDS bleibt (Kochbuch 03).
+
+  ----------------------------------------------------------------------------
+  B.2 Benutzt es noch jemand?  (nur lesen)
+  ----------------------------------------------------------------------------
+
+  # Gesucht wird nach dem Ordnernamen ($J21_LEAF) und, bei einem Link,
+  # auch nach dem Link-Namen (dann jeden Befehl ein zweites Mal mit
+  # (Split-Path $J21_OLD -Leaf) statt $J21_LEAF).
+
+  [Environment]::GetEnvironmentVariable('JAVA_HOME', 'Machine')
+  # System-JAVA_HOME. Erwartet: leer oder das JDK 8 (E:\Java\jdk-1.8).
+  # Der alte JDK-21-Pfad -> melden, NICHT weiter.
+
+  [Environment]::GetEnvironmentVariable('Path', 'Machine') -split ';' | Select-String -SimpleMatch -Pattern $J21_LEAF
+  # Erwartet: keine Ausgabe.
+
+  Get-CimInstance Win32_Service | Where-Object { $_.PathName -like "*$J21_LEAF*" } | Select-Object Name, State, PathName
+  # Dienste, deren Programmpfad im alten JDK liegt. Erwartet: keine
+  # Ausgabe.
+
+  reg query "HKLM\SOFTWARE\WOW6432Node\Apache Software Foundation" /s /f $J21_LEAF /d
+  # Procrun-Dienste (Tomcat und andere). Erwartet: "0 match(es) found."
+  # (deutsch: "0 Uebereinstimmung(en) gefunden").
+
+  reg query "HKLM\SYSTEM\CurrentControlSet\Services" /s /f $J21_LEAF /d
+  # Alle Dienst-Parameter (auch NSSM, Node Manager). Erwartet: 0
+  # Treffer. Dauert einige Sekunden.
+
+  Get-ScheduledTask | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments) $($_.WorkingDirectory)" }) -like "*$J21_LEAF*" } | Select-Object TaskPath, TaskName
+  # Geplante Aufgaben. Erwartet: keine Ausgabe.
+
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$J21_OLD_DIR\*" } | Select-Object ProcessId, Name, ExecutablePath
+  # Laufende Programme aus dem alten JDK. Erwartet: keine Ausgabe.
+
+  Get-Process | Where-Object { $_.Modules.FileName -like "$J21_OLD_DIR\*" } | Select-Object Id, ProcessName
+  # Prozesse, die eine DLL daraus geladen haben (wie Tomcat9.exe die
+  # jvm.dll). Erwartet: keine Ausgabe. Meldungen "Zugriff verweigert"
+  # fuer Systemprozesse sind harmlos.
+
+  Select-String -Path "$WORK\*.ps1", "C:\srv\tomcat\bin\*.bat", "C:\tools\fmw_tools\tools\*.ps1" -SimpleMatch -Pattern $J21_LEAF -ErrorAction SilentlyContinue | Select-Object Path, LineNumber, Line
+  # Skripte des Zyklus, Tomcat-Startdateien, Kunden-Werkzeuge.
+  # Erwartet: hoechstens die erste JAVA_HOME-Zeile in 03_ords_env.ps1
+  # (Kochbuch 03, 1.1: das Java, mit dem die alte ORDS-Software lief) -
+  # harmlos, Kochbuch 03, 5.4 hat sie durch E:\Java\jdk-21 ersetzt.
+  # Jede andere Zeile -> melden.
+
+  Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*" | Where-Object { $_.DisplayName -match 'Java|JDK' } | Select-Object DisplayName, DisplayVersion, InstallLocation
+  # Kam das alte JDK mit einem Installer? Erwartet: kein Eintrag mit
+  # InstallLocation = $J21_OLD_DIR. Ein Eintrag -> in B.3 ueber
+  # "Programme und Features" (appwiz.cpl) deinstallieren, NICHT loeschen.
+
+  # Ein Treffer in B.2 (ausser 03_ords_env.ps1) -> STOP. Das betroffene
+  # Programm zuerst auf $J21_LNK umstellen (oder, wenn es ein
+  # Oracle-Produkt ist, bewusst beim Oracle JDK lassen), dann B.2
+  # wiederholen. Ein Treffer im Dienst ords (AppEnvironmentExtra) ->
+  # STOP, ANHANG B nicht ausfuehren: ORDS nutzt dieses JDK.
+
+  ----------------------------------------------------------------------------
+  B.3 Entfernen
+  ----------------------------------------------------------------------------
+
+  Get-Item $J21_OLD_DIR | Format-List FullName, LinkType
+  # MUSS ein echtes Verzeichnis sein (LinkType leer). Ein Link -> NICHT
+  # Remove-Item, zurueck zu B.1.
+
+  Remove-Item -LiteralPath $J21_OLD_DIR -Recurse -Force
+
+  Test-Path $J21_OLD_DIR
+  # Erwartet: False.
+
+  ----------------------------------------------------------------------------
+  B.4 Nur wenn B.1 einen Link zeigte: den Link entfernen
+  ----------------------------------------------------------------------------
+
+  #   cmd /c rmdir "$J21_OLD"
+  #   Test-Path $J21_OLD            (Erwartet: False)
+
+  ----------------------------------------------------------------------------
+  B.5 Ergebnis
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem E:\Java, C:\srv\java | Select-Object FullName, LinkType, Target | Tee-Object -FilePath $LOGDIR\04_B_java_endstand.txt
+  # Erwartet:
+  #   E:\Java\jdk-1.8          SymbolicLink  {E:\Java\jdk1.8.0_513}
+  #   E:\Java\jdk1.8.0_513     (leer)        Oracle JDK 8 fuer WebLogic
+  #   (evtl. E:\Java\jdk1.8.0_471 bis zur Abnahme von Kochbuch 01)
+  #   E:\Java\jdk-21           SymbolicLink  {E:\Java\jdk-21.0.13.1}
+  #   E:\Java\jdk-21.0.13.1    (leer)        Oracle JDK 21 fuer ORDS
+  #   C:\srv\java\jdk-21.0.x+y (leer)        OpenJDK fuer Tomcat
+  #   C:\srv\java\openjdk-21   SymbolicLink  {C:\srv\java\jdk-21.0.x+y}
+  # Unter E:\Java liegen nur noch Oracle JDKs fuer Oracle-Produkte.
+
+  Get-Service -Name $SVC | Select-Object Name, Status
+
+  curl.exe -s -o NUL -w "%{http_code}`n" $URL_LOC
+  # Erwartet: Running und der Wert aus 04_01_http_lokal.txt (Lauf A: 302).
+  # Tomcat ist davon nicht betroffen - nur zur Sicherheit.
+
+
+================================================================================
+ANHANG C: Tomcat stilllegen und entfernen  (nur wenn die ENTSCHEIDUNG
+          VORWEG "keine eigene Anwendung" ergab; als Administrator)
+================================================================================
+
+  Nach Kochbuch 03 laeuft ORDS standalone. Hatte Tomcat NUR ORDS, wird
+  er nicht mehr gebraucht. Erst stilllegen (C.1-C.2), die Dateien bis
+  zur Abnahme behalten, dann entfernen (C.3).
+  PRUEFEN: dieser Anhang lief auf keinem der beiden Server.
+
+  ----------------------------------------------------------------------------
+  C.1 Stoppen und deaktivieren  (sofort nach Kochbuch 03)
+  ----------------------------------------------------------------------------
+
+  Get-Service -Name $SVC | Format-List Name, Status, StartType
+  # Erwartet: Stopped (Kochbuch 03, 7.9 hat ihn nicht wieder gestartet).
+  # Running -> naechster Befehl.
+
+  Stop-Service -Name $SVC
+
+  Set-Service -Name $SVC -StartupType Disabled
+
+  Get-Service -Name $SVC | Format-List Name, Status, StartType
+  # Erwartet: Status Stopped, StartType Disabled. Nach einem Neustart des
+  # Servers startet Tomcat nicht mehr.
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080, 8005, 8006 -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe.
+
+  curl.exe -k -s -o NUL -w "%{http_code}`n" "https://<host>/ords/"
+  # Erwartet: 302 - ORDS antwortet standalone, ohne Tomcat.
+
+  Select-String -Path C:\srv\nginx\conf\nginx.conf -Pattern ':8080'
+  # Erwartet: keine Ausgabe. Eine Zeile = nginx leitet noch etwas an
+  # Tomcat -> melden (Rest einer alten Route; die Route aus Kochbuch 03,
+  # 7.8 zeigt auf 8081).
+
+  ----------------------------------------------------------------------------
+  C.2 Warten bis zur Abnahme  (einige Tage, Dateien bleiben)
+  ----------------------------------------------------------------------------
+
+  # Rueckweg bis hierher: Set-Service -Name Tomcat9 -StartupType
+  # Automatic, Start-Service -Name Tomcat9 (z.B. wenn sich doch eine
+  # vergessene Anwendung meldet).
+
+  ----------------------------------------------------------------------------
+  C.3 Entfernen  (NACH der Abnahme)
+  ----------------------------------------------------------------------------
+
+  reg export $PRKEY "$BACKUP\procrun_$SVC.reg" /y
+  # Erwartet: "Der Vorgang wurde erfolgreich beendet." Sicherung der
+  # Parameter, falls der Dienst doch wieder gebraucht wird.
+
+  & "$TC_LNK\bin\Tomcat9.exe" //DS//$SVC
+  # //DS// = Dienst entfernen (Procrun, "Windows Service How-To").
+  # Keine Ausgabe = gut. PRUEFEN: nirgends gelaufen.
+
+  Get-Service -Name $SVC -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe (Dienst entfernt).
+
+  Get-Item $TC_LNK | Format-List FullName, LinkType, Target
+  # SymbolicLink / Junction -> naechster Befehl entfernt NUR den Link.
+  # LinkType LEER (echtes Verzeichnis, Bauart Lauf B) -> rmdir auslassen,
+  # das Verzeichnis ist unten $TC_DIR.
+
+  cmd /c rmdir "$TC_LNK"
+
+  $TC_DIR = "C:\srv\tomcat-9.0.115"
+  # Den echten Tomcat-Ordner eintragen (Target von oben bzw. das echte
+  # Verzeichnis). Logs darin vorher sichern, wenn sie gebraucht werden.
+
+  Get-Item $TC_DIR | Format-List FullName, LinkType
+  # MUSS LinkType LEER zeigen. Ein Link -> NICHT Remove-Item, melden.
+
+  Remove-Item -LiteralPath $TC_DIR -Recurse -Force
+
+  Test-Path $TC_LNK, $TC_DIR
+  # Erwartet: False False
+
+  # Das alte Oracle JDK 21 des Tomcat-Dienstes: ANHANG B (B.1-B.5) mit
+  # J21_OLD aus 04_jvm_old.txt (ohne vorher SCHRITT 1 hier: J21_OLD aus
+  # dem Procrun-Wert Jvm in "$BACKUP\procrun_$SVC.reg" ablesen). NIE das
+  # JDK hinter E:\Java\jdk-21 (ORDS).
+  # Ein OpenJDK unter C:\srv\java gibt es in diesem Fall nicht (SCHRITT
+  # 2 lief nicht).
+
+
+================================================================================
+ROLLBACK
+================================================================================
+
+  Was                       Wie
+  ------------------------  ----------------------------------------------
+  Java des Dienstes         Stop-Service Tomcat9
+  (SCHRITT 5, zurueck auf   & "$TC_LNK\bin\Tomcat9.exe" //US//Tomcat9
+  das alte Oracle JDK)        --Jvm="$JVM_OLD"   ($LOGDIR\04_jvm_old.txt)
+                            oder reg import "$BACKUP\procrun_Tomcat9.reg"
+                            Start-Service Tomcat9                   (5.4)
+                            Nur bis ANHANG B moeglich.
+
+  Altes Oracle JDK 21       kein schneller Rueckweg: VM-Snapshot /
+  (ANHANG B)                Sicherung oder Oracle JDK 21 neu von MOS
+
+  Tomcat-Version            Stop-Service Tomcat9
+  (SCHRITT 6)               cmd /c rmdir C:\srv\tomcat
+                            Weg B: cmd /c mklink /D C:\srv\tomcat $TC_OLD
+                            Weg A: Rename-Item $TC_OLD tomcat
+                            Start-Service Tomcat9              (SCHRITT 7)
+
+  Tomcat-Konfiguration      Datei aus "$BACKUP\tomcat_conf_vorher.zip"
+                            (Expand-Archive in einen leeren Ordner) nach
+                            C:\srv\tomcat\conf\ kopieren, Tomcat neu
+                            starten
+
+  Port 8080 (Anhang A)      server.xml.bak_vor_127 und
+                            nginx.conf.bak_vor_127 zurueck, beide Dienste
+                            neu starten
+
+  Tomcat stillgelegt        Set-Service -Name Tomcat9 -StartupType Automatic
+  (ANHANG C.1)              Start-Service -Name Tomcat9
+
+  Tomcat entfernt           kein schneller Rueckweg: VM-Snapshot /
+  (ANHANG C.3)              Sicherung; Dienst neu mit Tomcat9.exe //IS//
+                            und reg import "$BACKUP\procrun_Tomcat9.reg"
+
+  ORDS / APEX               nicht in diesem Kochbuch - Kochbuch 03
+
+
+================================================================================
+BEKANNTE PROBLEME
+================================================================================
+
+  Problem: Der Dienst startet nach SCHRITT 5 nicht ("... wurde gestartet
+           und dann beendet" / Fehler 1067).
+  Ursache: der Pfad in Jvm stimmt nicht (Tippfehler, jvm.dll liegt bei
+           JDK 21 in bin\server, nicht in jre\bin\server), der Link
+           C:\srv\java\openjdk-21 fehlt, oder das Dienstkonto darf
+           C:\srv\java nicht lesen (2.2, icacls).
+  Loesung: reg query "$PRKEY\Parameters\Java" /v Jvm, den Wert mit
+           Test-Path pruefen; sonst 5.4. Hinweise in
+           C:\srv\tomcat\logs\commons-daemon.<datum>.log.
+
+  Problem: Rename-Item in 6.2 (Weg A): "... wird von einem anderen
+           Prozess verwendet".
+  Ursache: ein Fenster, ein Editor oder ein Prozess haelt eine Datei
+           unter C:\srv\tomcat offen.
+  Loesung: siehe 6.2 (resmon.exe). Solange nicht umbenannt ist, ist
+           nichts geaendert - Start-Service genuegt.
+
+  Problem: nginx antwortet mit 502 fuer /<app>/, lokal (8080) antwortet
+           Tomcat.
+  Ursache: Tomcat bzw. die Anwendung war beim Aufruf noch nicht fertig
+           gestartet (Auspacken der war, 1-2 Minuten), oder nach Anhang
+           A zeigt proxy_pass noch auf localhost (::1).
+  Loesung: eine Minute warten, wiederholen. Bleibt es: Anhang A.1 und
+           das Ende von C:\srv\nginx\logs\error.log melden.
+
+  Problem: Select-String auf ein Tomcat-Log: "wird von einem anderen
+           Prozess verwendet".
+  Ursache: Procrun haelt die Log-Datei offen (Lauf A, tomcat9-stderr).
+  Loesung: erst kopieren, dann lesen:
+           Copy-Item <log> $LOGDIR\  , dann Select-String auf die Kopie.
+
+  Problem: Tomcat liefert nach dem Wechsel eine alte Version einer
+           eigenen Anwendung.
+  Ursache: der ausgepackte Ordner webapps\<app> wurde mitkopiert und
+           passt nicht zur war.
+  Loesung: Tomcat stoppen, $TC_NEW\webapps\<app> und $TC_NEW\work\
+           Catalina\localhost\<app> loeschen (echte Ordner, Get-Item
+           vorher), starten.
+
+  Problem: In webapps\ liegt noch ords.war bzw. ein Ordner ords.
+  Ursache: Kochbuch 03 (Migration auf ORDS standalone) lief noch nicht
+           oder nicht bis 7.5.
+  Loesung: STOP, zuerst Kochbuch 03. ORDS NICHT in den neuen Tomcat
+           kopieren.
+
+  Problem: Eine Anwendung meldet nach SCHRITT 5 "PKIX path building
+           failed" / "unable to find valid certification path" (z.B.
+           DB ueber TCPS, Mail).
+  Ursache: das OpenJDK bringt andere Stammzertifikate mit als das
+           Oracle JDK; eine eigene CA stand nur im alten cacerts.
+  Loesung: 2.3 (Vergleich der cacerts) nachholen, die CA importieren,
+           Tomcat neu starten; sonst 5.4.
+
+  Problem: Invoke-RestMethod in D.2: "Die zugrunde liegende Verbindung
+           wurde geschlossen" / TLS-Fehler.
+  Ursache: PowerShell 5.1 spricht ohne Einstellung evtl. kein TLS 1.2.
+  Loesung: die Zeile [Net.ServicePointManager]::SecurityProtocol aus
+           D.2 zuerst ausfuehren, oder Weg 1 (Browser).
+
+  Problem: "curl" liefert eine PowerShell-Fehlermeldung (Invoke-
+           WebRequest, "-s" unbekannt).
+  Ursache: in PowerShell 5.1 ist curl ein Alias fuer Invoke-WebRequest.
+  Loesung: immer curl.exe schreiben.
+
+  Problem: Rote Zeilen "NativeCommandError" (java -version, tar).
+  Ursache: PowerShell 5.1 zeigt die Fehlerausgabe eines Programms rot.
+  Loesung: harmlos - entscheidend ist der Text.
+
+  Problem: Log-Dateien aus Tee-Object sehen im Editor seltsam aus.
+  Ursache: Tee-Object schreibt in PowerShell 5.1 UTF-16.
+  Loesung: harmlos - mit Notepad oder Get-Content oeffnen.
+
+
+================================================================================
+OFFENE PUNKTE  (mit dem Betrieb zu entscheiden)
+================================================================================
+
+  - Entschieden (2026-12-09), kein offener Punkt mehr - Lizenz: Oracle
+    JDK nur fuer Oracle-Produkte unter Doc ID 1557737.1 (JDK 8 fuer
+    Forms/WebLogic, JDK 21 fuer ORDS standalone); Tomcat laeuft auf
+    OpenJDK (Temurin), keine Oracle-Lizenzfrage. ORDS laeuft nicht mehr
+    in Tomcat, die Frage "ORDS auf OpenJDK" stellt sich nicht mehr.
+  - Tomcat 9.0.x: Apache beendet den Support am 31.03.2027 (Download-
+    Links weg nach dem 30.06.2027). Fuer die eigenen Anwendungen bis
+    dahin entscheiden: Tomcat 9.1.x (gepflegt bis 31.12.2030) oder
+    Tomcat 10.1 mit Umstellung der Anwendung auf jakarta.* (Jakarta EE
+    Migration Tool). Mit dem Hersteller der Anwendung klaeren.
+  - Java-Wechsel des Dienstes (SCHRITT 5), Truststore-Vergleich (2.3),
+    ANHANG B und ANHANG C liefen auf keinem Server.
+  - Signaturpruefung des Temurin-ZIP (.sig, GPG) ist nicht beschrieben;
+    geprueft wird nur die SHA-256 gegen die .sha256.txt von Adoptium.
+  - Sicherheitsmeldungen von Tomcat zwischen der heutigen Version und
+    9.0.124 (z.B. 9.0.116 bis 9.0.124) sind nicht bewertet.
+  - Port 8080 an allen Adressen: ANHANG A in einem eigenen Fenster.
+  - Lauf B: der Dienst laeuft unter einem Domaenenkonto mit
+    Administratorrechten. Ein eigenes Konto ohne diese Rechte (oder
+    LocalService wie in Lauf A) waere der bessere Weg.
+  - Der Sammellauf collect_fmw_env.ps1 liest Tomcat ohne ORDS bisher
+    nicht aus - die Dateien aus SCHRITT 1 bitte vollstaendig zurueck.
+
+================================================================================

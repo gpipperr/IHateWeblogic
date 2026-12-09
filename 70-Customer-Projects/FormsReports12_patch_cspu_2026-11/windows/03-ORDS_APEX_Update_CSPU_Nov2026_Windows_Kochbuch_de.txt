@@ -1,0 +1,2715 @@
+==========================================================================
+  KOCHBUCH 03 von 05 - ORDS-Update + APEX-Upgrade - CSPU November 2026
+  MICROSOFT WINDOWS Server - Windows PowerShell 5.1
+  ORDS STANDALONE (eingebautes Jetty, "ords serve") auf Oracle JDK 21,
+  Windows-Dienst ords ueber NSSM, nginx davor
+
+  ORDS 26.2.x  -> 26.3.2.329.1616  (ords-latest.zip, Stand 2026-12-03;
+                                    26.3.1 oder neuer genuegt)
+  ORDS in Tomcat 9 (falls heute so) -> ORDS standalone (Migration)
+  APEX 24.2.x  -> 26.2.0 (Release-Upgrade, apexins.sql)
+               -> 26.2.2 (Patch Set Bundle 40040466, catpatch.sql)
+==========================================================================
+
+  Fassung    : 2, 2026-12-09, Vorlage aus zwei Windows-Laeufen.
+               ORDS/APEX lief nur in Lauf A (Windows Server 2022,
+               2026-12-02; ORDS/APEX-Teil am 2026-12-03) - dort noch mit
+               ORDS als ords.war in Tomcat 9. Lauf B (Windows Server
+               2025, 2026-12-08) hatte kein ORDS.
+               Fassung 2 stellt TEIL B auf ORDS standalone um
+               (Entscheidung 2026-12-09, siehe Java/Lizenz). Der
+               Standalone-Teil auf Windows lief auf KEINEM der beiden
+               Server -> dort steht PRUEFEN. Das Muster selbst laeuft
+               unter Linux mit systemd auf unserem Testhost seit
+               2026-10-23 (12-APEX-Ords/README.md).
+  Zielgruppe : Administrator eines Windows-Servers mit Oracle Forms &
+               Reports 12.2.1.19, auf dem zusaetzlich ORDS und APEX
+               laufen (heute in Tomcat 9 oder schon standalone). Der DBA
+               fuer TEIL A (Datenbank-Stand, SYS-Kennwort) und vor TEIL C
+               (Restore Point / Backup). Jeder Befehl wird einzeln
+               kopiert und eingefuegt.
+  Reihe      : 01-Java -> 02-nginx -> 03-ORDS/APEX (dieses) ->
+               04-Tomcat 9.0.124 + OpenJDK 21 (nur fuer eigene
+               Anwendungen) -> 05-Forms & Reports Patch.
+               Erst der Web-Stack, das FMW-Fenster zuletzt.
+  Abgrenzung : Tomcat SELBST (Version, Java des Dienstes, Entfernen)
+               ist Kochbuch 04. Hier wird Tomcat9 nur gestoppt, ORDS aus
+               webapps\ in die Sicherung verschoben und Tomcat danach nur
+               dann wieder gestartet, wenn noch eigene Anwendungen darin
+               laufen (SCHRITT 7.9).
+  Java/Lizenz: Entscheidung 2026-12-09:
+               - ORDS laeuft standalone (eingebautes Jetty, "ords serve")
+                 auf Oracle JDK 21. ORDS ist ein Oracle-Produkt, das
+                 Oracle JDK faellt damit unter die Ausnahme MOS Doc ID
+                 1557737.1 (Java, das nur Oracle-Produkte betreibt). Die
+                 ORDS 26.3 Installation Checklist nennt als Java nur
+                 Oracle Java 17, 21 oder 25 und Oracle GraalVM.
+               - Oracle JDK 21 = MOS-Patch 35702194 (Windows-ZIP),
+                 Ordner E:\Java\jdk-21.0.13.1, Link E:\Java\jdk-21.
+                 E:\Java enthaelt NUR Oracle JDKs (JDK 8 fuer
+                 Forms/WebLogic aus Kochbuch 01, JDK 21 fuer ORDS).
+               - Tomcat ist fuer neue Umgebungen Geschichte. Er bleibt
+                 nur fuer eigene Anwendungen des Kunden, auf OpenJDK 21
+                 (Temurin, Kochbuch 04). Laeuft ORDS heute in Tomcat
+                 (Ausgangslage Lauf A), zieht TEIL B ORDS aus Tomcat
+                 heraus. Hatte Tomcat nur ORDS, wird er nach der Abnahme
+                 gestoppt und entfernt (Kochbuch 04).
+               - Ausblick: ORDS 26.4 laeuft nicht mehr auf Tomcat 9
+                 (Release Notes 26.1.0), standalone ist davon nicht
+                 betroffen. Der naechste Schritt fuer ORDS ist Java LTS
+                 25.
+  Umgebung   : Vorgabe-Pfade dieser Vorlage (in SCHRITT 1 pruefen):
+               ORDS-SW     C:\srv\ords = Link auf C:\srv\ords-<version>
+               ORDS-Config C:\srv\ords_config (bleibt)
+               ORDS-Logs   C:\srv\ords_logs (neu, ausserhalb der Config)
+               ORDS-Dienst ords (NSSM), 127.0.0.1:8081, Kontext /ords
+               Java ORDS   E:\Java\jdk-21 = Link auf E:\Java\jdk-21.0.13.1
+               NSSM        C:\srv\nssm-2.24\win64\nssm.exe (Kochbuch 02)
+               Tomcat      C:\srv\tomcat = Link auf C:\srv\tomcat-9.0.115,
+                           Dienst Tomcat9 (Procrun), Konto LocalService
+                           (nur Ausgangslage mit ORDS in Tomcat)
+               APEX-Images C:\srv\apex\images, nginx /i/ liefert aus
+               nginx       C:\srv\nginx (Dienst nginx) auf :443,
+                           heute /ords -> http://localhost:8080/ords,
+                           nach SCHRITT 7.8 -> http://127.0.0.1:8081/ords/
+               SQL*Plus    E:\oracle\fmw\bin\sqlplus.exe (FMW-Home)
+               Datenbank   meist NICHT auf diesem Host, TNS-Alias
+                           <pdb-service>
+  Erstellt   : 2026-12-09
+  Grundlage / Sources:
+               - Lauf A, Kochbuch ORDS/APEX am Lauf korrigiert
+                 (2026-12-03, lokale Kundendaten, nicht im Repository)
+                 und Nachsammlung collect_ords_apex.ps1 vom 2026-12-03
+               - IHateWeblogic/12-APEX-Ords/README.md, 2 (Regeln), 5.5
+                 (standalone.*-Einstellungen), 5.6 (systemd-Dienst),
+                 5.7 (nginx), 5.8 (Pruefung), 6 (Upgrade, Image-Praefix)
+                 - Linux-Muster, auf dem Testhost gelaufen
+               - IHateWeblogic/70-Customer-Projects/OrdsApex_Patch_cspu_202611/
+                 README.md + ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt
+                 (Linux, ORDS standalone, gelaufen 2026-11-30)
+               - IHateWeblogic/80-FMW-Architecture/ords_architecture.md
+                 (1 Tomcat/WebLogic-Deployment und 26.4, 1b Konfiguration
+                 und Falle standalone.http.host, 2 X-Forwarded-For,
+                 6 security.httpsHeaderCheck, standalone.static.*),
+                 apex_architecture.md (2a Konten in 26.2, 2b Wallet,
+                 5b Entfernen alter Releases)
+               - IHateWeblogic/80-FMW-Architecture/nginx_windows.md 2
+                 (NSSM: install/set, Registry, Konto, Stoppen)
+               - Oracle REST Data Services 26.3 Installation and
+                 Configuration Guide, gelesen 2026-12-09:
+                 https://docs.oracle.com/en/database/oracle/oracle-rest-data-services/26.3/ordig/
+                 * "Deploying and Monitoring", "Serve Commands for
+                   Running in Standalone Mode": ords --config <dir>
+                   serve, Optionen --port / --context-path /
+                   --ip-addresses, APEX-Images ueber
+                   standalone.static.path, Beenden unter Windows mit
+                   taskkill / Stop-Process (ORDS-PID UND JVM-PID).
+                   Ein Windows-Dienst wird NICHT beschrieben, nur ein
+                   Server-Manager fuer systemd / System V unter Linux
+                   (linux-support/README.md). Der Dienst ueber NSSM in
+                   SCHRITT 6 ist darum UNSER Muster (Annahme, PRUEFEN).
+                 * "Installation Checklist", System Requirements:
+                   Oracle Java 17, 21, 25, Oracle GraalVM
+               - ORDS 26.1.0 Release Notes, zitiert von oracle-base.com
+                 (Tim Hall, 2026-04-13): ab ORDS 26.4 Tomcat 10 und
+                 WebLogic 15, aeltere Tomcat/WebLogic nicht mehr. Die
+                 Oracle-Seite selbst war am 2026-12-09 nicht lesbar.
+               - IHateWeblogic/09-Install/docs/40-forms_client_
+                 distribution.md: Inhalt von p35702194_2100_MSWIN-
+                 x86-64.zip (jdk-21.0.13.1_windows-x64_bin.zip, .exe,
+                 .msi, SHA256_VALUES; gelesen 2026-10-22)
+               - Oracle APEX 26.2 Installation Guide (Upgrade mit
+                 apexins.sql, "Installing Translated Versions",
+                 "Removing Prior Oracle APEX Installations"):
+                 https://docs.oracle.com/en/database/oracle/apex/26.2/htmig/
+               - README.txt im Patch 40040466, "(III) Patch Installation
+                 Instructions" und "(V) To confirm the patch has been
+                 applied" (gelesen 2026-11-30, Ausgabe 26.2.1; 26.2.2 mit
+                 gleichem Ablauf in Lauf A)
+               - IHateWeblogic/09-Install/oracle_software_version.conf:
+                 ORDS_VERSION_MIN 26.3.1, APEX_VERSION_MIN 26.2,
+                 APEX_PATCH_MIN 26.2.1, ORDS_JAVA_MIN 17
+               - MOS Doc ID 1557737.1 (Lizenzausnahme Oracle JDK), wie im
+                 Repository zitiert
+  Wichtig    : - ORDS hat KEINE Patches: Update = neue Software neben der
+                 alten + Upgrade des Schemas ORDS_METADATA in der DB.
+               - APEX 24.2 -> 26.2 ist ein RELEASE-UPGRADE (neues Schema
+                 APEX_260200 neben dem alten), danach das Patch Set
+                 Bundle. APEX ist dabei 20-60 Minuten NICHT erreichbar.
+               - ORDS-Schema-Upgrade, apexins.sql und catpatch.sql sind
+                 EINWEG-Schritte in der Datenbank. Rueckweg nur ueber ein
+                 DB-Backup / einen Restore Point, den der DBA anlegt.
+                 Der Wechsel Tomcat -> standalone ist dagegen umkehrbar
+                 (ords.war liegt in der Sicherung, ROLLBACK).
+               - Reihenfolge: erst ORDS (TEIL B), dann APEX (TEIL C).
+                 APEX 26.2 braucht ORDS 26.3.0 oder neuer.
+               - Keine Kennwoerter in Dateien, Befehlen oder Logs. SYS-
+                 und MOS-Kennwort werden nur versteckt abgefragt.
+               - Stellen mit "PRUEFEN:" sind in keinem der beiden Laeufe
+                 gelaufen - Ausgabe genau ansehen, bei Abweichung NICHT
+                 weiter, melden.
+               - Einen Link NIE mit Remove-Item loeschen (PowerShell 5.1
+                 loescht sonst den INHALT des Ziels) - nur cmd /c rmdir.
+               - In C:\srv\ords_config liegt NUR Konfiguration: ORDS liest
+                 jede Datei darin, auch *.bak. Sicherungen und Logs
+                 gehoeren woandershin.
+==========================================================================
+
+
+ZIELSTAND
+---------
+
+  Komponente              Ziel                               Schritt
+  ----------------------  ---------------------------------  -------
+  Oracle JDK 21 (ORDS)    E:\Java\jdk-21.0.13.1,             5.2-5.4
+                          Link E:\Java\jdk-21 zeigt darauf
+  ORDS-Software           C:\srv\ords-26.3.2.329.1616,       5.5, 7.6
+                          Link C:\srv\ords zeigt darauf
+  ORDS_METADATA (DB)      26.3.2.r3291616                    7.2
+  ORDS-Betrieb            standalone, Dienst ords (NSSM),    6, 7.4,
+                          127.0.0.1:8081, Kontext /ords,     7.7, 7.10
+                          Start automatisch
+  nginx /ords/            proxy_pass http://127.0.0.1:8081   7.8
+  ORDS in Tomcat          ords.war und webapps\ords in der   7.5
+                          Sicherung (nicht geloescht)
+  Tomcat9                 laeuft nur weiter, wenn eigene     7.9
+                          Anwendungen darin sind; Version,   -> 04
+                          JDK, Entfernen: Kochbuch 04
+  APEX (Datenbank)        26.2.0 (apexins.sql)               10
+                          -> APEX_NEW_VER (catpatch.sql)     11
+  APEX-Sprachen           wie vorher (z.B. Deutsch)          10.6
+  APEX-Images (/i/)       C:\srv\apex\images = Junction auf  12
+                          images_<APEX_NEW_VER>, nginx
+                          liefert aus (kein standalone.
+                          static.path)
+
+  APEX_NEW_VER = Version im heute geladenen Patch 40040466, wird in 8.3
+  gelesen (Lauf A, 2026-12-03: 26.2.2; Mindeststand 26.2.1).
+
+
+VORAUSSETZUNGEN
+---------------
+
+  - PowerShell-Fenster "Als Administrator ausfuehren" (powershell.exe
+    5.1, NICHT die ISE - Kennwortabfragen brauchen eine echte Konsole).
+  - DBA erreichbar: SYS-Kennwort (gibt er selbst versteckt ein) und VOR
+    TEIL C ein Guaranteed Restore Point oder RMAN-Backup (SCHRITT 9.1).
+  - VM-Snapshot des Servers vor dem Termin (durch das zustaendige Team).
+  - Kochbuch 02 ist durch: NSSM liegt unter C:\srv\nssm-2.24\win64\ und
+    nginx laeuft als Dienst nginx.
+  - Wartungsfenster ca. 2,5 Stunden: ORDS/APEX weg in SCHRITT 7 (ca. 20
+    Min., mit dem Wechsel auf standalone) und SCHRITT 9-12 (30-60 Min.,
+    apexins.sql). Forms, Reports und WebLogic laufen weiter; nginx wird
+    in 7.8 einmal neu gestartet (Sekunden, auch /forms).
+  - Platz: ca. 5 GB (ZIPs 1,1 GB mit dem JDK-ZIP 0,52 GB, stage_web
+    1,7 GB, JDK 21 ausgepackt 0,35 GB, neue Images 0,6 GB, ORDS neu
+    0,25 GB, Sicherungen 0,5 GB).
+  - Tablespace der APEX-Schemas gross genug (SCHRITT 3.4) - STOP VOR
+    DEM TERMIN, wenn nicht.
+  - Port 8081 auf diesem Server frei (SCHRITT 1.4). Belegt -> einen
+    anderen freien Port waehlen und ORDS_PORT in 0.3 aendern.
+  - Download: Server mit Internet (OTN + MOS), sonst am PC laden und
+    nach $env:ZIPDIR kopieren.
+
+Was wo landet:
+
+  C:\tools\fmw_tools\tools\                $env:TOOLS (schon da)
+    mos_patch_download.ps1                 aus dem Tools-ZIP
+    collect_ords_apex.ps1                  aus dem Tools-ZIP
+    update_tools_from_git.ps1              aus dem Tools-ZIP
+    getMOSPatch.jar                        von Hand (github MarisElsins)
+                                           <- SCHRITT 2.3
+  E:\oracle\patch\cspu_nov2026\            $env:WORK (Arbeitsverzeichnis
+                                           des Zyklus, auch fuer 01-05)
+    03_ords_env.ps1                        Variablen fuer jedes Fenster
+                                           <- SCHRITT 0.3 (+ 1, 3.4, 5, 8)
+    downloads_ords_apex_tomcat_jdk21_nov2026_windows.csv
+                                           neben diesem Kochbuch
+                                           <- SCHRITT 2.3
+    zip_web\                               $env:ZIPDIR <- SCHRITT 2
+                                           EIGENES Verzeichnis, nicht zip\
+                                           der FMW-Patches (der Download
+                                           schreibt patches_sha256.csv
+                                           in sein Ziel neu)
+      ords-latest.zip                      OTN, ohne Login (2.1)
+      apex_26.2.zip                        OTN, ohne Login (2.2)
+      40040466\p40040466_262_Generic.zip   MOS (2.3), ein Ordner je Patch
+      35702194\p35702194_2100_MSWIN-x86-64.zip
+                                           MOS (2.3), Oracle JDK 21 fuer
+                                           ORDS, ca. 518 MB
+      <nr>\.getMOSPatch.cfg                Hilfsdatei, nicht auspacken
+      (OpenJDK-ZIP fuer Kochbuch 04: Adoptium, ohne Login, siehe
+      Kochbuch 04 DOWNLOAD D.2 - nur fuer Tomcat mit eigenen Apps)
+    stage_web\                             $env:STAGE
+      jdk21\                               aeusseres JDK-ZIP <- SCHRITT 5.2
+        jdk-21.0.13.1_windows-x64_bin.zip  daraus wird ausgepackt
+        SHA256_VALUES                      Pruefsummen von Oracle
+      apex\                                APEX 26.2 <- SCHRITT 8
+                                           (apexins.sql, images\, ...)
+      40040466\                            Patch (catpatch.sql, images\,
+                                           README.txt) <- SCHRITT 8
+    stage\logs\                            $env:LOGDIR - alle Ausgaben
+                                           mit Praefix 03_ (Nachweis,
+                                           nicht loeschen)
+      03_collect\                          <- SCHRITT 13 (Nachsammlung)
+  E:\oracle\backup\cspu_nov2026\03_ords_apex\   $env:BACKUP <- SCHRITT 4
+                                           (nur Administratoren + SYSTEM,
+                                           enthaelt den ORDS-Wallet)
+    ords_config_vorher\                    Kopie von C:\srv\ords_config
+    ords_config_acl.txt                    Rechte (icacls /save)
+    tomcat_conf_vorher\                    Kopie von <Tomcat>\conf
+    ords.war.vorher                        Kopie von webapps\ords.war
+    procrun_Tomcat9.reg                    Parameter des Dienstes (4.3)
+    nginx.conf.vor_03                      <- SCHRITT 7.8
+    tomcat_webapps_ords\                   <- SCHRITT 7.5: ords.war,
+                                           webapps\ords und work-Cache,
+                                           aus Tomcat VERSCHOBEN
+  E:\Java\                                 NUR Oracle JDKs
+    jdk-1.8 -> jdk1.8.0_513                Kochbuch 01, hier NICHT anfassen
+    jdk-21.0.13.1\                         $J21_NEW <- SCHRITT 5.3
+                                           (Name aus dem ZIP, nie getippt)
+    jdk-21  (Link)                         $env:J21_LNK <- SCHRITT 5.4
+  C:\srv\ords-26.3.2.329.1616\             $env:ORDS_NEW <- SCHRITT 5.5
+  C:\srv\ords-<alte version>\              $env:ORDS_OLD bleibt (Rueckweg)
+  C:\srv\ords                              $env:ORDS_LNK Link, in 7.6
+                                           auf ORDS_NEW umgesetzt
+  C:\srv\ords_config\                      $env:ORDS_CONF (bleibt; in 7.4
+                                           kommen die standalone.*-
+                                           Einstellungen dazu)
+  C:\srv\ords_logs\                        $env:ORDS_LOGS <- SCHRITT 6.3
+    ords_stdout.log, ords_stderr.log       Konsole des Dienstes (NSSM)
+    ords_<datum>.log                       Access-Log von Jetty (7.4)
+  HKLM\SYSTEM\CurrentControlSet\Services\ords\Parameters
+                                           Dienst ords (NSSM) <- 6.4
+  C:\srv\tomcat  (Link -> C:\srv\tomcat-9.0.115, nur Ausgangslage T)
+    webapps\ords.war, webapps\ords\        <- in 7.5 in die Sicherung
+                                           verschoben
+  C:\srv\apex\                             $env:APEX_WEB
+    images                                 $env:APEX_IMG - nach SCHRITT 12
+                                           eine Junction auf
+                                           images_<APEX_NEW_VER>
+                                           (nginx-Pfad bleibt gleich)
+    images_26.2.2\                         $env:APEX_IMG_NEW <- SCHRITT 8.4
+    images_<alt>\                          das alte images\, umbenannt in
+                                           SCHRITT 12.2 (Rueckweg)
+
+Quelldateien:
+
+  Datei                           Inhalt                         Schritt
+  ------------------------------  -----------------------------  -------
+  ords-latest.zip                 ORDS 26.3.2.329.1616           2.1, 5
+                                  (Stand 2026-12-03). Groesse und
+                                  SHA-256 beim Download notieren:
+                                  ords-latest wechselt den Inhalt
+                                  ohne neuen Namen (bis ca.
+                                  2026-11-25 war es 26.3.1,
+                                  199963705 Byte, SHA-256
+                                  9f39890c...0a604d2ac5f4d).
+                                  ords.war 26.3.2 = 197832323 Byte
+                                  (Lauf A)
+  p35702194_2100_MSWIN-x86-64.zip Oracle JDK 21 "latest" fuer    2.3, 5
+                                  Windows x64 (Plattform 233P),
+                                  Stand CSPU Nov 2026 21.0.13.1,
+                                  SHA-256 1bdefe790d9d1a39dc5dee
+                                  04bba64653575c1bdf5b0dc07b637
+                                  6daaf2758f0c7. Enthaelt
+                                  jdk-21.0.13.1_windows-x64_bin.
+                                  zip, .exe, .msi, SHA256_VALUES.
+                                  Gebraucht wird NUR das innere
+                                  ZIP (kein Installer). NUR
+                                  "_MSWIN-x86-64" laden.
+  apex_26.2.zip                   APEX 26.2 alle Sprachen,       2.2, 8
+                                  336985587 Byte, SHA-256
+                                  50e27e5451435aa79205acbcd22ee4
+                                  4353d36d96768634695eb01b93fa02
+                                  d782 (ausgepackt 1,17 GB,
+                                  Images 0,56 GB / 32800 Dateien)
+  p40040466_262_Generic.zip       APEX 26.2 Patch Set Bundle     2.3, 8
+                                  ("PSE BUNDLE FOR APEX 26.2"),
+                                  Ausgabe 26.2.2 (2026-11-30):
+                                  10,8 MB, SHA-256
+                                  58c531c9b50cfebf8f58f52579bd8c
+                                  583cc7226f793c4f41a7be15c0fb54
+                                  d208. Oracle erneuert das Bundle
+                                  unter DERSELBEN Nummer - anderer
+                                  Wert = mit der MOS-Seite
+                                  vergleichen. NUR "_262_" =
+                                  APEX 26.2, Plattform Generic.
+  getMOSPatch.jar                 Download-Werkzeug (github)     2.3
+
+Ausgangslage (in SCHRITT 1.1 festgestellt):
+
+  Lage T  ORDS laeuft als ords.war in Tomcat9 (Ausgangslage Lauf A).
+          TEIL B zieht ORDS aus Tomcat heraus (alle Teile von 5-7).
+  Lage S  Dienst ords gibt es schon (standalone aus einem frueheren
+          Zyklus). TEIL B ist nur: JDK-Link pruefen, neue Software,
+          Dienst stoppen, Schema-Upgrade, Link umsetzen, Dienst
+          starten. Die mit "nur Lage T" markierten Teile entfallen.
+
+Regeln fuer den ganzen Lauf:
+
+  - Jeder Befehl einzeln (Kopieren + Einfuegen). Jeder Schritt nennt den
+    Benutzer und den Zustand des Systems.
+  - Neues PowerShell-Fenster -> zuerst SCHRITT 0.4 (Variablen laden).
+  - Ausgaben mit Tee-Object nach $env:LOGDIR - das ist der Nachweis.
+    Tee-Object schreibt UTF-16; zum Lesen Get-Content nehmen.
+    Ausnahme: Befehle mit Kennwortabfrage (ORDS, SQL*Plus) laufen OHNE
+    Pipe; dort schreibt --log-folder bzw. spool das Log.
+  - Bei "STOP" nicht weitermachen, Ausgabe sichern, melden.
+
+
+=====================================================
+SCHRITT 0: Fenster, Variablen, Werkzeuge
+           (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  0.1 Ist das Fenster richtig?
+  ---------------------------------------------------
+
+  $PSVersionTable.PSVersion
+  # Erwartet: Major 5, Minor 1
+
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  # Erwartet: True
+  # False -> Fenster schliessen, "Als Administrator ausfuehren".
+
+  Get-ExecutionPolicy
+  # Erwartet: RemoteSigned oder Bypass/Unrestricted.
+  # "Restricted" / "AllSigned" -> nur fuer DIESES Fenster freigeben:
+
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+  # BEKANNT UND HARMLOS: "Windows PowerShell updated your execution
+  # policy successfully, but the setting is overridden by a policy
+  # defined at a more specific scope" (Gruppenrichtlinie). Skripte dann
+  # mit  powershell -ExecutionPolicy Bypass -File <skript>  starten.
+
+  ---------------------------------------------------
+  0.2 Arbeitsverzeichnisse anlegen (einmal)
+  ---------------------------------------------------
+
+  New-Item -ItemType Directory -Force -Path E:\oracle\patch\cspu_nov2026\zip_web
+
+  New-Item -ItemType Directory -Force -Path E:\oracle\patch\cspu_nov2026\stage_web
+
+  New-Item -ItemType Directory -Force -Path E:\oracle\patch\cspu_nov2026\stage\logs
+
+  New-Item -ItemType Directory -Force -Path E:\oracle\backup\cspu_nov2026\03_ords_apex
+
+  (Get-PSDrive -Name E).Free / 1GB
+  # Erwartet: mehr als 6 (GB). Weniger -> STOP, erst Platz schaffen.
+  # (ZIPs mit dem JDK-ZIP, stage_web, JDK 21 unter E:\Java)
+
+  (Get-PSDrive -Name C).Free / 1GB
+  # Erwartet: mehr als 2 (GB) - neue ORDS-Software, Images und die
+  # ORDS-Logs liegen unter C:\srv.
+
+  ---------------------------------------------------
+  0.3 Variablen-Datei schreiben (einmal)
+  ---------------------------------------------------
+
+  notepad.exe E:\oracle\patch\cspu_nov2026\03_ords_env.ps1
+  # Notepad fragt "Neue Datei erstellen?" -> Ja. Diese Zeilen einfuegen
+  # und die beiden Platzhalter <host> ersetzen:
+
+# 03_ords_env.ps1 - ORDS/APEX-Update CSPU Nov 2026
+$env:WORK          = 'E:\oracle\patch\cspu_nov2026'
+$env:ZIPDIR        = 'E:\oracle\patch\cspu_nov2026\zip_web'
+$env:STAGE         = 'E:\oracle\patch\cspu_nov2026\stage_web'
+$env:LOGDIR        = 'E:\oracle\patch\cspu_nov2026\stage\logs'
+$env:BACKUP        = 'E:\oracle\backup\cspu_nov2026\03_ords_apex'
+$env:TOOLS         = 'C:\tools\fmw_tools\tools'
+$env:TOMCAT_SVC    = 'Tomcat9'
+$env:CATALINA_BASE = 'C:\srv\tomcat'
+$env:ORDS_LNK      = 'C:\srv\ords'
+$env:ORDS_CONF     = 'C:\srv\ords_config'
+$env:APEX_WEB      = 'C:\srv\apex'
+$env:APEX_IMG      = 'C:\srv\apex\images'
+$env:APEX_PATCH    = '40040466'
+$env:ORACLE_HOME   = 'E:\oracle\fmw'
+$env:SQLPLUS       = 'E:\oracle\fmw\bin\sqlplus.exe'
+$env:NLS_LANG      = 'American_America.AL32UTF8'
+$env:WEB_URL       = 'https://<host>'
+$env:ORDS_URL      = 'https://<host>/ords/'
+$env:NGINX_CONF    = 'C:\srv\nginx\conf\nginx.conf'
+# ORDS standalone (TEIL B):
+$env:ORDS_SVC      = 'ords'
+$env:ORDS_PORT     = '8081'
+$env:ORDS_LOGS     = 'C:\srv\ords_logs'
+$env:J21_LNK       = 'E:\Java\jdk-21'
+$env:NSSM          = 'C:\srv\nssm-2.24\win64\nssm.exe'
+# apexins.sql-Parameter - in SCHRITT 3.4 pruefen und anpassen:
+$env:APEX_TS       = 'APEX'
+$env:APEX_TS_FILES = 'APEX'
+$env:APEX_TEMP     = 'TEMP'
+$env:APEX_IMG_PREFIX = '/i/'
+# Ab hier haengen SCHRITT 1, 5 und 8 Zeilen an:
+
+  # Dann Strg+S (speichern) und Notepad schliessen.
+  # Die Zeilen beginnen ganz links, ohne Leerzeichen davor.
+  # <host> = der Name, unter dem nginx ORDS ausliefert (aus dem
+  # Zertifikat / der Browser-Adresse), z.B. https://<host>.<domain>.
+  # ORACLE_HOME / NLS_LANG gelten NUR in diesem Fenster (fuer SQL*Plus);
+  # die Forms-/Reports-Dienste merken davon nichts.
+
+  ---------------------------------------------------
+  0.4 Variablen laden (in JEDEM neuen Fenster)
+  ---------------------------------------------------
+
+  . E:\oracle\patch\cspu_nov2026\03_ords_env.ps1
+
+  Set-Location $env:WORK
+
+  Get-ChildItem Env: | Where-Object { $_.Name -match '^(WORK|ZIPDIR|STAGE|LOGDIR|BACKUP|ORDS_|CATALINA|APEX_|JAVA_HOME|J21_|NSSM|TNS_ADMIN|DB_CONNECT|SQLPLUS|WEB_URL)' } | Format-Table -AutoSize Name, Value
+  # Erwartet: alle Variablen aus 0.3 mit Wert; ab SCHRITT 1 auch
+  # CATALINA_REAL, JAVA_HOME, ORDS_OLD, TNS_ADMIN, DB_CONNECT; ab
+  # SCHRITT 5.4 JAVA_HOME = E:\Java\jdk-21.
+
+  if (-not $env:ORDS_CONF) { 'LEER -> SCHRITT 0.3 / 0.4' }
+  # Erwartet: keine Ausgabe.
+
+  if ($env:WEB_URL -match '<') { 'PLATZHALTER <host> -> 0.3' }
+  # Erwartet: keine Ausgabe.
+
+  ---------------------------------------------------
+  0.5 Werkzeuge pruefen und Tools aktualisieren
+  ---------------------------------------------------
+
+  & $env:SQLPLUS -V
+  # Erwartet: "SQL*Plus: Release 12.2.0.1.0 Production" (FMW-Home) oder
+  # neuer. 12.2 reicht fuer apexins/catpatch gegen eine 19c-DB.
+  # "nicht gefunden" -> Pfad in 0.3 korrigieren oder SQLcl 26.3+ nehmen.
+
+  curl.exe --version
+  # Erwartet: "curl 8.x ... Schannel". Immer curl.exe schreiben - "curl"
+  # allein ist in PowerShell 5.1 ein Alias fuer Invoke-WebRequest.
+
+  Get-ChildItem -Path $env:TOOLS -Recurse -File | Unblock-File
+
+  & "$env:TOOLS\update_tools_from_git.ps1"
+  # Zeigt nur: installiert -> Repository (aendert nichts).
+
+  & "$env:TOOLS\update_tools_from_git.ps1" -Apply
+  # Kein Internet -> ZIP am PC laden (ihw_customer_tools_windows.zip aus
+  # https://github.com/gpipperr/IHateWeblogic/tree/main/70-Customer-Projects/tools)
+  # und  ... -Zip <Pfad zum ZIP> -Apply . Proxy -> zusaetzlich -Proxy <URL>.
+  # Alte Dateien landen in $env:TOOLS\backup\.
+
+  Get-ChildItem -Path $env:TOOLS -Recurse -File | Unblock-File
+
+  Get-Content "$env:TOOLS\VERSIONS.txt"
+  # Erwartet: Zeilen wie  collect_ords_apex.ps1;<datum>.<n>;...
+  # Lauf A brauchte collect_ords_apex.ps1 ab 2026-11-30.7 (erkennt
+  # Junctions und den Procrun-Tomcat). Aelter -> -Apply wiederholen.
+
+
+=====================================================
+SCHRITT 1: Ist-Stand festhalten  (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  1.1 Ausgangslage: ORDS in Tomcat (T) oder standalone (S)?
+      Dienst Tomcat9 und sein Java
+  ---------------------------------------------------
+
+  Get-Service -Name $env:ORDS_SVC -ErrorAction SilentlyContinue | Format-List Name, Status, StartType
+  # ENTSCHEIDUNG:
+  #   keine Ausgabe  -> Lage T (ORDS in Tomcat, Lauf A): weiter mit dem
+  #                     naechsten Befehl, 1.1 komplett.
+  #   Name ords      -> Lage S (standalone aus einem frueheren Zyklus):
+  #                     den Rest von 1.1 auslassen; statt dessen:
+  #     Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\ords\Parameters" | Format-List Application, AppParameters
+  #     $JH = $env:J21_LNK
+  #     und die drei Add-Content-Zeilen am Ende von 1.1 ausfuehren.
+
+  Get-Service -Name $env:TOMCAT_SVC | Format-List Name, DisplayName, Status, StartType
+  # Erwartet: Name Tomcat9, Status Running, StartType Automatic
+  # Anderer Dienstname -> TOMCAT_SVC in 0.3 aendern, 0.4.
+
+  Get-CimInstance Win32_Service -Filter "Name='Tomcat9'" | Format-List Name, StartName, PathName, ProcessId
+  # Erwartet (Lauf A):
+  #   StartName : NT Authority\LocalService
+  #   PathName  : C:\srv\tomcat\bin\Tomcat9.exe //RS//Tomcat9
+
+  $PROCRUN = 'HKLM:\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\Tomcat9\Parameters\Java'
+
+  Get-ItemProperty -Path $PROCRUN | Tee-Object "$env:LOGDIR\03_01_procrun_java.txt"
+  # Erwartet u.a. (Lauf A):
+  #   Jvm     : C:\srv\jdk-21.0.x\bin\server\jvm.dll
+  #   Options : {-Dcatalina.home=C:\srv\tomcat, ... -Dconfig.url=...}
+  #   JvmMs 512, JvmMx 2024
+  # Procrun legt die Parameter auch beim 64-bit-Dienst unter WOW6432Node
+  # ab (Lauf A). "Pfad nicht gefunden" -> $PROCRUN ohne "WOW6432Node\"
+  # setzen und den Befehl wiederholen.
+
+  (Get-ItemProperty -Path $PROCRUN).Options
+  # Eine Option pro Zeile. Erwartet u.a.:  -Dconfig.url=C:\srv\ords_config
+  # Anderer Pfad -> ORDS_CONF in 0.3 auf genau diesen Pfad setzen, 0.4.
+
+  $JVM = (Get-ItemProperty -Path $PROCRUN).Jvm
+
+  $JVM_DIR = Split-Path $JVM -Parent
+
+  $JVM_BIN = Split-Path $JVM_DIR -Parent
+
+  $JH = Split-Path $JVM_BIN -Parent
+
+  "JAVA_HOME des Dienstes: $JH"
+  # Erwartet: der Ordner des heutigen Java, z.B. E:\Java\jdk-21.0.10
+  # (Lauf A und B: ein Oracle JDK 21 in einem beliebigen Ordner).
+  # PRUEFEN: steht in Jvm nur "auto", nimmt Procrun das Java aus der
+  # Registry/PATH - dann den Pfad von Hand setzen:  $JH = '<JDK-Pfad>'
+
+  & "$JH\bin\java.exe" -version
+  # Erwartet: java version "21.0.x" ... Java(TM) SE Runtime Environment
+  # (Oracle JDK 21; ORDS 26.3 nennt Java 17, 21 oder 25). Lauf A:
+  # 21.0.12.
+  # Dieses Java nimmt die ORDS-Kommandozeile bis SCHRITT 5 (alte
+  # Software, Download in 2.3). Ab 5.4 laeuft ORDS auf dem Oracle JDK 21
+  # unter E:\Java\jdk-21 - das Java des Tomcat-Dienstes ist dann fuer
+  # ORDS egal (Tomcat bekommt in Kochbuch 04 ein OpenJDK, nur fuer
+  # eigene Anwendungen).
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value ""
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:JAVA_HOME = '$JH'"
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:PATH = `"`$env:JAVA_HOME\bin;`$env:PATH`""
+  # Die leere Zeile zuerst: hat Notepad die letzte Zeile ohne
+  # Zeilenumbruch gespeichert, haengt Add-Content sonst in DIESELBE Zeile
+  # an (Lauf A: Parserfehler beim Laden).
+
+  ---------------------------------------------------
+  1.2 Tomcat-Verzeichnis: Link und Webapp  (nur Lage T)
+  ---------------------------------------------------
+
+  Get-Item $env:CATALINA_BASE | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType SymbolicLink oder Junction (Lauf A: SymbolicLink),
+  #   Target {C:\srv\tomcat-9.0.115}. Der Link bleibt in diesem Kochbuch
+  #   unveraendert (Tomcat-Update oder Stilllegen = Kochbuch 04).
+  # LinkType LEER (echtes Verzeichnis) -> Variante ohne Link: dann ist
+  #   der echte Pfad C:\srv\tomcat selbst, unten $TC = $env:CATALINA_BASE.
+
+  $TC = (Get-Item $env:CATALINA_BASE).Target[0]
+
+  "Tomcat echt: $TC"
+  # Erwartet: C:\srv\tomcat-9.0.115 (oder die heute aktive Version).
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:CATALINA_REAL = '$TC'"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  Get-ChildItem "$env:CATALINA_REAL\webapps" | Format-Table -AutoSize Mode, Name, Length, LastWriteTime
+  # Erwartet: ords (Verzeichnis), ords.war (ca. 190 MB), evtl. ROOT,
+  # manager, docs ... Weitere Eintraege = eigene Anwendungen des Kunden:
+  # notieren, sie entscheiden in 7.9, ob Tomcat weiterlaeuft.
+
+  (Get-FileHash "$env:CATALINA_REAL\webapps\ords.war").Hash
+  # Wert notieren - in 1.3 mit der ords.war der alten ORDS-Software
+  # verglichen.
+
+  ---------------------------------------------------
+  1.3 ORDS-Software, Version und Konfiguration
+  ---------------------------------------------------
+
+  Get-Item $env:ORDS_LNK -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+  # Lage A (Vorgabe, auch Lage S): LinkType Junction/SymbolicLink,
+  #   Target {C:\srv\ords-26.2.3.237.1104} -> das Ziel ist die alte
+  #   Software.
+  # Lage B (Lauf A): keine Ausgabe oder echtes Verzeichnis - die
+  #   Software liegt in versionierten Ordnern ohne Link (Lauf A:
+  #   <laufwerk>:\oracle\product\ords.<version>). Dann den Ordner nehmen,
+  #   dessen ords.war denselben Hash hat wie webapps\ords.war (1.2):
+  #     (Get-FileHash "<ordner>\ords.war").Hash
+  #   Ein echtes Verzeichnis C:\srv\ords -> STOP, melden: der Link
+  #   C:\srv\ords wird in 7.6 gebraucht.
+
+  $OLD = (Get-Item $env:ORDS_LNK).Target[0]
+  # Nur Lage A. Lage B:  $OLD = '<Ordner mit gleichem Hash>'
+
+  "alte ORDS-Software: $OLD"
+
+  (Get-FileHash "$OLD\ords.war").Hash
+  # Erwartet: derselbe Wert wie in 1.2 (nur Lage T). Anders -> nur
+  # notieren; die Sicherung in 4.3 nimmt die Datei aus webapps.
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:ORDS_OLD = '$OLD'"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  & "$env:ORDS_OLD\bin\ords.exe" --config $env:ORDS_CONF --version
+  # Erwartet: Oracle REST Data Services 26.2.3.r2371104 (Lauf A)
+  # Schon 26.3.1 oder neuer -> ORDS ist aktuell, TEIL B auslassen.
+  # "Unable to locate a Java Runtime" -> 0.4 (JAVA_HOME aus 1.1 fehlt).
+  # bin\ords.exe fehlt -> dieselben Aufrufe mit
+  #   & "$env:JAVA_HOME\bin\java.exe" -jar "$env:ORDS_OLD\ords.war" ...
+
+  & "$env:ORDS_OLD\bin\ords.exe" --config $env:ORDS_CONF config list | Tee-Object "$env:LOGDIR\03_01_ords_config_list.txt"
+  # Erwartet u.a. (Lauf A, anonymisiert):
+  #   db.connectionType   tns
+  #   db.tnsAliasName     <pdb-service>
+  #   db.tnsDirectory     <TNS_ADMIN-Verzeichnis>
+  #   db.username         ORDS_PUBLIC_USER
+  #   plsql.gateway.mode  proxied
+  #   feature.sdw false, restEnabledSql.active false
+  #   security.requestValidationFunction wwv_flow_epg_include_modules.authorize
+  # Die letzte Zeile laeuft weiter; APEX 26.2 empfiehlt
+  # ords_util.authorize_plsql_gateway. NICHT in diesem Termin aendern
+  # (Nacharbeit, 80-FMW-Architecture/apex_architecture.md 2a).
+  # db.connectionType basic statt tns -> Verbindung ist host:port/service,
+  # dann unten DB_CONNECT = '//<host>:<port>/<service>' und TNS_ADMIN leer.
+
+  Get-ChildItem "$env:ORDS_CONF\databases"
+  # Erwartet: nur "default". Mehrere Pools -> melden (SCHRITT 7.2 dann je
+  # Pool mit --db-pool <name>).
+
+  # Die beiden Werte aus der Liste uebernehmen (genau abschreiben):
+
+  $DBC = '<db.tnsAliasName aus der Liste>'
+
+  $TNSD = '<db.tnsDirectory aus der Liste>'
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:DB_CONNECT = '$DBC'"
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:TNS_ADMIN = '$TNSD'"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  Get-Content "$env:WORK\03_ords_env.ps1" -Tail 7
+  # Erwartet: die angehaengten Zeilen JAVA_HOME, PATH, CATALINA_REAL,
+  # ORDS_OLD, DB_CONNECT, TNS_ADMIN - ohne "<" (sonst Platzhalter
+  # vergessen: notepad.exe "$env:WORK\03_ords_env.ps1", korrigieren, 0.4).
+
+  ---------------------------------------------------
+  1.4 Ports, nginx und APEX-Images
+  ---------------------------------------------------
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080,8005,8081 -ErrorAction SilentlyContinue | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess
+  # Erwartet (Lauf A):  ::  8080  <PID>   und  127.0.0.1  8005  <PID>
+  # "::" = Tomcat auf allen Schnittstellen - nach diesem Kochbuch laeuft
+  # ORDS nicht mehr darin; bleibt Tomcat fuer eigene Apps: Kochbuch 04,
+  # Anhang A.
+  # 8081 darf in Lage T NICHT in der Liste stehen (Port fuer ORDS
+  # standalone). Belegt -> anderen freien Port, ORDS_PORT in 0.3.
+
+  Select-String -Path $env:NGINX_CONF -Pattern 'location|proxy_pass|alias' | Tee-Object "$env:LOGDIR\03_01_nginx_routes.txt"
+  # Erwartet u.a.:
+  #   location /ords ...   proxy_pass http://localhost:8080/ords...
+  #   location /i/ ...     alias C:/srv/apex/images/;
+  # Der /i/-Pfad muss $env:APEX_IMG sein. Sonst 0.3 korrigieren.
+
+  Get-Item $env:APEX_IMG | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType LEER (= echtes Verzeichnis, Lauf A).
+  # Schon "Junction" -> Ziel notieren; in 12.2 nur die Junction umsetzen.
+
+  Get-Content "$env:APEX_IMG\apex_version.js" | Tee-Object "$env:LOGDIR\03_01_images_vorher.txt"
+  # Erwartet: var gApexVersion = "24.2.20";   (Lauf A)
+
+  curl.exe -k -s -o NUL -w "%{http_code}" "$env:ORDS_URL"
+  # Erwartet: 302 (Weiterleitung auf die Landing Page / APEX).
+  # Das ist der Vergleichswert fuer 7.8 und 12.4.
+
+
+=====================================================
+SCHRITT 2: Downloads  (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  2.1 ORDS latest (OTN, ohne Login)
+  ---------------------------------------------------
+
+  curl.exe -L -o "$env:ZIPDIR\ords-latest.zip" https://download.oracle.com/otn_software/java/ords/ords-latest.zip
+  # Kein Internet / Proxy-Fehler -> am PC laden, nach $env:ZIPDIR kopieren.
+
+  ---------------------------------------------------
+  2.2 APEX 26.2 (OTN, ohne Login)
+  ---------------------------------------------------
+
+  curl.exe -L -o "$env:ZIPDIR\apex_26.2.zip" https://download.oracle.com/otn_software/apex/apex_26.2.zip
+  # 337 MB. Gebraucht fuer das Release-Upgrade (SCHRITT 10) und fuer die
+  # vollstaendigen 26.2-Images (8.4).
+
+  ---------------------------------------------------
+  2.3 MOS: Patch Set Bundle 40040466 und Oracle JDK 21 (35702194)
+  ---------------------------------------------------
+
+  # getMOSPatch.jar von https://github.com/MarisElsins/getMOSPatch
+  # (Releases) laden und nach $env:TOOLS legen. Die CSV
+  # downloads_ords_apex_tomcat_jdk21_nov2026_windows.csv (neben diesem
+  # Kochbuch) nach $env:WORK kopieren. Dann:
+
+  Test-Path "$env:TOOLS\getMOSPatch.jar"
+  # Erwartet: True
+
+  $CSV = "$env:WORK\downloads_ords_apex_tomcat_jdk21_nov2026_windows.csv"
+
+  Unblock-File -Path $CSV
+
+  Set-Location $env:TOOLS
+
+  & .\mos_patch_download.ps1 -Csv $CSV -Dir $env:ZIPDIR
+  # Nur der Plan. Erwartet: 40040466 (2000P) und 35702194 (233P) - die
+  # beiden MOS-Zeilen. Das OpenJDK fuer Tomcat (Kochbuch 04) kommt
+  # nicht von MOS.
+  # PRUEFEN: die Zeile 35702194 ist neu in Fassung 2 (Lauf A lud nur
+  # 40040466).
+
+  & .\mos_patch_download.ps1 -Csv $CSV -Dir $env:ZIPDIR -Apply -Java "$env:JAVA_HOME\bin\java.exe"
+  # Fragt MOS-Benutzer (E-Mail) und MOS-Kennwort (versteckt, einmal).
+  # -Java = das heutige Java aus 1.1 (das Oracle JDK 21 fuer ORDS kommt
+  # ja erst mit diesem Download).
+  # Erwartet am Ende:
+  #   OK   40040466 p40040466_262_Generic.zip ... zip check OK
+  #   OK   35702194 p35702194_2100_MSWIN-x86-64.zip ... zip check OK
+  #   ... SHA-256 equal to the list
+  # "SHA-256 differs" (WARN) -> neuere Ausgabe unter derselben Nummer,
+  # siehe 2.4. Proxy -> zusaetzlich  -Proxy <host:port>
+
+  Set-Location $env:WORK
+
+  ---------------------------------------------------
+  2.4 Dateien pruefen
+  ---------------------------------------------------
+
+  Get-ChildItem $env:ZIPDIR -Recurse -File -Filter *.zip | Format-Table -AutoSize FullName, Length
+  # Erwartet:
+  #   ...\zip_web\ords-latest.zip                       ca. 200 MB
+  #   ...\zip_web\apex_26.2.zip                         336985587
+  #   ...\zip_web\40040466\p40040466_262_Generic.zip    ca. 10,8 MB
+  #   ...\zip_web\35702194\p35702194_2100_MSWIN-x86-64.zip  ca. 518 MB
+
+  Get-FileHash "$env:ZIPDIR\apex_26.2.zip" | Format-List Hash
+  # Erwartet (Gross-/Kleinschreibung egal):
+  #   50E27E5451435AA79205ACBCD22EE44353D36D96768634695EB01B93FA02D782
+  # Anders -> Download wiederholen (versionierter Link, Inhalt fest).
+
+  Get-FileHash "$env:ZIPDIR\$env:APEX_PATCH\p40040466_262_Generic.zip" | Format-List Hash
+  # Erwartet (Ausgabe 26.2.2, 2026-11-30):
+  #   58C531C9B50CFEBF8F58F52579BD8C583CC7226F793C4F41A7BE15C0FB54D208
+  # Anders -> mit dem SHA-256 der MOS-Seite des Patches vergleichen;
+  #   gleich = neuere Ausgabe, in Ordnung. Ungleich -> neu laden.
+
+  Get-FileHash "$env:ZIPDIR\35702194\p35702194_2100_MSWIN-x86-64.zip" | Format-List Hash
+  # Erwartet (21.0.13.1, Stand CSPU Nov 2026):
+  #   1BDEFE790D9D1A39DC5DEE04BBA64653575C1BDF5B0DC07B6376DAAF2758F0C7
+  # Anders -> Oracle hat 35702194 ("latest") erneuert: mit der MOS-Seite
+  #   vergleichen; gleich = neueres JDK, in Ordnung (5.3 zeigt die
+  #   Version). Ungleich -> neu laden.
+
+  Get-FileHash "$env:ZIPDIR\ords-latest.zip" | Format-List Hash
+  # Wert notieren. Fuer 26.3.2 ist im Repository noch KEIN Wert
+  # hinterlegt (der fruehere 9F39890C...D2AC5F4D gehoerte zu 26.3.1).
+  # Die Version zeigt erst 5.2 (muss 26.3.1 oder hoeher sein).
+
+  Get-ChildItem $env:ZIPDIR -Recurse -File -Filter *.zip | Get-FileHash | Tee-Object "$env:LOGDIR\03_02_sha256.txt"
+
+
+=====================================================
+TEIL A - DATENBANK PRUEFEN (nur lesend)
+=====================================================
+
+=====================================================
+SCHRITT 3: Stand in der Datenbank  (als Administrator; SQL*Plus als
+           SYS - Kennwort tippt der DBA versteckt; System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  3.1 Verbindung testen
+  ---------------------------------------------------
+
+  Set-Location $env:LOGDIR
+
+  "TNS_ADMIN=$env:TNS_ADMIN DB_CONNECT=$env:DB_CONNECT NLS_LANG=$env:NLS_LANG"
+  # Erwartet: die Werte aus 1.3 und American_America.AL32UTF8.
+
+  Select-String -Path "$env:TNS_ADMIN\tnsnames.ora" -Pattern "^$env:DB_CONNECT" -Context 0,6
+  # Zeigt den Eintrag (HOST, SERVICE_NAME). Kein Treffer -> Alias steht
+  # in einer IFILE-Datei oder anders geschrieben; DBA fragen.
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+  # Fragt "Enter password:" (versteckt) - der DBA tippt.
+
+  # --- in SQL*Plus eingeben ---
+
+      spool E:\oracle\patch\cspu_nov2026\stage\logs\03_03_db_vorher.txt
+
+      set linesize 200 pagesize 100
+
+      show con_name
+      -- Erwartet: der PDB-Name oder bei einer Non-CDB der DB-Name /
+      -- "Non Consolidated". CDB$ROOT -> falscher Service, STOP: DBA.
+      -- Lauf A: Non-CDB (das ORDS-Upgrade meldete "in NON_CDB").
+
+  ---------------------------------------------------
+  3.2 Versionen (weiter in SQL*Plus)
+  ---------------------------------------------------
+
+      select version_full from v$instance;
+      -- Erwartet: 19.x oder 23.x/26.x. Kleiner als 19 -> STOP.
+
+      select comp_id, version, status, schema
+        from dba_registry
+        where comp_id = 'APEX';
+      -- Erwartet (Lauf A): APEX  24.2.x  VALID  APEX_240200
+
+      select version_no from apex_release;
+
+      select version from ords_metadata.ords_version;
+      -- Erwartet (Lauf A): 26.2.3.r2371104
+
+      select owner, count(*)
+        from dba_objects
+        where status = 'INVALID'
+        group by owner
+        order by 1;
+      -- Zahl je Schema notieren - Vergleich in 11.3.
+
+  ---------------------------------------------------
+  3.3 Entscheidung (nach der Zeile aus dba_registry)
+  ---------------------------------------------------
+
+  # APEX 24.2.x  VALID  APEX_240200   -> erwartet. TEIL B, dann TEIL C
+  #                                      komplett (8 - 12).
+  # APEX 26.2.0  VALID  APEX_260200   -> TEIL B, dann TEIL C ohne
+  #                                      SCHRITT 10 (nur catpatch +
+  #                                      Images).
+  # APEX 26.2.1 oder hoeher           -> nur TEIL B; in TEIL C nur 8 und
+  #                                      12 (Images passend machen).
+  # anderes Release (z.B. 23.x)       -> geht auch mit apexins.sql,
+  #                                      vorher klaeren (Upgrade-Pfad).
+  # Status INVALID / keine Zeile      -> STOP, mit dem DBA klaeren.
+
+  ---------------------------------------------------
+  3.4 Parameter und Platz fuer apexins.sql (nur bei Release-Upgrade)
+  ---------------------------------------------------
+
+      select username, default_tablespace
+        from dba_users
+        where username in ('APEX_240200', 'FLOWS_FILES');
+      -- APEX_240200 = Schema aus 3.2 (bei anderem Release anpassen).
+      -- Erwartet (Lauf A): APEX_240200  APEX  /  FLOWS_FILES  APEX
+      -- Diese Tablespaces sind die ersten beiden apexins-Parameter.
+
+      select property_value
+        from database_properties
+        where property_name = 'DEFAULT_TEMP_TABLESPACE';
+      -- Erwartet z.B.: TEMP   (dritter Parameter)
+
+      select apex_instance_admin.get_parameter('IMAGE_PREFIX') from dual;
+      -- Erwartet: /i/   (vierter Parameter; nginx liefert /i/ aus)
+
+      select owner, round(sum(bytes)/1024/1024) mb
+        from dba_segments
+        where owner like 'APEX%' or owner = 'FLOWS_FILES'
+        group by owner order by owner;
+      -- Groesse des alten Schemas (APEX_240200) = Mindestbedarf.
+      -- Lauf A: daneben auch APEX_190100 (328 MB, Rest eines frueheren
+      -- Upgrades) - Anhang C.
+
+      select tablespace_name, round(sum(bytes)/1024/1024) free_mb
+        from dba_free_space
+        where tablespace_name in (select default_tablespace
+                                    from dba_users
+                                   where username in ('APEX_240200', 'FLOWS_FILES'))
+        group by tablespace_name;
+
+      select tablespace_name, file_name, round(bytes/1024/1024) mb,
+             autoextensible, round(maxbytes/1024/1024) max_mb
+        from dba_data_files
+        where tablespace_name in (select default_tablespace
+                                    from dba_users
+                                   where username in ('APEX_240200', 'FLOWS_FILES'));
+      -- STOP VOR DEM TERMIN, wenn zu wenig: das Upgrade legt das neue
+      -- Schema APEX_260200 NEBEN dem alten an. Frei sein muss mindestens
+      -- die Groesse des alten Schemas + 1-2 GB Reserve (oder Autoextend
+      -- mit genug max_mb UND Platz im Dateisystem). Keine Zeile in der
+      -- free-Abfrage = kein freier Extent mehr. Der DBA erweitert JETZT.
+      -- Bei einer anderen Installation brach apexins am 2026-12-02
+      -- mitten im Lauf ab, weil der Tablespace voll war (-> 10.4).
+
+      select proxy, client
+        from proxy_users
+        where proxy = 'ORDS_PUBLIC_USER'
+        order by client;
+      -- Erwartet: APEX_PUBLIC_USER, APEX_REST_PUBLIC_USER (ggf. weitere
+      -- REST-aktivierte Schemas). Vergleich in 11.3.
+
+      spool off
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  # Weichen die Werte von APEX / APEX / TEMP / /i/ ab: 03_ords_env.ps1
+  # anpassen (Zeilen APEX_TS, APEX_TS_FILES, APEX_TEMP, APEX_IMG_PREFIX):
+
+  notepad.exe "$env:WORK\03_ords_env.ps1"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  "@apexins.sql $env:APEX_TS $env:APEX_TS_FILES $env:APEX_TEMP $env:APEX_IMG_PREFIX"
+  # Erwartet: @apexins.sql APEX APEX TEMP /i/
+  # Genau diese Zeile wird in SCHRITT 10.2 in SQL*Plus eingefuegt.
+
+  ---------------------------------------------------
+  3.5 Sprachen der APEX-Oberflaeche (nur bei Release-Upgrade)
+  ---------------------------------------------------
+
+  # Browser: <ORDS_URL>apex - Anmeldeseite des App Builders. Stehen unten
+  # Sprach-Links (z.B. "Deutsch")?
+  #   nein -> nur Englisch, SCHRITT 10.6 entfaellt.
+  #   ja   -> die Sprache muss nach apexins.sql neu geladen werden
+  #           (SCHRITT 10.6). Sprache(n) hier notieren: ____________
+  # Lauf A: Deutsch -> 10.6 war Pflicht (load_de.sql).
+
+
+=====================================================
+SCHRITT 4: Sicherung  (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  4.1 Sicherungsordner nur fuer Administratoren + SYSTEM
+  ---------------------------------------------------
+
+  icacls $env:BACKUP /inheritance:r /grant:r "*S-1-5-32-544:(OI)(CI)F" "*S-1-5-18:(OI)(CI)F"
+  # S-1-5-32-544 = Administratoren, S-1-5-18 = SYSTEM (sprachunabhaengig).
+  # Erwartet: "1 Dateien erfolgreich verarbeitet" (o.ae.).
+  # Grund: die ORDS-Config enthaelt den Wallet mit dem Pool-Kennwort
+  # (80-FMW-Architecture/apex_architecture.md 2b).
+
+  ---------------------------------------------------
+  4.2 ORDS-Konfiguration und ihre Rechte
+  ---------------------------------------------------
+
+  Copy-Item -Path $env:ORDS_CONF -Destination "$env:BACKUP\ords_config_vorher" -Recurse
+
+  Get-ChildItem "$env:BACKUP\ords_config_vorher" -Recurse -File | Format-Table -AutoSize FullName, Length
+  # Erwartet: global\settings.xml, databases\default\pool.xml,
+  # databases\default\wallet\cwallet.sso (+ evtl. logging.properties)
+
+  icacls $env:ORDS_CONF /save "$env:BACKUP\ords_config_acl.txt" /t /c
+  # Erwartet: "... Dateien erfolgreich verarbeitet; 0 Dateien fehlerhaft"
+
+  icacls $env:ORDS_CONF /t /c | Out-File -Encoding utf8 "$env:LOGDIR\03_04_ords_conf_acl_vorher.txt"
+
+  Select-String -Path "$env:LOGDIR\03_04_ords_conf_acl_vorher.txt" -Pattern 'BUILTIN\\Users|BUILTIN\\Benutzer|Authenticated Users|Authentifizierte Benutzer'
+  # Erwartet: keine Ausgabe. Treffer = jeder lokale Benutzer kann den
+  # Pool-Wallet lesen -> Befund melden, nicht in diesem Termin aendern.
+
+  ---------------------------------------------------
+  4.3 Tomcat-Konfiguration und laufende war  (nur Lage T)
+  ---------------------------------------------------
+
+  Copy-Item -Path "$env:CATALINA_REAL\conf" -Destination "$env:BACKUP\tomcat_conf_vorher" -Recurse
+
+  Copy-Item -Path "$env:CATALINA_REAL\webapps\ords.war" -Destination "$env:BACKUP\ords.war.vorher"
+
+  reg export "HKLM\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\Tomcat9" "$env:BACKUP\procrun_Tomcat9.reg" /y
+  # Erwartet: "Der Vorgang wurde erfolgreich beendet." (englisch: "The
+  # operation completed successfully."). Ohne WOW6432Node, wenn 1.1 den
+  # Schluessel dort fand.
+
+  Get-ChildItem $env:BACKUP | Format-Table -AutoSize Name, Length, LastWriteTime
+  # Erwartet: ords_config_vorher, ords_config_acl.txt, tomcat_conf_vorher,
+  # ords.war.vorher (ca. 190 MB), procrun_Tomcat9.reg
+
+  # Lage S statt 4.3: die Parameter des Dienstes ords sichern:
+  #   reg export "HKLM\SYSTEM\CurrentControlSet\Services\ords" "$env:BACKUP\dienst_ords.reg" /y
+
+  Get-ChildItem "$env:CATALINA_REAL\webapps\ords\WEB-INF\lib" -Filter *.jar | Where-Object { $_.Name -notmatch '^ords-|^ojdbc|^ucp|^orai18n|^oraclepki|^osdt|^ons|^simplefan|^xdb|^xmlparser' } | Select-Object Name
+  # PRUEFEN: zeigt JARs, die nicht nach ORDS / Oracle-JDBC aussehen
+  # (von Hand in die Tomcat-Webapp gelegt). Standalone gibt es sie nicht
+  # mehr. In Lauf A zeigte die Sammlung keine eigenen JARs. Treffer ->
+  # Namen notieren, melden, VOR SCHRITT 7 klaeren.
+
+
+=====================================================
+TEIL B - ORDS 26.3.2 STANDALONE AUF ORACLE JDK 21
+=====================================================
+
+  Entscheidung 2026-12-09: ORDS laeuft standalone (eingebautes Jetty,
+  "ords serve") als Windows-Dienst ords, nur auf 127.0.0.1, nginx ist
+  die einzige Tuer - dasselbe Muster wie unter Linux mit systemd
+  (12-APEX-Ords/README.md 2, 5.5-5.8, dort seit 2026-10-23 in Betrieb).
+  Kein ORDS mehr in Tomcat, auch nicht in Tomcat 10: ein Produkt
+  weniger. ORDS 26.4 laeuft ohnehin nicht mehr auf Tomcat 9 (Release
+  Notes 26.1.0, 80-FMW-Architecture/ords_architecture.md 1).
+
+  PRUEFEN: der ganze Standalone-Teil (SCHRITT 5.2-5.4, 6, 7.4-7.10) lief
+  auf KEINEM der beiden Windows-Server. Die ORDS-Doku 26.3 beschreibt
+  keinen Windows-Dienst ("Serve Commands for Running in Standalone
+  Mode": nur systemd / System V unter Linux). Der Dienst ueber NSSM ist
+  unser Muster, wie fuer nginx (Kochbuch 02).
+
+=====================================================
+SCHRITT 5: Oracle JDK 21 und neue ORDS-Software NEBEN das Alte legen
+           (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  5.1 Gibt es das Oracle JDK 21 fuer ORDS schon?
+  ---------------------------------------------------
+
+  Get-Item E:\Java\jdk-21 -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+  # ENTSCHEIDUNG:
+  #   keine Ausgabe              -> erster Lauf, weiter mit 5.2.
+  #   LinkType SymbolicLink /    -> Link aus einem frueheren Zyklus:
+  #   Junction                      naechster Befehl.
+  #   LinkType LEER (echtes      -> STOP, melden (kein Link, Name
+  #   Verzeichnis)                  belegt).
+
+  & E:\Java\jdk-21\bin\java.exe -version
+  # Nur wenn der Link schon da ist. ENTSCHEIDUNG:
+  #   java version "21.0.13.1" oder neuer, "Java(TM) SE Runtime
+  #   Environment"                     -> 5.2-5.4 auslassen, weiter 5.5.
+  #   aelter als 21.0.13.1             -> 5.2-5.4, der Link wird in 5.4
+  #                                       umgesetzt.
+  #   "OpenJDK Runtime Environment"    -> STOP, melden: unter E:\Java
+  #                                       liegt nur Oracle JDK.
+
+  ---------------------------------------------------
+  5.2 MOS-ZIP 35702194 auspacken und pruefen
+  ---------------------------------------------------
+
+  # PRUEFEN: 5.2-5.4 lief auf keinem der beiden Server. Inhalt des ZIP
+  # aus 09-Install/docs/40-forms_client_distribution.md (Download
+  # 2026-10-22) und aus 14-ReportsBuilder/ReportBuilder_Windows_
+  # Kochbuch_de.txt 1.2.
+
+  $JZ = "$env:ZIPDIR\35702194\p35702194_2100_MSWIN-x86-64.zip"
+
+  Test-Path $JZ
+  # Erwartet: True (geladen und geprueft in 2.3 / 2.4).
+
+  New-Item -ItemType Directory -Force -Path "$env:STAGE\jdk21"
+
+  tar.exe -tf $JZ
+  # Erwartet (Stand CSPU Nov 2026):
+  #   jdk-21.0.13.1_windows-x64_bin.exe
+  #   jdk-21.0.13.1_windows-x64_bin.msi
+  #   jdk-21.0.13.1_windows-x64_bin.zip
+  #   SHA256_VALUES  (+ evtl. MD5_VALUES, README)
+  # Gebraucht wird NUR das .zip - kein Installer (.exe / .msi aendern
+  # Registry und PATH).
+
+  tar.exe -xf $JZ -C "$env:STAGE\jdk21"
+
+  $LASTEXITCODE
+  # Erwartet: 0
+
+  $IZ = (Get-ChildItem "$env:STAGE\jdk21" -Filter 'jdk-21*_windows-x64_bin.zip').FullName
+
+  "IZ=$IZ"
+  # Erwartet: GENAU ein Pfad, ...\stage_web\jdk21\jdk-21.0.13.1_windows-
+  # x64_bin.zip. Zwei Pfade oder leer -> STOP, melden.
+
+  (Get-FileHash -Algorithm SHA256 $IZ).Hash.ToLower()
+
+  Select-String -Path "$env:STAGE\jdk21\SHA256_VALUES" -Pattern 'windows-x64_bin\.zip'
+  # Erwartet: in der Zeile steht derselbe Wert wie eine Zeile davor
+  # (Gross-/Kleinschreibung egal). Anders -> STOP, ZIP neu laden.
+
+  ---------------------------------------------------
+  5.3 Ordner aus dem ZIP lesen, auspacken
+  ---------------------------------------------------
+
+  $JTOP = @(tar.exe -tf $IZ | ForEach-Object { $_.Split('/')[0] } | Sort-Object -Unique)
+
+  $JTOP
+  # Erwartet: GENAU EINE Zeile, der Ordner im ZIP:  jdk-21.0.13.1
+  # Mehrere Zeilen -> STOP, melden (falsches ZIP).
+
+  $J21_NEW = "E:\Java\$($JTOP[0])"
+
+  "J21_NEW=$J21_NEW"
+  # Erwartet: E:\Java\jdk-21.0.13.1
+
+  Test-Path $J21_NEW
+  # Erwartet: False. True -> diese Version liegt schon da: 5.4 mit dem
+  # vorhandenen Ordner, den tar-Befehl unten auslassen.
+
+  tar.exe -xf $IZ -C E:\Java
+
+  $LASTEXITCODE
+  # Erwartet: 0. Legt E:\Java\jdk-21.0.13.1 an (ca. 345 MB).
+
+  & "$J21_NEW\bin\java.exe" -version
+  # Erwartet:
+  #   java version "21.0.13.1" ... LTS
+  #   Java(TM) SE Runtime Environment (build 21.0.13.1+...)
+  # BEKANNT UND HARMLOS: rote Zeilen "NativeCommandError" (java -version
+  # schreibt nach stderr).
+
+  Select-String -Path "$J21_NEW\conf\security\java.security" -Pattern '^securerandom.source='
+  # Erwartet: securerandom.source=file:/dev/random
+  # Pruefen, NICHT aendern - wie Kochbuch 01, Schritt 2.5: unter Windows
+  # schaltet genau "file:/dev/random" oder "file:/dev/urandom" laut
+  # Kommentar in java.security den Windows-eigenen Zufallsgenerator ein.
+
+  icacls $J21_NEW | Select-Object -First 4
+  # Rechte: das Dienstkonto von ORDS (6.5, Vorschlag LocalService) muss
+  # lesen. Erwartet: geerbte Eintraege "(I)" mit BUILTIN\Users (RX) oder
+  # Benutzer (RX). Fehlt das -> melden; in 6.5 Leserecht setzen.
+
+  ---------------------------------------------------
+  5.4 Link E:\Java\jdk-21 setzen, JAVA_HOME umstellen
+  ---------------------------------------------------
+
+  # Nur wenn 5.1 einen alten Link zeigte - erst den Link entfernen
+  # (loescht NUR den Link, nicht das alte JDK):
+  #   cmd /c rmdir E:\Java\jdk-21
+
+  cmd /c mklink /D E:\Java\jdk-21 $J21_NEW
+  # Erwartet: "symbolic link created for E:\Java\jdk-21 <<===>>
+  # E:\Java\jdk-21.0.13.1" (deutsch: "symbolische Verknuepfung erstellt
+  # fuer ..."). mklink /D wie fuer das JDK 8 in Kochbuch 01 (Lauf A).
+
+  Get-Item E:\Java\jdk-21 | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType SymbolicLink, Target {E:\Java\jdk-21.0.13.1}
+
+  & E:\Java\jdk-21\bin\java.exe -version
+  # Erwartet: java version "21.0.13.1" (wie in 5.3).
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value ""
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:JAVA_HOME = 'E:\Java\jdk-21'"
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:PATH = `"`$env:JAVA_HOME\bin;`$env:PATH`""
+  # Die letzte Zuweisung gilt: ab hier nimmt die ORDS-Kommandozeile das
+  # Oracle JDK 21 (bis hier das heutige Java aus 1.1).
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  "JAVA_HOME=$env:JAVA_HOME"
+  # Erwartet: JAVA_HOME=E:\Java\jdk-21
+
+  ---------------------------------------------------
+  5.5 ORDS auspacken in einen neutralen Ordner
+  ---------------------------------------------------
+
+  Test-Path C:\srv\ords-neu
+  # Erwartet: False. True -> Rest eines frueheren Versuchs: Inhalt
+  # ansehen, Get-Item C:\srv\ords-neu (LinkType LEER?), dann loeschen.
+
+  New-Item -ItemType Directory -Path C:\srv\ords-neu
+
+  tar.exe -xf "$env:ZIPDIR\ords-latest.zip" -C C:\srv\ords-neu
+
+  $LASTEXITCODE
+  # Erwartet: 0. tar.exe ist seit Windows Server 2019 eingebaut und kann
+  # ZIP. Anders -> stattdessen:
+  #   Expand-Archive "$env:ZIPDIR\ords-latest.zip" -DestinationPath C:\srv\ords-neu
+
+  Get-ChildItem C:\srv\ords-neu | Format-Table -AutoSize Name, Length
+  # Erwartet: bin, docs, examples, icons, lib, linux-support, scripts,
+  # ords.war (26.3.2: 197832323 - Lauf A) ...
+
+  ---------------------------------------------------
+  5.6 Version lesen, Ordner danach benennen
+  ---------------------------------------------------
+
+  & C:\srv\ords-neu\bin\ords.exe --config $env:ORDS_CONF --version | Tee-Object "$env:LOGDIR\03_05_ords_new_version.txt"
+  # Erwartet: Oracle REST Data Services 26.3.2.r3291616 (Lauf A).
+  # 26.3.1 oder neuer ist in Ordnung. Kleiner -> STOP, falsche ZIP.
+  # Der alte ORDS laeuft weiter - --version liest nur.
+
+  tar.exe -tf C:\srv\ords-neu\ords.war | Out-File -Encoding ascii "$env:LOGDIR\03_05_ords_war_inhalt.txt"
+
+  $M = Select-String -Path "$env:LOGDIR\03_05_ords_war_inhalt.txt" -Pattern 'ords-rest-services-[0-9.]+[0-9]\.jar'
+
+  $J = $M[0].Matches[0].Value
+
+  "$J"
+  # Erwartet: ords-rest-services-26.3.2.329.1616.jar
+  # PRUEFEN: das Lesen der Version aus der war ist neu in dieser
+  # Vorlage. Keine Ausgabe -> Versionsnummer aus der Ausgabe von
+  # --version oben nehmen und unten von Hand setzen.
+
+  $OV = $J -replace '^ords-rest-services-', '' -replace '\.jar$', ''
+
+  "ORDS-Version: $OV"
+  # Erwartet: 26.3.2.329.1616
+
+  Rename-Item -Path C:\srv\ords-neu -NewName "ords-$OV"
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:ORDS_NEW = 'C:\srv\ords-$OV'"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  "ORDS_OLD=$env:ORDS_OLD  ORDS_NEW=$env:ORDS_NEW"
+  # Erwartet: ORDS_OLD=C:\srv\ords-26.2.3...  ORDS_NEW=C:\srv\ords-26.3.2.329.1616
+
+  & "$env:ORDS_NEW\bin\ords.exe" --config $env:ORDS_CONF config list | Select-String 'db\.|standalone\.|security\.'
+  # Erwartet: dieselben db.-Werte wie in 1.3 (liest die bestehende
+  # Config, aendert nichts). Lage T: meist KEINE standalone.*-Zeile
+  # (Tomcat brauchte sie nicht). Lage S: standalone.binds 127.0.0.1,
+  # standalone.http.port 8081, standalone.context.path /ords.
+
+
+=====================================================
+SCHRITT 6: Dienst ords vorbereiten  (als Administrator, System laeuft,
+           ORDS antwortet noch aus Tomcat; nur Lage T)
+=====================================================
+
+  # Lage S (Dienst ords gibt es schon): nur 6.1 und den letzten Befehl
+  # von 6.4 (Parameter ansehen), dann SCHRITT 7.
+
+  ---------------------------------------------------
+  6.1 Ist der Port frei, gibt es den Dienst noch nicht?
+  ---------------------------------------------------
+
+  Get-NetTCPConnection -State Listen -LocalPort $env:ORDS_PORT -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe (Port 8081 frei). Lage S: eine Zeile
+  # 127.0.0.1 8081 (der laufende Dienst ords).
+  # Belegt in Lage T -> anderen Port waehlen, ORDS_PORT in 0.3, 0.4.
+
+  Get-Service -Name $env:ORDS_SVC -ErrorAction SilentlyContinue
+  # Erwartet (Lage T): keine Ausgabe. Lage S: Status Running.
+
+  Test-Path $env:NSSM
+  # Erwartet: True (aus Kochbuch 02). False -> NSSM wie in Kochbuch 02
+  # bereitstellen, dann weiter.
+
+  ---------------------------------------------------
+  6.2 Was kam bisher aus dem Tomcat-Dienst?  (nur lesen)
+  ---------------------------------------------------
+
+  # Der Tomcat-Dienst gab ORDS drei Dinge mit, die standalone selbst
+  # gesetzt werden muessen: den Pfad der Config (-Dconfig.url), den
+  # Speicher (JvmMs / JvmMx) und den Kontextpfad /ords (Name der war).
+
+  Get-Content "$env:LOGDIR\03_01_procrun_java.txt"
+  # Aus SCHRITT 1.1. Ablesen:
+  #   Options  ... -Dconfig.url=C:\srv\ords_config ...  -> wird
+  #                --config $env:ORDS_CONF im Dienst (6.4)
+  #   JvmMs / JvmMx (Lauf A: 512 / 2024, MB)            -> Heap in 6.4
+  # Weitere -D-Optionen ausser catalina.*, java.io.tmpdir, java.util.
+  # logging.* -> notieren und melden, NICHT selbst uebernehmen.
+
+  (Get-ItemProperty -Path $PROCRUN).Options | Select-String -NotMatch 'catalina|java\.io\.tmpdir|java\.util\.logging|config\.url'
+  # Erwartet: keine Ausgabe. Eine Zeile -> notieren, melden.
+  # "$PROCRUN leer" in einem neuen Fenster -> Befehl aus 1.1 wiederholen.
+
+  ---------------------------------------------------
+  6.3 Log-Ordner anlegen
+  ---------------------------------------------------
+
+  New-Item -ItemType Directory -Force -Path $env:ORDS_LOGS
+
+  icacls $env:ORDS_LOGS /grant "*S-1-5-19:(OI)(CI)M"
+  # S-1-5-19 = LOCAL SERVICE (sprachunabhaengig), Aendern-Recht auf die
+  # Logs. Erwartet: "1 Dateien erfolgreich verarbeitet" (o.ae.).
+  # Anderes Dienstkonto (6.5) -> dasselbe fuer dieses Konto.
+
+  ---------------------------------------------------
+  6.4 Dienst ords mit NSSM anlegen (startet noch NICHT)
+  ---------------------------------------------------
+
+  # Muster wie nginx (80-FMW-Architecture/nginx_windows.md 2). Die
+  # einzelnen nssm-Befehle sind auf nssm.cc "usage" beschrieben; als
+  # Block fuer ORDS lief er nirgends -> PRUEFEN.
+  # Der Dienst startet die Software UEBER DEN LINK C:\srv\ords - ein
+  # spaeteres ORDS-Update aendert den Dienst nicht mehr (nur den Link).
+  # Bis zu 7.6 zeigt der Link noch auf die alte Software; gestartet wird
+  # erst in 7.7.
+
+  & $env:NSSM install $env:ORDS_SVC "$env:ORDS_LNK\bin\ords.exe"
+  # Erwartet: "Service "ords" installed successfully!"
+
+  & $env:NSSM set $env:ORDS_SVC AppParameters "--config $env:ORDS_CONF serve"
+  # Erwartet: "Set parameter "AppParameters" for service "ords"."
+  # (gleiche Meldung bei jedem set unten)
+
+  & $env:NSSM set $env:ORDS_SVC AppDirectory $env:ORDS_LOGS
+  # Arbeitsverzeichnis = Log-Ordner: was ORDS ins aktuelle Verzeichnis
+  # schreibt, landet weder in der Config noch in der Software.
+
+  & $env:NSSM set $env:ORDS_SVC AppEnvironmentExtra "JAVA_HOME=$env:J21_LNK" "_JAVA_OPTIONS=-Xms512m -Xmx2048m -Djava.util.logging.config.file=$env:ORDS_CONF\global\logging.properties"
+  # JAVA_HOME = Link auf das Oracle JDK 21. Heap: die Werte aus 6.2
+  # (JvmMs / JvmMx) einsetzen; Testbetrieb 1-2 GB, Produktion 4 GB und
+  # mehr (12-APEX-Ords/README.md 5.6).
+  # Gibt es $env:ORDS_CONF\global\logging.properties NICHT (Test-Path),
+  # den Teil "-Djava.util.logging..." weglassen.
+
+  & $env:NSSM set $env:ORDS_SVC AppStdout "$env:ORDS_LOGS\ords_stdout.log"
+
+  & $env:NSSM set $env:ORDS_SVC AppStderr "$env:ORDS_LOGS\ords_stderr.log"
+
+  & $env:NSSM set $env:ORDS_SVC AppRotateFiles 1
+
+  & $env:NSSM set $env:ORDS_SVC AppRotateOnline 1
+
+  & $env:NSSM set $env:ORDS_SVC AppRotateBytes 10485760
+  # NSSM rotiert NUR diese beiden Dateien (ab 10 MB), nicht das
+  # Access-Log von Jetty (nginx_windows.md 2/3).
+
+  & $env:NSSM set $env:ORDS_SVC DisplayName "Oracle REST Data Services (standalone)"
+
+  & $env:NSSM set $env:ORDS_SVC Start SERVICE_DEMAND_START
+  # Bis zum Wechsel in 7.7 von Hand, in 7.10 dann automatisch.
+
+  Get-ItemProperty "HKLM:\SYSTEM\CurrentControlSet\Services\$env:ORDS_SVC\Parameters" | Format-List Application, AppParameters, AppDirectory, AppStdout, AppStderr | Tee-Object "$env:LOGDIR\03_06_dienst_ords.txt"
+  # Erwartet:
+  #   Application   : C:\srv\ords\bin\ords.exe
+  #   AppParameters : --config C:\srv\ords_config serve
+  #   AppDirectory  : C:\srv\ords_logs
+  #   AppStdout     : C:\srv\ords_logs\ords_stdout.log
+  #   AppStderr     : C:\srv\ords_logs\ords_stderr.log
+  # AppEnvironmentExtra NICHT in die Datei ausgeben (Vorgabe der
+  # Nachsammlung: keine Werte von Umgebungsvariablen in Logs).
+
+  ---------------------------------------------------
+  6.5 Dienstkonto: nicht LocalSystem
+  ---------------------------------------------------
+
+  # Ohne Angabe laeuft ein NSSM-Dienst als LocalSystem - viel mehr, als
+  # ORDS braucht. EMPFEHLUNG: NT AUTHORITY\LocalService, wie bisher der
+  # Tomcat-Dienst in Lauf A. Die Rechte auf C:\srv\ords_config (Wallet)
+  # passen dann schon (4.2). Ein eigenes Konto geht auch (Dialog
+  # services.msc, Reiter "Anmelden", Kennwort nie auf der Kommandozeile).
+
+  sc.exe config $env:ORDS_SVC obj= "NT AUTHORITY\LocalService" password= ""
+  # Erwartet: "[SC] ChangeServiceConfig SUCCESS"
+  # PRUEFEN: lief nirgends. Leerzeichen NACH "obj=" und "password=" sind
+  # Pflicht (sc.exe-Syntax).
+
+  Get-CimInstance Win32_Service -Filter "Name='ords'" | Format-List Name, StartName, StartMode, PathName
+  # Erwartet:
+  #   StartName : NT AUTHORITY\LocalService
+  #   StartMode : Manual
+  #   PathName  : C:\srv\nssm-2.24\win64\nssm.exe
+  # (PathName ist nssm.exe, NICHT ords.exe - die Falle aus
+  # nginx_windows.md 2.)
+
+  # Was LocalService lesen bzw. schreiben muss (Annahme, abgeleitet aus
+  # dem, was ORDS liest und schreibt; nicht mit einem Minimal-Konto
+  # getestet):
+  #   lesen     C:\srv\ords-<version> (erbt von C:\srv)
+  #             E:\Java\jdk-21.0.13.1 (5.3)
+  #             C:\srv\ords_config mit Wallet (4.2)
+  #             $env:TNS_ADMIN (tnsnames.ora)
+  #   schreiben C:\srv\ords_logs (6.3)
+
+  icacls $env:TNS_ADMIN | Select-Object -First 4
+  # Erwartet: Users / Benutzer (RX) oder LOCAL SERVICE (RX). Fehlt beides
+  # -> melden (ORDS findet sonst den TNS-Alias nicht, ORA-12154 im
+  # stderr-Log in 7.7).
+
+
+=====================================================
+SCHRITT 7: ORDS aus Tomcat stoppen, Schema upgraden, auf standalone
+           umschalten  (als Administrator, AB HIER ORDS/APEX NICHT
+           ERREICHBAR)
+=====================================================
+
+  ---------------------------------------------------
+  7.1 ORDS stoppen
+  ---------------------------------------------------
+
+  # Lage T: Tomcat9 stoppen (ORDS laeuft darin).
+
+  Stop-Service -Name $env:TOMCAT_SVC
+
+  Get-Service -Name $env:TOMCAT_SVC
+  # Erwartet: Status Stopped
+
+  Get-Process -Name Tomcat9 -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe. Noch ein Prozess -> 30 s warten, noch einmal.
+  # Nach 2 Minuten noch da -> Stop-Process -Name Tomcat9 -Force
+
+  Get-NetTCPConnection -State Listen -LocalPort 8080 -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe (Port frei).
+
+  # Lage S statt der vier Befehle oben:
+  #   Stop-Service -Name $env:ORDS_SVC
+  #   Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'ords' } | Select-Object ProcessId, CommandLine
+  #   (Erwartet: keine Ausgabe - sonst 7.7, BEKANNTE PROBLEME
+  #   "java.exe bleibt nach dem Stoppen")
+
+  ---------------------------------------------------
+  7.2 ORDS-Schema in der Datenbank upgraden (neue Software)
+  ---------------------------------------------------
+
+  Set-Location $env:LOGDIR
+
+  "JAVA_HOME=$env:JAVA_HOME"
+  # Erwartet: JAVA_HOME=E:\Java\jdk-21 (aus 5.4). Anderes -> 0.4.
+
+  & "$env:ORDS_NEW\bin\ords.exe" --config $env:ORDS_CONF install --db-only --admin-user "SYS AS SYSDBA" --log-folder $env:LOGDIR
+  # OHNE Pipe (Kennwortabfrage). Benutzt die bestehende Verbindung des
+  # Pools default. Fragt nur:
+  #   Enter the database password for SYS AS SYSDBA:     (DBA tippt)
+  # Erwartet (Lauf A, Dauer unter 1 Minute):
+  #   INFO  Upgrading Oracle REST Data Services schema 26.2.3.r2371104
+  #         to version 26.3.2.r3291616 in NON_CDB
+  #   INFO  Completed upgrade for Oracle REST Data Services version
+  #         26.3.2.r3291616. Elapsed time: 00:00:..
+  # In einer PDB steht statt NON_CDB der PDB-Name. (Lauf A lief mit dem
+  # Java des Tomcat-Dienstes; mit E:\Java\jdk-21 -> PRUEFEN.)
+  # Fragt nach Tablespace, Proxy-User oder Features -> Strg+C, NICHTS
+  # installieren (falsche Config/Pool) - BEKANNTE PROBLEME.
+  # ORA-01017 / ORA-12154 / ORA-12514 / "Exception" -> STOP, Ausgabe
+  # sichern. Bis zu einem Fehler ist die Datenbank NICHT geaendert.
+
+  Get-ChildItem $env:LOGDIR -Filter "ords_*.log" | Format-Table -AutoSize Name, Length
+  # Erwartet: das Log von ORDS, z.B. ords_upgrade_<datum>_<zeit>_<nr>.log
+
+  ---------------------------------------------------
+  7.3 Rechte der Config unveraendert?
+  ---------------------------------------------------
+
+  icacls $env:ORDS_CONF /t /c | Out-File -Encoding utf8 "$env:LOGDIR\03_07_ords_conf_acl_nachher.txt"
+
+  Compare-Object (Get-Content "$env:LOGDIR\03_04_ords_conf_acl_vorher.txt") (Get-Content "$env:LOGDIR\03_07_ords_conf_acl_nachher.txt")
+  # Erwartet: keine Ausgabe (oder nur die Zeile "... erfolgreich
+  # verarbeitet" mit anderer Zahl, wenn ORDS eine Datei neu angelegt hat).
+  # Neue Datei ohne Leserecht fuer LOKALER DIENST -> der Dienst kann sie
+  # nicht lesen:  icacls <datei> /reset  (erbt die Rechte des Ordners).
+
+  ---------------------------------------------------
+  7.4 Standalone-Einstellungen setzen  (Lage S: nur ansehen)
+  ---------------------------------------------------
+
+  # FALLE (12-APEX-Ords, live 2026-10-23): "config set" nimmt auch
+  # UNBEKANNTE Schluessel ohne Fehler an. standalone.http.host aus alten
+  # Anleitungen wird gespeichert, Jetty lauscht trotzdem auf 0.0.0.0.
+  # Darum jeden Schluessel zuerst mit "config info" pruefen.
+
+  $O = "$env:ORDS_NEW\bin\ords.exe"
+
+  & $O --config $env:ORDS_CONF config info standalone.binds
+  # Erwartet: eine Beschreibung des Schluessels (Default 0.0.0.0).
+  # "not a recognized configuration setting" -> STOP, melden.
+
+  & $O --config $env:ORDS_CONF config info standalone.http.port
+
+  & $O --config $env:ORDS_CONF config info standalone.context.path
+
+  & $O --config $env:ORDS_CONF config info standalone.access.log
+  # Erwartet: jeweils eine Beschreibung, keine "not a recognized"-Zeile.
+
+  & $O --config $env:ORDS_CONF config set standalone.binds 127.0.0.1
+  # Erwartet: eine Zeile, dass der Wert in settings.xml gesetzt wurde.
+
+  & $O --config $env:ORDS_CONF config set standalone.http.port $env:ORDS_PORT
+
+  & $O --config $env:ORDS_CONF config set standalone.context.path /ords
+  # /ords = derselbe Pfad wie bisher in Tomcat (Name der war) - Links und
+  # Lesezeichen der Anwender bleiben gueltig.
+
+  & $O --config $env:ORDS_CONF config set standalone.access.log $env:ORDS_LOGS
+  # Access-Log je Tag (ords_<datum>.log) im Log-Ordner, NICHT in der
+  # Config (ords_architecture.md 1).
+
+  & $O --config $env:ORDS_CONF config list | Select-String 'standalone\.|security\.httpsHeaderCheck'
+  # Erwartet:
+  #   standalone.access.log     C:\srv\ords_logs
+  #   standalone.binds          127.0.0.1
+  #   standalone.context.path   /ords
+  #   standalone.http.port      8081
+  # KEIN standalone.static.path: die APEX-Images liefert weiter nginx
+  # unter /i/ aus (wie unter Linux, 12-APEX-Ords/README.md 5.5).
+
+  # security.httpsHeaderCheck: fehlt die Zeile, baut ORDS hinter nginx
+  # Links mit "http://", obwohl der Browser HTTPS spricht (REST-Katalog,
+  # OpenAPI, Weiterleitungen; ords_architecture.md 6, live gesehen).
+  # nginx setzt X-Forwarded-Proto ab 7.8. Fehlt die Zeile:
+
+  & $O --config $env:ORDS_CONF config set security.httpsHeaderCheck "X-Forwarded-Proto: https"
+  # PRUEFEN: unter Windows nicht gelaufen. Steht der Schluessel schon
+  # (Tomcat-Zeit) -> diesen Befehl auslassen.
+
+  Get-ChildItem $env:ORDS_CONF -Recurse -File | Where-Object { $_.Name -match '\.bak$|\.old$|~$|\.orig$' } | Select-Object FullName
+  # Erwartet: keine Ausgabe. ORDS liest jede Datei unter der Config.
+  # Treffer -> in die Sicherung verschieben (Move-Item nach $env:BACKUP).
+
+  ---------------------------------------------------
+  7.5 ORDS aus Tomcat herausnehmen  (nur Lage T)
+  ---------------------------------------------------
+
+  # Nicht loeschen - VERSCHIEBEN in die Sicherung (Rueckweg). Immer ueber
+  # den ECHTEN Tomcat-Pfad (CATALINA_REAL), nie ueber den Link.
+
+  New-Item -ItemType Directory -Force -Path "$env:BACKUP\tomcat_webapps_ords"
+
+  Move-Item -Path "$env:CATALINA_REAL\webapps\ords.war" -Destination "$env:BACKUP\tomcat_webapps_ords\"
+  # Keine Ausgabe = gut. "von einem anderen Prozess verwendet" ->
+  # Tomcat9 laeuft noch, 7.1.
+
+  $EXPL = "$env:CATALINA_REAL\webapps\ords"
+
+  Get-Item $EXPL -ErrorAction SilentlyContinue | Format-List FullName, LinkType
+  # Erwartet: FullName C:\srv\tomcat-9.0.115\webapps\ords, LinkType LEER
+  # (echtes Verzeichnis). "Junction" / "SymbolicLink" -> STOP, melden.
+  # Keine Ausgabe -> naechsten Befehl auslassen.
+
+  Move-Item -Path $EXPL -Destination "$env:BACKUP\tomcat_webapps_ords\ords_expanded"
+
+  $WORKDIR = "$env:CATALINA_REAL\work\Catalina\localhost\ords"
+
+  Get-Item $WORKDIR -ErrorAction SilentlyContinue | Format-List FullName, LinkType
+  # Erwartet: Verzeichnis mit LinkType LEER, oder keine Ausgabe (dann
+  # naechsten Befehl auslassen).
+
+  Move-Item -Path $WORKDIR -Destination "$env:BACKUP\tomcat_webapps_ords\work_ords"
+
+  Get-ChildItem "$env:CATALINA_REAL\webapps" | Format-Table -AutoSize Mode, Name, Length
+  # Erwartet: KEIN ords.war und KEIN Ordner ords mehr. Was hier noch
+  # steht, entscheidet 7.9 (ROOT, docs, examples, manager, host-manager
+  # sind Tomcat-eigen; alles andere = eigene Anwendung).
+
+  Select-String -Path "$env:CATALINA_REAL\conf\Catalina\localhost\*.xml" -Pattern 'ords' -ErrorAction SilentlyContinue
+  # Erwartet: keine Ausgabe. Eine Datei ords.xml (Kontext-Datei) -> in
+  # die Sicherung verschieben wie oben, sonst deployt Tomcat ORDS weiter.
+
+  ---------------------------------------------------
+  7.6 ORDS-Link auf die neue Software
+  ---------------------------------------------------
+
+  # Lage B aus 1.3 (Lauf A: versionierte Ordner, kein Link): den Link
+  # jetzt NEU anlegen, nur den mklink-Befehl ausfuehren - der Dienst aus
+  # 6.4 braucht ihn.
+
+  Get-Item $env:ORDS_LNK -ErrorAction SilentlyContinue | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType Junction oder SymbolicLink, Target = ORDS_OLD.
+  # Keine Ausgabe -> Lage B: rmdir auslassen, nur mklink.
+  # LinkType LEER (echtes Verzeichnis) -> STOP, NICHT loeschen, melden.
+
+  cmd /c rmdir $env:ORDS_LNK
+  # Loescht NUR den Link, nicht das Ziel. Keine Ausgabe = gut.
+
+  cmd /c mklink /J $env:ORDS_LNK $env:ORDS_NEW
+  # Erwartet: "Junction created for C:\srv\ords <<===>> C:\srv\ords-26.3.2..."
+  # (deutsch: "Verbindung erstellt fuer ...")
+
+  Get-Item $env:ORDS_LNK | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType Junction, Target {C:\srv\ords-26.3.2.329.1616}
+
+  ---------------------------------------------------
+  7.7 Dienst ords starten und direkt pruefen
+  ---------------------------------------------------
+
+  Start-Service -Name $env:ORDS_SVC
+
+  Get-Service -Name $env:ORDS_SVC
+  # Erwartet: Running. Faellt nach Sekunden auf Stopped -> stderr-Log
+  # unten, BEKANNTE PROBLEME.
+
+  Start-Sleep -Seconds 30
+  # ORDS braucht standalone einige Sekunden bis zur ersten Antwort.
+
+  netstat -ano | findstr ":$env:ORDS_PORT"
+  # Erwartet GENAU so (nur 127.0.0.1, nicht 0.0.0.0 oder [::]):
+  #   TCP    127.0.0.1:8081    0.0.0.0:0    LISTENING    <PID>
+  # 0.0.0.0:8081 -> standalone.binds fehlt (7.4), STOP: Dienst stoppen,
+  # 7.4 wiederholen.
+
+  curl.exe -s -o NUL -w "%{http_code}" "http://127.0.0.1:$($env:ORDS_PORT)/ords/"
+  # Direkt an ORDS. Erwartet: 302 (Weiterleitung auf /ords/_/landing;
+  # unter Linux live). 000 -> ORDS noch nicht oben, 30 s, noch einmal.
+
+  curl.exe -s -o NUL -w "%{http_code}" "http://127.0.0.1:$($env:ORDS_PORT)/ords/_/landing"
+  # Erwartet: 200
+
+  Copy-Item "$env:ORDS_LOGS\ords_stderr.log" "$env:LOGDIR\03_07_ords_stderr.log"
+  # Erst kopieren, dann lesen: NSSM haelt die Datei offen.
+
+  Select-String -Path "$env:LOGDIR\03_07_ords_stderr.log" -Pattern 'version|SEVERE|ERROR|Exception|Picked up' | Select-Object -Last 15
+  # Erwartet u.a.: eine Zeile mit "26.3.2" und eine Zeile mit "Started"
+  # oder "Oracle REST Data Services initialized" (Text je Version
+  # verschieden), keine SEVERE / Exception.
+  # BEKANNT UND HARMLOS: "Picked up _JAVA_OPTIONS: ..." - jedes JDK
+  # meldet so die Variable aus 6.4.
+  # PRUEFEN: ob ORDS standalone nach stdout oder stderr schreibt, ist
+  # unter Windows nicht gesehen - bei leerer Datei ords_stdout.log lesen.
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'ords' } | Select-Object ProcessId, ExecutablePath
+  # Erwartet: EIN java.exe aus E:\Java\jdk-21\bin\ (oder E:\Java\
+  # jdk-21.0.13.1\bin\). ords.exe startet die JVM als eigenen Prozess
+  # (ORDS-Doku 26.3: "ORDS PID" und "JVM PID").
+
+  ---------------------------------------------------
+  7.8 nginx auf ORDS standalone umstellen
+  ---------------------------------------------------
+
+  Copy-Item $env:NGINX_CONF "$env:BACKUP\nginx.conf.vor_03"
+
+  Select-String -Path $env:NGINX_CONF -Pattern 'location\s+/ords|proxy_pass|proxy_set_header' | Tee-Object "$env:LOGDIR\03_07_nginx_vorher.txt"
+  # Erwartet (Lauf A, Muster):
+  #   location /ords ... {
+  #       proxy_pass http://localhost:8080/ords;
+  #       proxy_set_header ...
+  # Liegt der Block in einer eigenen Datei (include conf\...\ords.conf),
+  # dort aendern und NGINX_CONF fuer diesen Schritt auf diese Datei
+  # setzen.
+
+  notepad.exe $env:NGINX_CONF
+  # In Notepad: Strg+F  location /ords . Den GANZEN Block von
+  # "location /ords" bis zur passenden "}" durch diesen ersetzen
+  # (andere location-Bloecke, z.B. /i/, NICHT anfassen):
+
+location /ords/ {
+    proxy_pass         http://127.0.0.1:8081/ords/;
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Forwarded-For   $remote_addr;
+    proxy_set_header   X-Real-IP         $remote_addr;
+    proxy_set_header   X-Forwarded-Proto https;
+    proxy_set_header   X-Forwarded-Port  443;
+    proxy_set_header   X-Forwarded-Host  $host;
+    proxy_connect_timeout 60s;
+    proxy_read_timeout    300s;
+    proxy_send_timeout    300s;
+    proxy_buffer_size       128k;
+    proxy_buffers           4 256k;
+    proxy_busy_buffers_size 256k;
+}
+
+  # Strg+S, Notepad schliessen. Port 8081 = ORDS_PORT (anderer Port aus
+  # 6.1 -> hier eintragen). 127.0.0.1 statt localhost: localhost kann
+  # unter Windows zuerst ::1 ergeben, ORDS lauscht nur auf 127.0.0.1.
+  # X-Forwarded-For mit $remote_addr UEBERSCHREIBT den Wert des Clients
+  # (nicht $proxy_add_x_forwarded_for, das haengt an und laesst falsche
+  # Adressen durch; 12-APEX-Ords/README.md 5.7, ords_architecture.md 2).
+  # Werte aus dem alten Block, die hier fehlen (eigene Timeouts,
+  # client_max_body_size), in den neuen Block uebernehmen.
+
+  Set-Location C:\srv\nginx
+
+  .\nginx.exe -t
+  # Erwartet: "... syntax is ok" und "... test is successful"
+  # Fehler -> Copy-Item "$env:BACKUP\nginx.conf.vor_03" $env:NGINX_CONF,
+  # STOP.
+
+  Set-Location $env:WORK
+
+  Restart-Service -Name nginx
+  # "nginx.exe -s reload" geht nur unter dem Konto, unter dem nginx
+  # laeuft (nginx_windows.md 2) - darum der Dienst. Unterbrechung von
+  # Sekunden, auch fuer /forms und /reports.
+
+  Get-Service -Name nginx
+  # Erwartet: Running
+
+  curl.exe -k -s -o NUL -w "%{http_code}" "$env:ORDS_URL"
+  # Ueber nginx. Erwartet: 302 (wie in 1.4). 502 -> ORDS nicht auf
+  # 127.0.0.1:8081 (7.7) oder Tippfehler im proxy_pass.
+
+  curl.exe -k -s -o NUL -w "%{http_code}" "$($env:ORDS_URL)apex"
+  # Erwartet: 302 (Weiterleitung zur APEX-Anmeldung).
+
+  curl.exe -k -s "$($env:WEB_URL)/i/apex_version.js"
+  # Erwartet: var gApexVersion = "24.2.20";  (noch die alten Images,
+  # Lauf A) - nginx liefert /i/ unveraendert aus.
+
+  # Browser: <ORDS_URL>apex
+  #   - Anmeldeseite kommt (APEX noch 24.2 - das ist hier richtig),
+  #   - Anmeldung an einem Workspace klappt,
+  #   - eine echte Anwendung kurz aufrufen.
+  # Fehler -> STOP: BEKANNTE PROBLEME, sonst ROLLBACK "Wechsel auf
+  # standalone".
+
+  ---------------------------------------------------
+  7.9 Tomcat: laeuft noch etwas anderes darin?  (nur Lage T)
+  ---------------------------------------------------
+
+  $STD = "ROOT", "docs", "examples", "manager", "host-manager"
+
+  Get-ChildItem "$env:CATALINA_REAL\webapps" | Where-Object { $STD -notcontains $_.Name } | Select-Object Mode, Name, Length | Tee-Object "$env:LOGDIR\03_07_tomcat_eigene_apps.txt"
+  # ENTSCHEIDUNG:
+  #   keine Ausgabe  -> Tomcat hatte NUR ORDS. Tomcat9 bleibt gestoppt.
+  #                     Kochbuch 04 setzt ihn auf "Deaktiviert" und
+  #                     entfernt ihn nach der Abnahme (dort Anhang C).
+  #                     NICHT hier loeschen.
+  #   Zeilen         -> eigene Anwendungen des Kunden: Tomcat9 wieder
+  #                     starten (naechste Befehle) und diese Anwendungen
+  #                     pruefen. Tomcat-Update + OpenJDK: Kochbuch 04.
+
+  # Nur bei eigenen Anwendungen:
+  #   Start-Service -Name $env:TOMCAT_SVC
+  #   Get-Service -Name $env:TOMCAT_SVC          (Erwartet: Running)
+  #   Die Anwendungen mit ihrer eigenen URL testen. ORDS ist aus
+  #   Tomcat heraus (7.5) und startet dort NICHT mehr.
+
+  ---------------------------------------------------
+  7.10 Dienst ords automatisch starten
+  ---------------------------------------------------
+
+  & $env:NSSM set $env:ORDS_SVC Start SERVICE_AUTO_START
+
+  Get-Service -Name $env:ORDS_SVC | Format-List Name, Status, StartType
+  # Erwartet: Running, Automatic (startet nach einem Neustart wieder).
+
+  sc.exe qfailure $env:ORDS_SVC
+  # Zeigt die Wiederherstellung des Dienstes. NSSM selbst startet ORDS
+  # neu, wenn ords.exe endet (AppExit, nssm.cc). Nur zur Info.
+
+  # ORDS laeuft standalone. Weiter mit TEIL C. Das Tomcat-Thema (Update
+  # oder Stilllegen) NICHT hier, sondern in Kochbuch 04 - eine Aenderung
+  # nach der anderen, damit ein Fehler eindeutig zuzuordnen ist.
+
+=====================================================
+TEIL C - APEX 24.2 -> 26.2 -> 26.2.2
+=====================================================
+
+=====================================================
+SCHRITT 8: APEX auspacken, neues Images-Verzeichnis vorbereiten
+           (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  8.1 APEX 26.2 auspacken
+  ---------------------------------------------------
+
+  tar.exe -xf "$env:ZIPDIR\apex_26.2.zip" -C $env:STAGE
+
+  $LASTEXITCODE
+  # Erwartet: 0. 34000 Dateien, 1,2 GB - dauert einige Minuten.
+
+  Test-Path "$env:STAGE\apex\apexins.sql"
+  # Erwartet: True
+
+  Get-Content "$env:STAGE\apex\images\apex_version.txt"
+  # Erwartet: eine Zeile mit "26.2"
+
+  ---------------------------------------------------
+  8.2 Patch 40040466 auspacken
+  ---------------------------------------------------
+
+  tar.exe -xf "$env:ZIPDIR\$env:APEX_PATCH\p40040466_262_Generic.zip" -C $env:STAGE
+
+  $LASTEXITCODE
+  # Erwartet: 0
+
+  Get-ChildItem "$env:STAGE\$env:APEX_PATCH" | Format-Table -AutoSize Name, Length
+  # Erwartet: README.txt, catpatch.sql, catpatch_appcon.sql,
+  # catpatch_con.sql, images (und weitere .sql)
+
+  ---------------------------------------------------
+  8.3 Version des Patches lesen und merken
+  ---------------------------------------------------
+
+  Get-Content "$env:STAGE\$env:APEX_PATCH\images\apex_version.js"
+  # Erwartet: var gApexVersion = "26.2.2";  (mindestens 26.2.1)
+  # Kein "26.2." -> STOP, falsche ZIP.
+
+  $M = Select-String -Path "$env:STAGE\$env:APEX_PATCH\images\apex_version.js" -Pattern '[0-9]+\.[0-9]+\.[0-9]+'
+
+  $APEX_NEW_VER = $M.Matches[0].Value
+
+  "APEX_NEW_VER=$APEX_NEW_VER"
+  # Erwartet: APEX_NEW_VER=26.2.2
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:APEX_NEW_VER = '$APEX_NEW_VER'"
+
+  Add-Content -Path "$env:WORK\03_ords_env.ps1" -Value "`$env:APEX_IMG_NEW = 'C:\srv\apex\images_$APEX_NEW_VER'"
+
+  . "$env:WORK\03_ords_env.ps1"
+
+  Get-Content "$env:WORK\03_ords_env.ps1" -Tail 2
+  # Erwartet:
+  #   $env:APEX_NEW_VER = '26.2.2'
+  #   $env:APEX_IMG_NEW = 'C:\srv\apex\images_26.2.2'
+
+  ---------------------------------------------------
+  8.4 Neues Images-Verzeichnis: 26.2 komplett + Patch darueber
+  ---------------------------------------------------
+
+  Test-Path $env:APEX_IMG_NEW
+  # Erwartet: False (neues Verzeichnis, das alte bleibt unberuehrt).
+
+  robocopy "$env:STAGE\apex\images" $env:APEX_IMG_NEW /E /NFL /NDL /NP /R:1 /W:1
+  # Ca. 32800 Dateien, 560 MB. Erwartet in der Zusammenfassung:
+  #   Dateien : 32xxx  32xxx  0  0  0  0   (Spalte "Fehler" = 0)
+
+  $LASTEXITCODE
+  # Erwartet: 1 (= Dateien kopiert). 0-7 ist in Ordnung, 8 oder mehr
+  # -> Fehler, Ausgabe sichern, STOP.
+
+  robocopy "$env:STAGE\$env:APEX_PATCH\images" $env:APEX_IMG_NEW /E /IS /IT /NFL /NDL /NP /R:1 /W:1
+  # Patch-Images UEBER die 26.2-Images (README Schritt 7, dort xcopy).
+  # /IS /IT = auch gleich aussehende Dateien ueberschreiben.
+
+  $LASTEXITCODE
+  # Erwartet: 0-7.
+
+  Get-Content "$env:APEX_IMG_NEW\apex_version.js"
+  # Erwartet: var gApexVersion = "26.2.2";  (= APEX_NEW_VER)
+
+  icacls $env:APEX_IMG_NEW
+  # Erwartet: geerbte Rechte "(I)" wie C:\srv\apex\images (nginx liest).
+  # Die Images sind vorbereitet; ausgeliefert werden sie erst nach 12.3.
+
+
+=====================================================
+SCHRITT 9: Freigabe DBA, dann ORDS stoppen
+           (als DBA + Administrator, AB HIER APEX NICHT ERREICHBAR)
+=====================================================
+
+  ---------------------------------------------------
+  9.1 Restore Point / Backup  (als DBA, PFLICHT)
+  ---------------------------------------------------
+
+  # Der DBA legt VOR apexins.sql einen Rueckweg an - auf seiner Seite,
+  # als SYSDBA, Ausfuehrung und Syntax entscheidet er. Beispiel:
+  #
+  #   select log_mode, flashback_on from v$database;
+  #     -- ARCHIVELOG noetig fuer einen garantierten Restore Point
+  #   show parameter db_recovery_file_dest
+  #     -- FRA muss gesetzt sein und Platz haben
+  #   CREATE RESTORE POINT vor_apex_262 GUARANTEE FLASHBACK DATABASE;
+  #
+  # PDB statt Non-CDB (3.1): Restore Point auf PDB-Ebene geht in 19c nur
+  # mit Local Undo:
+  #   select property_value from database_properties
+  #    where property_name = 'LOCAL_UNDO_ENABLED';      -- TRUE noetig
+  # Sonst RMAN-Backup der PDB.
+  #
+  # Non-CDB (Lauf A): der Restore Point gilt fuer die GANZE Datenbank.
+  # Ein Flashback setzt auch die Anwendungsschemas zurueck - alles, was
+  # dort danach geschrieben wird, waere weg. Darum: waehrend TEIL C keine
+  # fachliche Arbeit auf dieser DB (Anwender informieren), Flashback nur
+  # kurz nach einem Fehlschlag.
+  # Der Restore Point liegt NACH dem ORDS-Upgrade (TEIL B): ein Flashback
+  # nimmt nur das APEX-Upgrade zurueck, ORDS_METADATA bleibt 26.3.x.
+  # Nach der Abnahme wieder loeschen (belegt Platz in der FRA) - Anhang C.
+  #
+  # STOP, bis der DBA "Restore Point / Backup ist da" bestaetigt.
+  # Name / Uhrzeit hier notieren: ______________________________
+
+  ---------------------------------------------------
+  9.2 Dienst ords stoppen (README Schritt 3: kein Zugriff auf APEX)
+  ---------------------------------------------------
+
+  Stop-Service -Name $env:ORDS_SVC
+
+  Get-Service -Name $env:ORDS_SVC
+  # Erwartet: Stopped
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'ords' } | Select-Object ProcessId, CommandLine
+  # Erwartet: keine Ausgabe (auch die JVM von ORDS ist beendet).
+  # PRUEFEN: ob NSSM beim Stoppen auch die JVM beendet (ords.exe startet
+  # sie als eigenen Prozess), ist unter Windows nicht gesehen. Noch ein
+  # java.exe -> BEKANNTE PROBLEME "java.exe bleibt nach dem Stoppen".
+
+  curl.exe -s -o NUL -w "%{http_code}" "http://127.0.0.1:$($env:ORDS_PORT)/ords/"
+  # Erwartet: 000 (keine Verbindung = ORDS ist aus).
+
+
+=====================================================
+SCHRITT 10: APEX-Release-Upgrade mit apexins.sql
+            (als Administrator, SQL*Plus als SYS, ORDS gestoppt)
+=====================================================
+
+  # Nur bei APEX 24.2 (oder anderem Release < 26.2) aus 3.3.
+  # APEX schon 26.2.0 -> weiter mit SCHRITT 11.
+
+  ---------------------------------------------------
+  10.1 Ins APEX-Verzeichnis, Umgebung pruefen
+  ---------------------------------------------------
+
+  Set-Location "$env:STAGE\apex"
+
+  "NLS_LANG=$env:NLS_LANG TNS_ADMIN=$env:TNS_ADMIN"
+  # Erwartet: American_America.AL32UTF8  <TNS_ADMIN aus 1.3>
+  # Leer -> SCHRITT 0.4 (sonst verbiegt ein WE8MSWIN1252-Wert der
+  # Forms-Umgebung die Sonderzeichen in APEX).
+
+  "@apexins.sql $env:APEX_TS $env:APEX_TS_FILES $env:APEX_TEMP $env:APEX_IMG_PREFIX"
+  # Erwartet: die Zeile aus 3.4, z.B.  @apexins.sql APEX APEX TEMP /i/
+  # Diese Zeile kopieren - sie kommt gleich in SQL*Plus.
+
+  ---------------------------------------------------
+  10.2 apexins.sql starten  (20-60 Minuten)
+  ---------------------------------------------------
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+  # Fragt "Enter password:" (versteckt) - der DBA tippt.
+
+  # --- in SQL*Plus eingeben ---
+
+      spool E:\oracle\patch\cspu_nov2026\stage\logs\03_10_vor_apexins.txt
+
+      show con_name
+      -- Erwartet: derselbe Name wie in 3.1, NICHT CDB$ROOT.
+
+      select version, status from dba_registry where comp_id = 'APEX';
+      -- Erwartet: 24.2.x  VALID
+
+      spool off
+      -- KEIN eigenes spool um apexins.sql: apexins startet selbst ein
+      -- spool (install<zeitstempel>.log in stage_web\apex) und beendet
+      -- damit jedes vorher gestartete. Das Install-Log wird danach nach
+      -- logs\ kopiert.
+
+      @apexins.sql APEX APEX TEMP /i/
+      -- Die kopierte Zeile aus 10.1 einfuegen (Werte aus 3.4!).
+      -- Laeuft 20-60 Minuten. Fenster NICHT schliessen, RDP-Sitzung
+      -- offen halten.
+      -- Erwartet am Ende z.B.:
+      --   Thank you for installing Oracle APEX 26.2.0
+      --   Oracle APEX is installed in the APEX_260200 schema.
+      -- SQL*Plus beendet sich danach ggf. von selbst.
+      -- ORA-/PLS-Fehler, die den Lauf abbrechen -> 10.4.
+
+  # --- Ende SQL*Plus ---
+
+  Get-ChildItem "$env:STAGE\apex" -Filter "install*.log" | Format-Table -AutoSize Name, Length, LastWriteTime
+
+  Copy-Item -Path "$env:STAGE\apex\install*.log" -Destination $env:LOGDIR
+
+  Select-String -Path "$env:LOGDIR\install*.log" -Pattern 'not ok|ORA-|PLS-|SP2-' | Select-Object -First 30
+  # Erwartet: keine oder nur wenige Zeilen. Einzelne ORA-00955 /
+  # ORA-01918 aus "drop if exists"-Teilen sind harmlos.
+  # "not ok ... Enabling Constraints and Triggers" + ORA-02298 -> 10.3
+  # (Lauf A).
+  # ORA-01653 / ORA-01688 / ORA-01652 (Tablespace voll) -> 10.4.
+  # Im Zweifel die Zeilen mitschicken.
+
+  ---------------------------------------------------
+  10.3 "not ok ... Enabling Constraints and Triggers" (ORA-02298)
+       (Lauf A, so geloest - nur wenn 10.2 diese Zeilen zeigt)
+  ---------------------------------------------------
+
+  # Bild im Install-Log (Lauf A, Phase 3), APEX trotzdem 26.2.0 VALID:
+  #   not ok 129 - Enabling Constraints and Triggers
+  #   ORA-02298: cannot validate (APEX_260200.IG_RPT_GRID_FK) ...
+  #   ORA-02298: cannot validate (APEX_260200.IG_RPT_COL_COLUMN_FK) ...
+  #   not ok 3 - 145 actions passed, 1 actions failed
+  # NICHT ignorieren: der fehlgeschlagene Befehl ist EIN "alter table ...
+  # enable all triggers enable constraint ..." - damit bleiben ALLE
+  # Constraints UND die Trigger WWV_FLOW_IG_REPORTS_T1 /
+  # WWV_FLOW_IG_REPORT_COLUMNS_T1 aus (gespeicherte Interactive-Grid-
+  # Berichte der Anwender).
+  # Ursache: Altlast aus 24.2 - gespeicherte IG-Berichte, deren Grid /
+  # Anwendung / Regionsspalte geloescht ist (in APEX_240200 genauso).
+  # Lauf A: 3 Berichte, 57 Spalten. ORDS bleibt aus, der Restore Point
+  # aus 9.1 steht.
+
+  Select-String -Path "$env:LOGDIR\install*.log" -Pattern 'enable all triggers' | Tee-Object "$env:LOGDIR\03_10_ig_enable_befehle.txt"
+  # Zeigt die "alter table ..."-Befehle, die in Schritt 5 unten 1:1
+  # wiederholt werden.
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      spool E:\oracle\patch\cspu_nov2026\stage\logs\03_10_ig_fk_analyse.txt
+
+      set linesize 200 pagesize 100
+      -- 1. Analyse: welche Constraints / Trigger sind aus?
+
+      select table_name, constraint_name, status
+        from dba_constraints
+        where owner = 'APEX_260200' and status = 'DISABLED'
+        order by 1, 2;
+
+      select table_name, trigger_name, status
+        from dba_triggers
+        where owner = 'APEX_260200'
+          and trigger_name in ('WWV_FLOW_IG_REPORTS_T1', 'WWV_FLOW_IG_REPORT_COLUMNS_T1');
+      -- Welche Spalte zeigt auf welche Tabelle (je FK aus dem Log)?
+
+      select c.constraint_name, c.table_name, cc.column_name,
+             r.table_name parent_table, rc.column_name parent_column
+        from dba_constraints c
+        join dba_cons_columns cc
+          on cc.owner = c.owner and cc.constraint_name = c.constraint_name
+        join dba_constraints r
+          on r.owner = c.r_owner and r.constraint_name = c.r_constraint_name
+        join dba_cons_columns rc
+          on rc.owner = r.owner and rc.constraint_name = r.constraint_name
+       where c.owner = 'APEX_260200'
+         and c.constraint_name in ('IG_RPT_GRID_FK', 'IG_RPT_COL_COLUMN_FK');
+
+      spool off
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  # PRUEFEN: die Schritte 2-4 hat Lauf A mit eigenen Abfragen gemacht,
+  # die genauen Befehle sind NICHT Teil dieser Vorlage. Mit den Spalten
+  # aus der letzten Abfrage geht es nach diesem Muster weiter (als SYS,
+  # mit uns oder dem DBA abgestimmt, <...> aus der Analyse):
+  #
+  #   2. Waisen zaehlen (neu UND alt APEX_240200 = Altlast-Beweis):
+  #        select count(*) from APEX_260200.<TABELLE> c
+  #         where c.<FK_SPALTE> is not null
+  #           and not exists (select 1 from APEX_260200.<ELTERN_TABELLE> p
+  #                            where p.<ELTERN_SPALTE> = c.<FK_SPALTE>);
+  #   3. Sicherung VOR dem Loeschen, z.B.
+  #        create table system.ihw_bak_ig_reports_<JJJJMMTT> as
+  #          select * from APEX_260200.<TABELLE> c where <Waisen-Bedingung>;
+  #        (ebenso system.ihw_bak_ig_rpt_cols_<JJJJMMTT> fuer die Spalten)
+  #   4. delete der verwaisten Berichte (Grid oder App fehlt) - Ansichten
+  #      haengen per CASCADE dran; DANACH delete der Spalten ohne Ansicht /
+  #      ohne Regionsspalte (der View-FK ist aus = kein CASCADE).
+  #      Gegenprobe = 0, dann commit.
+  #   5. Die "alter table ... enable all triggers enable constraint ..."
+  #      aus 03_10_ig_enable_befehle.txt 1:1 wiederholen.
+  #   6. Kontrolle: die beiden Abfragen aus 1. zeigen keine DISABLED-
+  #      Zeile mehr, beide Trigger ENABLED, dba_registry 26.2.0 VALID.
+  #   7. In 10.5: ungueltige Objekte in APEX_260200 (Lauf A: 18) ->
+  #      exec sys.utl_recomp.recomp_serial() -> 0.
+  # Die Sicherungstabellen bleiben bis zur Abnahme (Anhang C).
+
+  ---------------------------------------------------
+  10.4 Wenn apexins.sql mittendrin abbricht (z.B. Tablespace voll)
+  ---------------------------------------------------
+
+  # PRUEFEN: in Lauf A nicht passiert; Bild von einer anderen Installation
+  # am 2026-12-02. NICHT einfach neu starten. Erst feststellen, wie weit
+  # es kam:
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      select comp_id, version, status, schema from dba_registry where comp_id = 'APEX';
+
+      select username, created from dba_users where username like 'APEX_2%' order by 1;
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  # Fall A - Registry zeigt noch 24.2.x VALID APEX_240200: das alte APEX
+  #   ist unberuehrt, Anwendungen laufen weiter. Der DBA vergroessert den
+  #   Tablespace (die ORA-Zeile im install*.log nennt ihn). Das halbe neue
+  #   Schema entfernt apxremov.sql AUS stage_web\apex (26.2): es kennt nur
+  #   APEX_260200 und laesst die gemeinsamen Objekte fuer das alte Release
+  #   stehen (80-FMW-Architecture/apex_architecture.md 5b - Annahme aus den
+  #   Skripten, mit uns abstimmen). Niemals APEX_240200, FLOWS_FILES oder
+  #   APEX_PUBLIC_USER anfassen. Dann 10.2 neu.
+  # Fall B - Registry zeigt 26.2 / APEX_260200 oder Status UPGRADING /
+  #   INVALID / LOADING: nicht basteln -> Flashback auf den Restore Point
+  #   aus 9.1 (DBA), Tablespace vergroessern, 10.2 von vorn.
+  # Im Zweifel: STOP, Ausgabe + install*.log an uns.
+
+  ---------------------------------------------------
+  10.5 Ergebnis pruefen
+  ---------------------------------------------------
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      select comp_id, version, status, schema
+        from dba_registry
+        where comp_id = 'APEX';
+      -- Erwartet: APEX  26.2.0  VALID  APEX_260200
+      -- INVALID -> naechste Zeile (Neukompilierung), dann noch einmal.
+
+      select count(*) from dba_objects where owner = 'APEX_260200' and status = 'INVALID';
+      -- Lauf A: 18 (nach 10.3). Mehr als 0 -> naechste Zeile.
+
+      exec sys.utl_recomp.recomp_serial()
+      -- Dauert Minuten. Danach die Abfrage davor noch einmal: 0.
+
+      select apex_instance_admin.get_parameter('IMAGE_PREFIX') from dual;
+      -- Erwartet: /i/  (wie in 3.4, nginx liefert /i/ aus).
+      -- Anders (Tippfehler im apexins-Aufruf) -> ohne Neuinstallation:
+      --   begin apex_instance_admin.set_parameter('IMAGE_PREFIX', '/i/'); commit; end;
+      --   /
+      -- (12-APEX-Ords/README.md 6, Image-Praefix)
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  ---------------------------------------------------
+  10.6 Sprachen nachladen (nur wenn 3.5 eine Sprache gezeigt hat)
+  ---------------------------------------------------
+
+  Set-Location "$env:STAGE\apex\builder\de"
+  # Beispiel Deutsch (de). Andere Sprache -> builder\<code>.
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      spool E:\oracle\patch\cspu_nov2026\stage\logs\03_10_load_de.txt
+
+      alter session set current_schema = APEX_260200;
+
+      @load_de.sql
+      -- So laut Install Guide ("Installing Translated Versions"): als
+      -- SYS mit current_schema APEX_260200, NLS_LANG AL32UTF8 (aus 0.3).
+      -- Dauert einige Minuten.
+
+      spool off
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  Select-String -Path "$env:LOGDIR\03_10_load_de.txt" -Pattern 'ORA-|PLS-|SP2-' | Select-Object -First 20
+  # Erwartet: keine Ausgabe.
+  # Sichtbar wird Deutsch erst nach SCHRITT 12 (Images).
+
+  Set-Location "$env:STAGE\apex"
+
+
+=====================================================
+SCHRITT 11: Patch Set Bundle 40040466 (catpatch.sql)
+            (als Administrator, SQL*Plus als SYS, ORDS gestoppt)
+=====================================================
+
+  ---------------------------------------------------
+  11.1 Ins Patch-Verzeichnis
+  ---------------------------------------------------
+
+  Set-Location "$env:STAGE\$env:APEX_PATCH"
+
+  "NLS_LANG=$env:NLS_LANG"
+  # Erwartet: American_America.AL32UTF8   (README Schritt 5)
+
+  ---------------------------------------------------
+  11.2 catpatch.sql starten  (ca. 1-3 Minuten)
+  ---------------------------------------------------
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      show con_name
+      -- Erwartet: derselbe Name wie in 3.1.
+
+      select version, status from dba_registry where comp_id = 'APEX';
+      -- Erwartet: 26.2.0  VALID
+
+      @catpatch.sql
+      -- APEX in der PDB / Non-CDB = catpatch.sql (README Schritt 6).
+      -- catpatch_con.sql nur, wenn APEX im CDB$ROOT liegt.
+      -- Schreibt catpatch.log in dieses Verzeichnis.
+      -- Erwartet am Ende z.B.:
+      --   . Oracle APEX 26.2.%
+      --   . Patch Set Exception 40040466
+      -- BEKANNT UND HARMLOS: SQL*Plus endet danach von selbst, ggf. mit
+      --   "ORA-20001: Stop further processing. This error can be ignored."
+      -- "ORA-20001: You can only use this script to patch release 26.2.%"
+      --   -> APEX ist nicht 26.2 (SCHRITT 10 fehlt?), STOP.
+
+  # --- Ende SQL*Plus (beendet sich selbst) ---
+
+  Copy-Item -Path "$env:STAGE\$env:APEX_PATCH\catpatch.log" -Destination "$env:LOGDIR\03_11_catpatch.log"
+
+  Select-String -Path "$env:LOGDIR\03_11_catpatch.log" -Pattern 'ORA-|PLS-|SP2-'
+  # Erwartet: keine Zeile oder nur das harmlose "ORA-20001: Stop further
+  # processing". Andere Fehler -> STOP, Log sichern, melden.
+
+  ---------------------------------------------------
+  11.3 Ergebnis in der Datenbank
+  ---------------------------------------------------
+
+  Set-Location $env:LOGDIR
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      spool E:\oracle\patch\cspu_nov2026\stage\logs\03_11_db_nachher.txt
+
+      set linesize 200 pagesize 100
+
+      select comp_id, version, status, schema
+        from dba_registry
+        where comp_id = 'APEX';
+      -- Erwartet: APEX  26.2.2  VALID  APEX_260200   (= APEX_NEW_VER,
+      -- Lauf A)
+
+      select version_no from apex_release;
+      -- Erwartet: 26.2.2
+
+      select patch_version, installed_on
+        from apex_260200.apex_patches
+        where patch_number = 40040466
+        order by installed_on;
+      -- Erwartet: 2  <heute>   (letzte Ziffer von APEX_NEW_VER)
+
+      select version from ords_metadata.ords_version;
+      -- Erwartet: 26.3.2.r3291616
+
+      select owner, count(*)
+        from dba_objects
+        where status = 'INVALID'
+        group by owner
+        order by 1;
+      -- Erwartet: nicht mehr als in 3.2 (APEX_260200: 0).
+      -- Mehr -> exec sys.utl_recomp.recomp_serial()  und noch einmal.
+
+      select proxy, client
+        from proxy_users
+        where proxy = 'ORDS_PUBLIC_USER'
+        order by client;
+      -- Erwartet: mindestens dieselben Zeilen wie in 3.4. Eine Zeile
+      -- APEX_PUBLIC_ROUTER (neu in 26.2) kann dazukommen: auf unserem
+      -- Testhost war sie am 2026-10-23 nicht da und am 2026-12-08 da
+      -- (80-FMW-Architecture/apex_architecture.md 2a). Beides ist kein
+      -- Fehler; entscheidend ist die naechste Abfrage.
+
+      select parsing_schema, pattern, status
+        from ords_metadata.dba_ords_schemas
+        where parsing_schema = 'APEX_PUBLIC_ROUTER';
+      -- Erwartet: APEX_PUBLIC_ROUTER  r  ENABLED
+      -- PRUEFEN: in Lauf A nicht abgefragt. Keine Zeile = der Post-ORDS-
+      -- Schritt von APEX lief nicht, Friendly URLs (/ords/r/...) und der
+      -- App Builder gehen dann nicht -> BEKANNTE PROBLEME ("install repair").
+
+      select username, account_status
+        from dba_users
+        where username like 'APEX%' or username = 'ORDS_PUBLIC_USER'
+        order by 1;
+      -- Erwartet: ORDS_PUBLIC_USER OPEN, APEX_REST_PUBLIC_USER OPEN;
+      -- APEX_PUBLIC_USER darf in 26.2 ohne Kennwort sein (ORDS verbindet
+      -- per Proxy). APEX_LISTENER gibt es in 26.2 nicht mehr - steht er
+      -- noch OPEN da (Lauf A), ist er ein Rest alter Releases (Anhang C).
+      -- EXPIRED / LOCKED bei ORDS_PUBLIC_USER -> STOP, DBA.
+
+      spool off
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+
+=====================================================
+SCHRITT 12: Images umschalten, ORDS starten, APEX testen
+            (als Administrator)
+=====================================================
+
+  ---------------------------------------------------
+  12.1 Ist images noch das alte, echte Verzeichnis?
+  ---------------------------------------------------
+
+  Get-Item $env:APEX_IMG | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType LEER (echtes Verzeichnis, wie in 1.4).
+  # Schon "Junction" (zweiter Versuch oder Junction schon vor dem
+  #   Termin) -> 12.2 auslassen, in 12.3 erst
+  #   cmd /c rmdir "$env:APEX_IMG"   (loescht NUR die Junction).
+
+  $OLDIMG = (Get-Content "$env:APEX_IMG\apex_version.js" | Select-String '[0-9]+\.[0-9]+\.[0-9]+').Matches[0].Value
+
+  "alte Images: $OLDIMG"
+  # Erwartet: alte Images: 24.2.20   (Lauf A)
+
+  ---------------------------------------------------
+  12.2 Altes Verzeichnis umbenennen
+  ---------------------------------------------------
+
+  Rename-Item -Path $env:APEX_IMG -NewName "images_$OLDIMG"
+  # "wird von einem anderen Prozess verwendet" -> nginx haelt Dateien:
+  #   Stop-Service -Name nginx , Rename-Item noch einmal,
+  #   nach 12.3:  Start-Service -Name nginx
+
+  Get-ChildItem $env:APEX_WEB | Format-Table -AutoSize Mode, Name, LastWriteTime
+  # Erwartet: images_24.2.20, images_26.2.2 (+ evtl. aeltere Kopien)
+  # - KEIN "images" mehr (/i/ liefert jetzt 404, bis 12.3 fertig ist).
+
+  ---------------------------------------------------
+  12.3 Junction images -> images_<APEX_NEW_VER>
+  ---------------------------------------------------
+
+  cmd /c mklink /J "$env:APEX_IMG" "$env:APEX_IMG_NEW"
+  # Erwartet: "Junction created for C:\srv\apex\images <<===>>
+  #            C:\srv\apex\images_26.2.2"  (deutsch: "Verbindung erstellt")
+
+  Get-Item $env:APEX_IMG | Format-List FullName, LinkType, Target
+  # Erwartet: LinkType Junction, Target {C:\srv\apex\images_26.2.2}
+
+  Get-Content "$env:APEX_IMG\apex_version.js"
+  # Erwartet: var gApexVersion = "26.2.2";
+  # nginx.conf bleibt unveraendert (alias C:/srv/apex/images/).
+
+  Get-Service -Name nginx
+  # Erwartet: Running (in 12.2 gestoppt? -> Start-Service -Name nginx)
+
+  ---------------------------------------------------
+  12.4 Dienst ords starten und testen
+  ---------------------------------------------------
+
+  Start-Service -Name $env:ORDS_SVC
+
+  Get-Service -Name $env:ORDS_SVC
+  # Erwartet: Running. Dann ca. 30 Sekunden warten.
+
+  curl.exe -s -o NUL -w "%{http_code}" "http://127.0.0.1:$($env:ORDS_PORT)/ords/"
+  # Direkt an ORDS. Erwartet: 302
+
+  curl.exe -k -s "$($env:WEB_URL)/i/apex_version.js"
+  # Ueber nginx. Erwartet: var gApexVersion = "26.2.2";
+
+  curl.exe -k -s -o NUL -w "%{http_code}" "$($env:ORDS_URL)apex"
+  # Erwartet: 302
+
+  # Browser (Cache leeren bzw. Strg+F5):
+  #   - <ORDS_URL>apex -> Anmeldung am Workspace
+  #   - unten rechts die Build-Nummer: 26.2.2 (README V.I)
+  #   - Sprach-Links: "Deutsch" wieder da (aus 10.6), ein Klick zeigt
+  #     die Anmeldeseite auf Deutsch
+  #   - Hilfe (?) -> "About": Version 26.2.2, "Patch Version" und
+  #     "Last Patch Time" = heute (README V.II)
+  #   - eine echte Anwendung, Seite mit Bericht / Interactive Grid (keine
+  #     kaputten Icons, keine JavaScript-Fehler in F12 -> Konsole). Nach
+  #     10.3 besonders gespeicherte IG-Berichte ansehen.
+  #   - Workspace INTERNAL -> Instanz verwalten -> Anmeldung klappt
+
+  Get-Service -Name $env:ORDS_SVC | Format-List Name, Status, StartType
+  # Erwartet: Running, Automatic (startet nach einem Neustart wieder).
+
+  netstat -ano | findstr ":$env:ORDS_PORT"
+  # Erwartet: nur  TCP  127.0.0.1:8081  0.0.0.0:0  LISTENING  <PID>
+
+
+=====================================================
+TEIL D - ABSCHLUSS
+=====================================================
+
+=====================================================
+SCHRITT 13: Endstand festhalten, Nachsammlung
+            (als Administrator, System laeuft)
+=====================================================
+
+  ---------------------------------------------------
+  13.1 Versionen auf einen Blick
+  ---------------------------------------------------
+
+  & "$env:ORDS_NEW\bin\ords.exe" --config $env:ORDS_CONF --version | Tee-Object "$env:LOGDIR\03_13_ords_version_nachher.txt"
+  # Erwartet: Oracle REST Data Services 26.3.2.r3291616
+
+  Get-Content "$env:APEX_IMG\apex_version.js" | Tee-Object "$env:LOGDIR\03_13_images_nachher.txt"
+  # Erwartet: var gApexVersion = "26.2.2";
+
+  Get-Service -Name $env:ORDS_SVC, $env:TOMCAT_SVC, nginx -ErrorAction SilentlyContinue | Format-Table -AutoSize Name, Status, StartType | Tee-Object "$env:LOGDIR\03_13_dienste_nachher.txt"
+  # Erwartet: ords Running Automatic, nginx Running Automatic,
+  # Tomcat9: Running nur bei eigenen Anwendungen (7.9), sonst Stopped.
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe'" | Where-Object { $_.CommandLine -match 'ords' } | Select-Object ExecutablePath | Tee-Object "$env:LOGDIR\03_13_ords_java.txt"
+  # Erwartet: E:\Java\jdk-21\bin\java.exe (oder das Ziel des Links).
+
+  Get-ChildItem $env:LOGDIR -Filter '03_*' | Format-Table -AutoSize Name, Length, LastWriteTime
+  # Erwartet u.a.: 03_01_*, 03_02_sha256.txt, 03_03_db_vorher.txt,
+  # 03_11_catpatch.log, 03_11_db_nachher.txt, 03_13_*; daneben ords_*.log
+  # und install*.log.
+
+  ---------------------------------------------------
+  13.2 Nachsammlung mit collect_ords_apex.ps1
+  ---------------------------------------------------
+
+  New-Item -ItemType Directory -Force -Path "$env:LOGDIR\03_collect"
+
+  & "$env:TOOLS\collect_ords_apex.ps1" -OutBase "$env:LOGDIR\03_collect"
+  # Fragt eine Passphrase (versteckt) - GETRENNT mitteilen. Erwartet:
+  #   1/7 Discovery ... 7/7 Logs (last 7 days)
+  #   Archive : ...\logs\03_collect\ords_collect_<host>_<zeit>.zip.enc
+  # PRUEFEN: ob die Nachsammlung den Dienst ords (NSSM, standalone)
+  # unter Windows als Instanz erkennt, ist nicht gesehen. Nennt sie die
+  # neue Software "not used by any instance" -> melden. Die alte Software
+  # in C:\srv\ords-<alt> ist "not used" - das ist richtig.
+
+  Get-ChildItem "$env:LOGDIR\03_collect" | Format-Table -AutoSize Name, Length
+  # Das .zip.enc und .sha256 uebergeben (sicherer Upload).
+
+  # Weiter: Kochbuch 04. Hatte Tomcat eigene Anwendungen (7.9): Update
+  # auf 9.0.124 + OpenJDK 21. Hatte er nur ORDS: Tomcat stilllegen
+  # (Dienst deaktivieren, nach der Abnahme entfernen). ORDS selbst ist in
+  # Kochbuch 04 nicht mehr Thema.
+
+
+
+
+==========================================================================
+ANHANG C: Aufraeumen  (erst NACH der Abnahme, nach Absprache)
+==========================================================================
+
+  PRUEFEN: in Lauf A noch nicht gelaufen (wartet auf die Abnahme mit
+  einer echten Anwendung). Erst nach einigen Tagen ohne Probleme. Jeden
+  Pfad VORHER anzeigen und auf LinkType pruefen - Remove-Item -Recurse
+  nie auf einen Link. Tomcat (Update oder Entfernen) raeumt Kochbuch 04
+  auf. Tomcat auf 127.0.0.1 (frueher Anhang A hier) steht jetzt nur
+  noch in Kochbuch 04, Anhang A - ORDS laeuft nicht mehr in Tomcat.
+  ---------------------------------------------------
+  C.1 Dateien (als Administrator)
+  ---------------------------------------------------
+
+  Get-Item $env:ORDS_OLD | Format-List FullName, LinkType
+  # Erwartet: LinkType LEER. Erst loeschen, wenn niemand mehr zurueck
+  # will (ROLLBACK ORDS-Software):
+
+  # Remove-Item -Path $env:ORDS_OLD -Recurse -Force
+
+  Get-ChildItem "$env:BACKUP\tomcat_webapps_ords" | Format-Table -AutoSize Name, Length
+  # ords.war, ords_expanded, work_ords aus 7.5 = Rueckweg "Wechsel auf
+  # standalone". Erst nach der Abnahme loeschen:
+
+  # Remove-Item -Path "$env:BACKUP\tomcat_webapps_ords" -Recurse -Force
+
+  Get-ChildItem $env:APEX_WEB | Format-Table -AutoSize Name, LinkType, Target
+  # Erwartet: images = Junction auf images_26.2.2, die anderen LinkType
+  # LEER. images_<alt> ist der Rueckweg der Images - erst nach der
+  # Abnahme. Aeltere Kopien (Lauf A: images_191, old_images) werden von
+  # keiner Route mehr ausgeliefert:
+
+  # Remove-Item -Path C:\srv\apex\images_<alt> -Recurse -Force
+
+  # Remove-Item -Path $env:STAGE\apex -Recurse -Force
+
+  # Remove-Item -Path "$env:STAGE\$env:APEX_PATCH" -Recurse -Force
+
+  # Remove-Item -Path "$env:STAGE\jdk21" -Recurse -Force
+
+  # (ausgepackte ZIPs, 1,7 GB; zip_web\ und logs\ bleiben als Nachweis)
+  # $env:BACKUP enthaelt den ORDS-Wallet: nach der Abnahme loeschen oder
+  # so lassen (nur Administratoren + SYSTEM).
+  # Ein frueheres Oracle JDK 21 unter E:\Java (5.1, alter Link-Ziel)
+  # erst loeschen, wenn nichts mehr darauf zeigt (Pruefung wie Kochbuch
+  # 04, Anhang B.2).
+
+  ---------------------------------------------------
+  C.2 Datenbank (als DBA, als SYS)
+  ---------------------------------------------------
+
+  # - Restore Point aus 9.1 loeschen:
+  #     DROP RESTORE POINT vor_apex_262;
+  # - Sicherungstabellen aus 10.3 (nur wenn angelegt):
+  #     drop table system.ihw_bak_ig_reports_<JJJJMMTT> purge;
+  #     drop table system.ihw_bak_ig_rpt_cols_<JJJJMMTT> purge;
+  # - APEX_LISTENER (gibt es in 26.2 nicht mehr; Lauf A: noch OPEN):
+  #     select username, machine, program from v$session
+  #      where username = 'APEX_LISTENER';
+  #     -- keine Zeile, dann:
+  #     alter user APEX_LISTENER account lock;
+  # - Altes APEX-Schema APEX_240200 erst, wenn dba_registry 26.2.x
+  #   VALID zeigt. NICHT apxremov.sql der alten Version - es findet kein
+  #   aelteres Schema und loescht dann auch die gemeinsamen Objekte
+  #   (FLOWS_FILES, APEX_PUBLIC_USER ...), die 26.2 braucht
+  #   (80-FMW-Architecture/apex_architecture.md 5b). Stattdessen laut
+  #   Install Guide "Removing Prior Oracle APEX Installations":
+  #     drop user APEX_240200 cascade;
+  #     drop package sys.wwv_dbms_sql_apex_240200;
+  #     drop package sys.wwv_util_apex_240200;
+  # - Lauf A: auch APEX_190100 (APEX 19.1) lag noch im Tablespace. Gleiches
+  #   Muster mit *_190100, vorher: dba_registry zeigt NICHT APEX_190100.
+  # Rueckweg nach einem drop user: nur Restore der Datenbank - darum
+  # vorher ein frisches Backup (DBA).
+
+
+==========================================================================
+ROLLBACK
+==========================================================================
+
+  Was                       Wie
+  ------------------------  ----------------------------------------------
+  Oracle JDK 21 (5.4)       cmd /c rmdir E:\Java\jdk-21
+                            cmd /c mklink /D E:\Java\jdk-21 <altes JDK 21>
+                            (nur wenn 5.1 einen alten Link zeigte; das
+                            neue Verzeichnis darf liegen bleiben)
+                            Danach Dienst ords neu starten.
+
+  Wechsel auf standalone    nur solange SCHRITT 7.2 NICHT gelaufen ist
+  (Lage T, vor 7.2)         (Schema noch alt): ORDS in Tomcat lief noch
+                            nicht weg - Start-Service -Name Tomcat9.
+
+  Wechsel auf standalone    Schema ist 26.3.2. Rueckweg = neue ords.war in
+  (Lage T, nach 7.2)        Tomcat statt standalone:
+                            Stop-Service -Name ords
+                            & $env:NSSM set ords Start SERVICE_DISABLED
+                            Copy-Item "$env:ORDS_NEW\ords.war"
+                              "$env:CATALINA_REAL\webapps\ords.war"
+                            (die NEUE war passt zum Schema; die alte aus
+                            tomcat_webapps_ords nur mit DB-Rueckweg)
+                            Copy-Item "$env:BACKUP\nginx.conf.vor_03"
+                              $env:NGINX_CONF
+                            C:\srv\nginx\nginx.exe -t
+                            Restart-Service -Name nginx
+                            Start-Service -Name Tomcat9
+                            Pruefen: curl.exe -s -o NUL -w "%{http_code}"
+                              http://localhost:8080/ords/   (302)
+                            PRUEFEN: lief nirgends. Die standalone.*-
+                            Schluessel in der Config stoeren Tomcat
+                            nicht (Annahme).
+
+  Dienst ords entfernen     Stop-Service -Name ords
+  (nur zusammen mit dem     & $env:NSSM remove ords confirm
+  Rueckweg darueber)        (entfernt NUR den Dienst; Software, Config
+                            und Logs bleiben)
+
+  nginx (7.8)               Copy-Item "$env:BACKUP\nginx.conf.vor_03"
+                              $env:NGINX_CONF
+                            C:\srv\nginx\nginx.exe -t
+                            Restart-Service -Name nginx
+
+  ORDS-Software             Stop-Service -Name ords
+  (nur vor 7.2 sinnvoll)    cmd /c rmdir $env:ORDS_LNK
+                            cmd /c mklink /J $env:ORDS_LNK $env:ORDS_OLD
+                            Start-Service -Name ords
+                            Nach 7.2 passt der alte ORDS nicht sicher zum
+                            Schema 26.3.2 - Rueckweg nur mit Backup /
+                            Restore Point der DB (DBA). Besser: Fehler mit
+                            der NEUEN Software beheben.
+
+  ORDS-Config               Stop-Service -Name ords (bzw. Tomcat9)
+                            Get-Item $env:ORDS_CONF (LinkType leer?)
+                            Remove-Item $env:ORDS_CONF -Recurse -Force
+                            Copy-Item "$env:BACKUP\ords_config_vorher"
+                              $env:ORDS_CONF -Recurse
+                            icacls C:\srv /restore
+                              "$env:BACKUP\ords_config_acl.txt"
+                            (nimmt auch die standalone.*-Werte aus 7.4
+                            zurueck)
+
+  APEX-Images (/i/)         cmd /c rmdir "$env:APEX_IMG"
+                            (loescht NUR die Junction)
+                            Rename-Item C:\srv\apex\images_<alt> images
+                            -> nur zusammen mit dem DB-Rueckweg sinnvoll
+
+  APEX in der Datenbank     apexins.sql und das Patch Set Bundle lassen
+  (nach SCHRITT 10/11)      sich NICHT deinstallieren. Rueckweg = Flashback
+                            auf den Restore Point aus 9.1 / RMAN-Restore
+                            (als DBA) + Images zurueck (oben).
+
+  Tomcat-Version, JDK des   nicht in diesem Kochbuch -> Kochbuch 04
+  Tomcat-Dienstes
+
+
+==========================================================================
+BEKANNTE PROBLEME
+==========================================================================
+
+  Problem : Dienst ords startet und steht nach Sekunden wieder auf
+            Stopped (bzw. NSSM startet ihn immer wieder neu).
+  Ursache : ords.exe findet kein Java (JAVA_HOME in AppEnvironmentExtra
+            falsch, Link E:\Java\jdk-21 fehlt), das Dienstkonto darf
+            Software, JDK, Config oder TNS_ADMIN nicht lesen, oder der
+            Port ist belegt.
+  Loesung : ords_stderr.log / ords_stdout.log in $env:ORDS_LOGS (erst
+            kopieren, dann lesen), Get-ItemProperty auf
+            HKLM:\SYSTEM\CurrentControlSet\Services\ords\Parameters,
+            Rechte wie in 6.5. Zum Test ORDS im Fenster starten (als
+            Administrator, Strg+C beendet):
+            & "$env:ORDS_LNK\bin\ords.exe" --config $env:ORDS_CONF serve
+
+  Problem : netstat zeigt 0.0.0.0:8081 statt 127.0.0.1:8081.
+  Ursache : standalone.binds fehlt oder es wurde der alte Schluessel
+            standalone.http.host gesetzt (config set nimmt ihn ohne
+            Fehler an, Jetty ignoriert ihn).
+  Loesung : Dienst stoppen, SCHRITT 7.4 (mit config info), starten.
+
+  Problem : nginx meldet 502 fuer /ords/.
+  Ursache : ORDS laeuft nicht oder nicht auf 127.0.0.1:<ORDS_PORT>, oder
+            proxy_pass zeigt noch auf Tomcat (localhost:8080) oder auf
+            localhost (kann ::1 ergeben).
+  Loesung : 7.7 (netstat, curl direkt), proxy_pass in nginx.conf (7.8),
+            C:\srv\nginx\logs\error.log.
+
+  Problem : REST-Katalog, OpenAPI oder Weiterleitungen zeigen
+            "http://..." statt "https://...".
+  Ursache : security.httpsHeaderCheck fehlt oder nginx setzt
+            X-Forwarded-Proto nicht.
+  Loesung : 7.4 (security.httpsHeaderCheck) und 7.8 (proxy_set_header
+            X-Forwarded-Proto https), Dienst neu starten.
+
+  Problem : Nach Stop-Service ords laeuft noch ein java.exe mit "ords" in
+            der Befehlszeile, Port 8081 bleibt belegt.
+  Ursache : ords.exe startet die JVM als eigenen Prozess (ORDS-Doku 26.3:
+            ORDS-PID und JVM-PID). Ob NSSM den ganzen Prozessbaum
+            beendet, ist unter Windows nicht gesehen (PRUEFEN).
+  Loesung : Prozess beenden, wie die ORDS-Doku es fuer Windows nennt:
+            Stop-Process -Id <PID> -Force
+            Dann melden (Einstellung AppKillProcessTree von NSSM pruefen).
+
+  Problem : Dienst ords startet, ORDS meldet "Unable to read
+            configuration" / "Access denied" fuer die ORDS-Config.
+  Ursache : eine Datei der Config hat keine Leserechte fuer das
+            Dienstkonto (LocalService) - z.B. neu angelegt ohne geerbte
+            Rechte.
+  Loesung : SCHRITT 7.3 (Compare-Object), betroffene Datei
+            icacls <datei> /reset, oder Rechte aus der Sicherung:
+            icacls C:\srv /restore "$env:BACKUP\ords_config_acl.txt"
+
+  Problem : ORDS-Config-Pfade mit Backslash werden falsch gelesen.
+  Ursache : in den XML-Dateien stehen Windows-Pfade - dort richtig; in
+            properties-Dateien waere "\" ein Escape-Zeichen.
+  Loesung : Config NICHT von Hand aendern, nur mit
+            ords.exe --config <config> config set ...
+
+  Problem : Tomcat deployt ORDS nach dem Wechsel noch einmal.
+  Ursache : eine Kontext-Datei conf\Catalina\localhost\ords.xml oder ein
+            zweites ords.war ist stehen geblieben.
+  Loesung : 7.5 vollstaendig (auch der letzte Select-String), Tomcat9
+            neu starten.
+
+  Problem : SCHRITT 7.2 fragt nach Tablespace, Proxy-User oder Features.
+  Ursache : ORDS findet keine bestehende Installation (falsche Config oder
+            falscher Pool).
+  Loesung : Strg+C, NICHTS installieren. --config und Pool pruefen (1.3).
+
+  Problem : Add-Content haengt an die letzte Zeile von 03_ords_env.ps1 an,
+            beim Laden ein Parserfehler.
+  Ursache : Notepad hat die letzte Zeile ohne Zeilenumbruch gespeichert
+            (Lauf A).
+  Loesung : notepad.exe "$env:WORK\03_ords_env.ps1", die zusammengeklebte
+            Zeile trennen, speichern, 0.4. Darum schreiben 1.1 und 5.4
+            zuerst eine leere Zeile.
+
+  Problem : ORA-01017 in SCHRITT 3, 7, 10 oder 11.
+  Ursache : falsches SYS-Kennwort, oder SYS darf sich nicht remote
+            anmelden (Passwortdatei / REMOTE_LOGIN_PASSWORDFILE).
+  Loesung : mit dem DBA klaeren; Test:
+            & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  Problem : ORA-12154 "could not resolve the connect identifier".
+  Ursache : TNS_ADMIN fehlt im Fenster oder der Alias steht nicht in
+            $env:TNS_ADMIN\tnsnames.ora; im Dienst: LocalService darf
+            TNS_ADMIN nicht lesen (6.5).
+  Loesung : SCHRITT 0.4, dann 3.1 (Select-String auf tnsnames.ora); im
+            Dienst Rechte wie in 6.5.
+
+  Problem : SQL*Plus meldet SP2-0667 "Message file sp1<lang>.msb not
+            found".
+  Ursache : ORACLE_HOME fehlt bzw. zeigt auf ein anderes Home.
+  Loesung : SCHRITT 0.4 ($env:ORACLE_HOME = FMW-Home), sonst SQLcl.
+
+  Problem : "curl" liefert eine PowerShell-Fehlermeldung (Invoke-
+            WebRequest, "-s" unbekannt).
+  Ursache : in PowerShell 5.1 ist curl ein Alias fuer Invoke-WebRequest.
+  Loesung : immer curl.exe schreiben.
+
+  Problem : apexins.sql meldet "not ok ... Enabling Constraints and
+            Triggers" mit ORA-02298 (IG_RPT_GRID_FK, IG_RPT_COL_COLUMN_FK),
+            APEX steht trotzdem 26.2.0 VALID.
+  Ursache : verwaiste gespeicherte Interactive-Grid-Berichte aus dem alten
+            Release (Lauf A: 3 Berichte, 57 Spalten).
+  Loesung : SCHRITT 10.3 - nicht ignorieren, sonst bleiben Constraints
+            und Trigger der IG-Tabellen aus.
+
+  Problem : nach apexins.sql viele ungueltige Objekte / APEX INVALID.
+  Ursache : Abhaengigkeiten werden erst beim Neukompilieren aufgeloest.
+  Loesung : exec sys.utl_recomp.recomp_serial()  als SYS (SCHRITT 10.5),
+            dann dba_registry noch einmal. Bleibt INVALID -> STOP, Log
+            install*.log an uns.
+
+  Problem : APEX-Seiten ohne Icons / mit JavaScript-Fehlern, Build zeigt
+            alte Version.
+  Ursache : Browser-Cache, oder /i/ zeigt nicht auf images_26.2.2, oder
+            IMAGE_PREFIX passt nicht zur nginx-Route.
+  Loesung : Strg+F5; SCHRITT 12.3 (Get-Item auf die Junction),
+            curl.exe -k -s "$($env:WEB_URL)/i/apex_version.js", 10.5
+            (IMAGE_PREFIX).
+
+  Problem : APEX-Login liefert 404 / 503, der App Builder startet nicht,
+            oder das ORDS-Log meldet "not authorized to proxy".
+  Ursache : Proxy-Rechte von ORDS_PUBLIC_USER oder die REST-Definition von
+            APEX_PUBLIC_ROUTER fehlen (11.3).
+  Loesung : Dienst ords stoppen und die ORDS-Installation in der DB
+            reparieren lassen (Befehl in ORDS 26.3 vorhanden, in Lauf A
+            nicht gebraucht):
+            & "$env:ORDS_NEW\bin\ords.exe" --config $env:ORDS_CONF install repair --admin-user "SYS AS SYSDBA"
+            danach 11.3 und Dienst ords starten.
+
+  Problem : Die naechste ORDS-Version (26.4) laeuft nicht mehr in
+            Tomcat 9.
+  Ursache : ORDS 26.4 unterstuetzt nur noch Tomcat 10 / WebLogic 15
+            (Release Notes 26.1.0, zitiert in ords_architecture.md 1).
+  Loesung : betrifft dieses Kochbuch nicht mehr - ORDS laeuft
+            standalone. Naechster Schritt fuer ORDS: Java LTS 25.
