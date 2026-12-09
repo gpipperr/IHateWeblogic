@@ -467,6 +467,20 @@ WebLogic-deployed ORDS at a customer; verify
   4. result: default `true` or `false` in `fmw_prod.conf.template` / the interview, note in
      `12-APEX-Ords/README.md` §5.7 and `nginx_as_secure_proxy.md` §3; way back: switch `false` +
      `05-setup-nginx.sh --apply` (backup `.ords_1.conf.bak_<ts>`).
+- [ ] **Open points of the 12-APEX-Ords review** (2026-12-09, commit `3297e31`; dry runs of
+  `01-` … `06-` on the test host: 0 WARN, 0 FAIL, read-back of the risky ORDS settings 8 x OK):
+  - the new `--apply` paths never ran: `02-` (pair check, `not ok` / DISABLED / INVALID after
+    `apexins`, language pack errors), `03-` (APEXlang vs. ORDS compiler, `apex_version.js` vs.
+    patch level, sign-in page 200), `06-` (loopback + read-back after the upgrade) - with the
+    next APEX patch set / ORDS release; `06- --rollback` and the failed `--db-only` branch also
+    never ran;
+  - SQL that finds orphaned Interactive Grid report rows before an upgrade (cause of ORA-02298
+    at the customer, registry stays VALID with disabled constraints) - into `02-` as a pre-check;
+  - does APEX 26.2 lock `APEX_PUBLIC_USER` (test host: OPEN)? Then `01-` / README §5.3;
+  - must the language packs be reloaded after `catpatch.sql`? (`03-` today: no reload);
+  - `SESSIONS_PER_USER` of the profile `APEX_USER` vs. the pool size of `APEX_PUBLIC_ROUTER`;
+  - test host clean-up when the Nginx split is accepted: `/etc/nginx/conf.d/oracle-wls.conf.bak_20261209_175858`
+    and `/etc/nginx/oracle-wls.d/.ords_1.conf.bak_20261209_175917` (root).
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace
   schema profile / tablespace, public REST modules, feature drift – see the
