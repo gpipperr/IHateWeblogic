@@ -226,7 +226,7 @@ Read on 2026-12-09 unless another date is given.
 
 - [80-FMW-Architecture/nginx_windows.md](../../../80-FMW-Architecture/nginx_windows.md): layout, NSSM, registry values, log rotation, account trap, the task block
 - [80-FMW-Architecture/nginx_architecture.md](../../../80-FMW-Architecture/nginx_architecture.md): §4 update steps and minimum versions, §5.1 advisories, §5.2 template (admin paths, `server_tokens`), §5.3 Windows extras
-- [70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1](../../tools/powershell/rotate_logs_nginx.ps1), version 2026-12-07.1: parameters `-NginxDir`, `-LogDir`, `-RetentionDays`, `-Service`, `-NginxExe`, `-Apply`, `-Version`; exit codes 0 / 1 / 2
+- [70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1), version 2026-12-07.1: parameters `-NginxDir`, `-LogDir`, `-RetentionDays`, `-Service`, `-NginxExe`, `-Apply`, `-Version`; exit codes 0 / 1 / 2
 - [70-Customer-Projects/cookbook-Skill.md](../../cookbook-Skill.md): layout of the German cookbook
 - Run A: cookbook step "nginx check, update only if older than 1.30.8" (2026-12-03) and the notes of the run (2026-12-02 / 2026-12-03), local customer data, not in the repository
 - Run B: cookbook 02 of the test host and of the production host (2026-12-07 / 2026-12-08) and the three log files of the first step (2026-12-08), local customer data, not in the repository

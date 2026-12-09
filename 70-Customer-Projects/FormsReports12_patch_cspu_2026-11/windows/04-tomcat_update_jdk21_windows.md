@@ -301,7 +301,7 @@ Read on 2026-12-09:
   section 1 (Tomcat 9 and ORDS 26.4).
 - [../linux/README.md](../linux/README.md) (no Tomcat content, checked).
 - [70-Customer-Projects/cookbook-Skill.md](../../cookbook-Skill.md) and
-  [80-FMW-Architecture/documentation_style.md](../../../80-FMW-Architecture/documentation_style.md).
+  [80-FMW-Architecture/documentation_style.md](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/documentation_style.md).
 - Adoptium API, `https://api.adoptium.net/v3/assets/latest/21/hotspot?os=windows&architecture=x64&image_type=jdk`
   (release name, package name, link, checksum link, installer name), and the
   HTTP header of `https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse`

@@ -268,7 +268,7 @@ SPB directory, the ZIPs and the backup stay until the run is accepted.
 | [../linux/Patch_Kochbuch_CSPU_Nov2026_full_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/FormsReports12_patch_cspu_2026-11/linux/Patch_Kochbuch_CSPU_Nov2026_full_de.txt) (Linux structure, REP-50001 note) | 2026-12-09 |
 | [../../tools/powershell/fmw_patch_env.ps1](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/fmw_patch_env.ps1) (parameters, version 2026-11-30.2) and `mos_patch_download.ps1` (handling of `required`) | 2026-12-09 |
 | [../../../14-ReportsBuilder/ReportsBuilder_install_windows.md](../../../14-ReportsBuilder/ReportsBuilder_install_windows.md) (Windows notes of the patch READMEs) | 2026-12-09 |
-| [../../cookbook-Skill.md](../../cookbook-Skill.md), [../../../80-FMW-Architecture/documentation_style.md](../../../80-FMW-Architecture/documentation_style.md) | 2026-12-09 |
+| [../../cookbook-Skill.md](../../cookbook-Skill.md), [../../../80-FMW-Architecture/documentation_style.md](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/documentation_style.md) | 2026-12-09 |
 | Run A: corrected cookbook of 2026-12-04, the diff against our original, the Reports QPR cookbook of 2026-12-03, the open-points list (local customer data, not in the repository) | 2026-12-09 |
 | Run B: cookbook as run, production cookbook with the lessons, logs `02_*` to `11_*` of 2026-12-08 (local customer data, not in the repository) | 2026-12-09 |
 | MOS KB933265, KA1182, KB694158, KB187736, Doc ID 2161861.1, Doc ID 2874016.1 | as quoted in the run documents and the Linux README; not reopened for this page |
