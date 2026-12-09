@@ -510,7 +510,8 @@ instead. That ORDS reserves `_` for itself in general is an **assumption**
 from these calls and from the paths `/<alias>/_/sql` and `/<alias>/_sdw/` in
 [ords_rest_interface.md](ords_rest_interface.md); the ORDS guide was not
 read for it. The Builder sits behind the workspace path `apex`, which is a
-normal friendly URL (section 2a).
+normal friendly URL (section 2a). Which of these paths Nginx should open to
+whom: [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) section 3.
 
 ### The version, in three steps
 

@@ -177,6 +177,9 @@ An invalid value (not CIDR / IP / `any`) stops the script. Installations
 before 2026-10-29 had the silent default `10.0.0.0/8` – a re-run of
 `04- --apply` asks once and stores the answer.
 
+All paths of the stack and their access class (public, internal, admin, not
+routed): [nginx_as_secure_proxy.md](../../80-FMW-Architecture/nginx_as_secure_proxy.md).
+
 ### Reports admin web commands – not from outside
 
 `/reports/` is proxied as a whole (report URLs of the users), but the admin

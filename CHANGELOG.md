@@ -10,6 +10,15 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **New page [nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md): Nginx as
+  the access gate of the stack.** Castle picture (no influence on the network, only on what our host
+  lets through), four access classes (public, internal, admin, not routed), the path list per
+  product with answers measured through the own Nginx on the test host, the building blocks
+  (`allow` / `deny`, the `geo` sketch for private ranges moved here from `ords_architecture.md`
+  §6.2, real client address behind a load balancer), the configuration files today and the target
+  layout (one place for the addresses, one file per product), the directives that matter, checks.
+  `ords_architecture.md`, `nginx_architecture.md`, `weblogic_rest_monitoring.md`,
+  `apex_architecture.md`, `security_overview.md`, `09-Install/docs/04` and `81` link to it.
 - **Reports Builder on Windows: SecureRandom stays at the Oracle value.** Step 1.5 of
   `14-ReportsBuilder/ReportBuilder_Windows_Kochbuch_de.txt` / `_en.txt` no longer sets the
   Linux value `file:/dev/./urandom`; it only checks `securerandom.source=file:/dev/random`.

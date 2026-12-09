@@ -403,11 +403,24 @@ WebLogic-deployed ORDS at a customer; verify
     (they do not come from `/i/` and are patched only with ORDS) - list for `cve_inventory`;
   - the same rule for `/ords/sql-developer`, `/ords/*/_sdw/`, `/ords/*/_/sql`, `/ords/*/_/db-api/`
     (they are not below `/_/`); the Nginx `geo` block for "private addresses only" of
-    [ords_architecture.md §6.2](80-FMW-Architecture/ords_architecture.md), also behind a load
+    [nginx_as_secure_proxy.md §4.2](80-FMW-Architecture/nginx_as_secure_proxy.md) (moved there from
+    ords_architecture.md §6.2 on 2026-12-09), also behind a load
     balancer (`real_ip_header`); where `/_/graphiql` redirects to with `feature.graphql` on;
   - result into `12-APEX-Ords/templates/nginx-ords.conf.template` (switch per instance) and into
     the planned `07-check-ords-apex-security.sh`; then replace the sketch on the page by the
     tested rule.
+- [ ] **Nginx as the secure proxy: open paths and configuration split** (2026-12-09, concept page
+  [nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md), section 9):
+  - Forms: which paths below `/forms/` (files of `forms/html`, further servlets) are test or
+    diagnostic pages only and can go to the class admin;
+  - APEX Builder (`/ords/r/apex/...`, `f?p=4550`) on the admin network on production without
+    hurting the applications (shared `/i/`);
+  - wlsmon `/wlsmon/`: address rule yes or no;
+  - configuration split: `/etc/nginx/ihw.d/allow_admin.inc` + `allow_internal.inc` as the only
+    place of the addresses, one file per product in `oracle-wls.d/` (`weblogic_admin`, `forms`,
+    `reports`, `ords_N`, `wlsmon`); scripts `09-Install/04-root_nginx.sh`,
+    `12-APEX-Ords/05-setup-nginx.sh`, wlsmon installer; Windows layout the same;
+  - `authid` request limit (`limit_req`) for the Reports server.
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace
   schema profile / tablespace, public REST modules, feature drift – see the

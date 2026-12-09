@@ -256,6 +256,8 @@ server down. So:
 2. **`/console` and `/em` are routed on purpose, but only for the admin
    network** (`allow ADMIN_IP_RANGE; deny all;`). A location without
    `deny all` would open the console to every client.
+   All paths of the stack and their access class:
+   [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md).
 3. **WebLogic listens on `127.0.0.1` only**, Nginx is the only way in. If
    the AdminServer listened on a network address, `/console` and
    `/management` would be reachable from the network past every Nginx rule.

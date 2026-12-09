@@ -419,36 +419,13 @@ switching a feature off is done in ORDS (table above). Applications do not
 need these paths: the APEX sign-in page loads nothing from `/ords/_/`
 ([apex_architecture.md §5c](apex_architecture.md#5c-from-outside-entry-paths-and-the-apex-version)).
 
-Nginx has no keyword for "not from public addresses", but the private
-ranges are written once and then used by name. A sketch, **not tested**:
-
-```nginx
-# http block, once: 1 = private or local address
-geo $ihw_private {
-    default         0;
-    127.0.0.0/8     1;
-    10.0.0.0/8      1;
-    172.16.0.0/12   1;
-    192.168.0.0/16  1;
-    ::1/128         1;
-    fc00::/7        1;
-}
-
-# server block: ORDS itself only for private addresses
-location /ords/_/ {
-    if ($ihw_private = 0) { return 403; }
-    proxy_pass http://127.0.0.1:8081;
-    # plus the proxy_set_header lines of the main location
-}
-```
-
-Two limits. Behind a load balancer or a NAT gateway Nginx sees the address of
-that device, so every client looks private; then the real address has to come
-from the device first (`real_ip_header` with `set_real_ip_from`). And
-"private" is not "administrator": every user of the internal network still
-reaches the paths. Where that matters, name the administration network
-instead of all private ranges. Test and template change are an open item in
-the [TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md)
+Closing `/ords/_/` is done in Nginx: only private addresses or only the
+administration network get there. The rule (a `geo` map of the private
+ranges, **not tested**), its limits behind a load balancer and the place of
+these paths among all paths of the stack are on
+[nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) (sections 3 and 4.2).
+Test and template change are an open item in the
+[TODO](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md)
 ("Hardening: ORDS landing page").
 
 ---

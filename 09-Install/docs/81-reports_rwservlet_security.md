@@ -153,7 +153,8 @@ restore the current state afterwards.
    `reports_admin_sec.conf.des3` (scripts) / the password safe (cookbook).
 4. **Never `webcommandaccess=L2`**; `L0` is not "open" either.
 5. **Nginx blocks the admin web commands** from outside (localhost + admin
-   network), user commands for own jobs stay open.
+   network), user commands for own jobs stay open
+   ([nginx_as_secure_proxy.md](../../80-FMW-Architecture/nginx_as_secure_proxy.md), section 3).
 6. `REPORTS_SECURITY=identifier` stays possible (unsecured server, web
    commands only for the admin) – for environments without the LDAP step.
 

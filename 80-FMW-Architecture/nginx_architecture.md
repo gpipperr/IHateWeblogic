@@ -49,6 +49,7 @@ Statements are marked as described in [README.md](README.md)
   ([weblogic_middleware_architecture.md §2](weblogic_middleware_architecture.md#2-big-picture)).
   Other services of the host, such as sshd, are outside this page.
   A WebLogic port reachable past Nginx is a finding of the checks and reports.
+  Which path is open to whom: [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md).
 - It replaces the Oracle HTTP Server (OHS): the OHS binaries stay in the Oracle
   Home and are patched with the Oracle cycle, but no OHS instance runs
   ([weblogic_middleware_architecture.md §3.7](weblogic_middleware_architecture.md#37-infrastructure-components-in-every-home--installed-deployed-reachable)).
@@ -255,7 +256,7 @@ or the OS advisory is open (Linux package, section 3).
 | session tickets | default (on) | path for CVE-2026-97629 (from 1.23.2; see the assumption in 5.1) |
 | Headers to WebLogic | `X-Forwarded-For` overwritten, `WL-Proxy-*` / `X-WebLogic-*` of the client stripped | a client cannot fake its address or WebLogic plug-in headers |
 | Version in the answers | `server_tokens off` (http context, since 2026-12-07) | `Server: nginx` instead of `nginx/<version>`, also on Nginx's own error pages. Test host before: `Server: nginx/1.20.1` – after the update of that day a wrong hint, the package was patched (**confirmed (live)** 2026-12-07). It closes no hole, it only stops telling the patch level |
-| Admin paths | `/console`, `/em`, Reports web commands only from `ADMIN_IP_RANGE` | [81-reports_rwservlet_security.md](../09-Install/docs/81-reports_rwservlet_security.md) |
+| Admin paths | `/console`, `/em`, Reports web commands only from `ADMIN_IP_RANGE` | [81-reports_rwservlet_security.md](../09-Install/docs/81-reports_rwservlet_security.md); all paths and their access class: [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) |
 
 For the test host (OS package based on 1.20.1) this means: by the upstream
 range CVE-2026-97629 and CVE-2026-93479 do not apply, the base version is older

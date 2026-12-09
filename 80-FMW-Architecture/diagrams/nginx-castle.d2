@@ -1,0 +1,81 @@
+direction: down
+
+hostile: "hostile world: internet,\npartner networks, guest Wi-Fi,\nscanners (no influence)" {
+  style: {fill: "#EDEDED"; stroke: "#7F7F7F"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+}
+
+moat: "moat: firewall / load balancer,\nonly 443" {
+  width: 280
+  style: {fill: "#EDEDED"; stroke: "#7F7F7F"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+}
+
+internal_net: "internal server network:\nREST callers, other apps\n(not ours, only \"private\")" {
+  width: 280
+  style: {fill: "#EDEDED"; stroke: "#7F7F7F"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+}
+
+admin_net: "maintenance network\nADMIN_IP_RANGE\n(admins)" {
+  width: 280
+  style: {fill: "#EDEDED"; stroke: "#7F7F7F"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+}
+
+ring: "ring wall: Nginx :443, path rules" {
+  grid-columns: 3
+  grid-gap: 16
+  style: {fill: "#FFFFFF"; stroke: "#548235"; stroke-dash: 4; border-radius: 8; stroke-width: 1; shadow: false; font-size: 22; bold: true; font-color: "#C00000"}
+
+  public: "[public]\n/forms/  /formsWeb/\n/reports/rwservlet\n/ords/r/<app>  /i/" {
+    style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+  }
+  internal: "[internal, planned]\n/ords/_/\nown REST modules" {
+    style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+  }
+  admin: "[admin]\n/console  /em\nrwservlet admin commands\nAPEX Builder (planned)" {
+    style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+  }
+}
+
+keep: "keep: the host, 127.0.0.1 only" {
+  grid-columns: 1
+  grid-gap: 16
+  style: {fill: "#FFFFFF"; stroke: "#548235"; stroke-dash: 4; border-radius: 8; stroke-width: 1; shadow: false; font-size: 22; bold: true; font-color: "#C00000"}
+
+  procs: "" {
+    grid-columns: 4
+    grid-gap: 16
+    style: {fill: "#FFFFFF"; stroke: "#FFFFFF"; stroke-width: 1; shadow: false}
+
+    forms: "WLS_FORMS :9001" {
+      style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+    }
+    reports: "WLS_REPORTS :9002" {
+      style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+    }
+    ords: "ORDS :8081" {
+      style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+    }
+    adminserver: "AdminServer :7001" {
+      style: {fill: "#A9D18E"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#C00000"}
+    }
+  }
+
+  note: "/management, Node Manager, Derby, Instance API:\nno path from outside" {
+    style: {fill: "#E2EFDA"; stroke: "#548235"; border-radius: 8; stroke-width: 1; shadow: false; font-size: 20; font-color: "#262626"}
+  }
+}
+
+hostile -> moat: {
+  style: {stroke: "#7F7F7F"; stroke-width: 2; font-color: "#000000"; font-size: 18}
+}
+moat -> ring: "public paths" {
+  style: {stroke: "#7F7F7F"; stroke-width: 2; font-color: "#000000"; font-size: 18}
+}
+internal_net -> ring: "internal" {
+  style: {stroke: "#7F7F7F"; stroke-width: 2; font-color: "#000000"; font-size: 18}
+}
+admin_net -> ring: "admin paths" {
+  style: {stroke: "#7F7F7F"; stroke-width: 2; font-color: "#000000"; font-size: 18}
+}
+ring -> keep: {
+  style: {stroke: "#7F7F7F"; stroke-width: 2; font-color: "#000000"; font-size: 18}
+}
