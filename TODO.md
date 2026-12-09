@@ -422,8 +422,9 @@ WebLogic-deployed ORDS at a customer; verify
   the test host, **together with the switches of SQL Developer Web** from
   [ords_rest_interface.md §3.1a](80-FMW-Architecture/ords_rest_interface.md) (all three ORDS
   switches on, as it had to be done on a customer development system):
-  - close `/ords/_/` in Nginx except for the administration network, answer `/ords/` with the
-    application; walk through APEX Builder and one application, access log for 403;
+  - close `/ords/_/` in Nginx except for the internal network (switch `ORDS_N_INTERNAL_PATHS`
+    since 2026-12-09, default false), answer `/ords/` with the application; walk through APEX
+    Builder and one application, access log for 403;
   - `misc.defaultPage` (pool, default `landing`): what another value does;
   - which URL prefixes serve the script libraries that are inside `ords.war`
     (`ords-landing-page`, `ords-static-shared-libs`, `ords-common-ui`, `ords-jet-resources`,
@@ -444,10 +445,14 @@ WebLogic-deployed ORDS at a customer; verify
   - APEX Builder (`/ords/r/apex/...`, `f?p=4550`) on the admin network on production without
     hurting the applications (shared `/i/`);
   - wlsmon `/wlsmon/`: address rule yes or no;
-  - configuration split: `/etc/nginx/ihw.d/allow_admin.inc` + `allow_internal.inc` as the only
-    place of the addresses, one file per product in `oracle-wls.d/` (`weblogic_admin`, `forms`,
-    `reports`, `ords_N`, `wlsmon`); scripts `09-Install/04-root_nginx.sh`,
-    `12-APEX-Ords/05-setup-nginx.sh`, wlsmon installer; Windows layout the same;
+  - configuration split **built 2026-12-09** (`04-root_nginx.sh`: product files in `oracle-wls.d/`,
+    `ihw.d/allow_admin.inc` / `allow_admin_cmds.inc` / `allow_internal.inc`; `05-setup-nginx.sh`
+    switch `ORDS_N_INTERNAL_PATHS`; readers `domain_secret_check.sh`, `wlsmon.py`, export tool):
+    first `04-root_nginx.sh --apply` on the test host (migration of the one-file layout) and
+    `05-setup-nginx.sh --apply`, then at a customer; tested so far with `--render-only`, a scratch
+    Nginx with simulated clients and an isolated `--apply` with a fake root;
+  - `ORDS_1_INTERNAL_PATHS=true` on the test host with APEX Builder + one application, then
+    decide the default;
   - `authid` request limit (`limit_req`) for the Reports server.
 - [ ] APEX / ORDS follow-ups: `12-APEX-Ords/07-check-ords-apex-security.sh`
   (what applications bring in: open REST catalogs `auto_rest_auth`, workspace

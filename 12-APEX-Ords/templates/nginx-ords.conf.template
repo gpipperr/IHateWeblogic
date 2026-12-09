@@ -5,6 +5,10 @@
 #   ##CONTEXT##  ORDS_N_CONTEXT (/ords)      ##PORT##      ORDS_N_PORT (8081)
 #   ##PREFIX##   ORDS_N_IMAGE_PREFIX (/i/)   ##IMAGE_DIR## APEX_WEB_DIR/apex_N
 #   ##INST##     ords_N
+# Block ORDS_INTERNAL (kept only with ORDS_N_INTERNAL_PATHS=true): ##CONTEXT##/_/
+#   = ORDS itself (landing page, REST-enabled SQL, statistics, Instance API),
+#   class internal: /etc/nginx/ihw.d/allow_internal.inc (written by
+#   09-Install/04-root_nginx.sh). 80-FMW-Architecture/nginx_as_secure_proxy.md
 # Remove the instance = delete this file + nginx -t + reload.
 # =============================================================================
 
@@ -28,6 +32,29 @@ location ##CONTEXT##/ {
     client_max_body_size    100m;
 }
 
+#@ORDS_INTERNAL_BEGIN@
+# --- ##INST##: ORDS itself (##CONTEXT##/_/) only for internal addresses -----------
+# ^~ = this prefix wins over the regex locations; include on its own line (the
+# collectors only expand include lines that stand alone)
+location ^~ ##CONTEXT##/_/ {
+    include /etc/nginx/ihw.d/allow_internal.inc;
+    proxy_pass         http://127.0.0.1:##PORT####CONTEXT##/_/;
+    proxy_set_header   Host              $host;
+    proxy_set_header   X-Forwarded-For   $remote_addr;
+    proxy_set_header   X-Real-IP         $remote_addr;
+    proxy_set_header   X-Forwarded-Proto https;
+    proxy_set_header   X-Forwarded-Port  443;
+    proxy_set_header   X-Forwarded-Host  $host;
+    proxy_connect_timeout 60s;
+    proxy_read_timeout    300s;
+    proxy_send_timeout    300s;
+    proxy_buffer_size       128k;
+    proxy_buffers           4 256k;
+    proxy_busy_buffers_size 256k;
+    client_max_body_size    100m;
+}
+
+#@ORDS_INTERNAL_END@
 # --- ##INST##: APEX static files – served by Nginx, never by ORDS -------------
 location ##PREFIX## {
     alias      ##IMAGE_DIR##/;

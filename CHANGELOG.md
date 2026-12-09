@@ -10,9 +10,24 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-09
 
+- **Library Nginx configuration switched to the secure-proxy concept**
+  ([nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md) §5).
+  `09-Install/04-root_nginx.sh` writes one file per product into `/etc/nginx/oracle-wls.d/`
+  (`weblogic_admin.conf`, `forms.conf`, `reports.conf`, only for installed components) and the
+  addresses of `ADMIN_IP_RANGE` only into `/etc/nginx/ihw.d/` (`allow_admin.inc`,
+  `allow_admin_cmds.inc` – never open, also with `any` –, `allow_internal.inc`); new templates
+  `nginx-{weblogic_admin,forms,reports}.conf.template`, the main template keeps TLS, headers,
+  upstreams. `--apply` backs up every changed file, migrates the old one-file layout and restores
+  the whole set when `nginx -t` fails; new `--render-only <dir>`. `12-APEX-Ords/05-setup-nginx.sh`:
+  switch `ORDS_N_INTERNAL_PATHS` (default `false`) for `/ords/_/` with `allow_internal.inc`.
+  Readers follow `include` now: `02-Checks/domain_secret_check.sh` §4, wlsmon `admin_locations`
+  (new test), export tool URL map (`oracle-wls.d/`, version 2026-12-09.1). Tested with
+  `--render-only` for every component / `any` variant, a scratch Nginx on the test host with
+  simulated client addresses, and an isolated `--apply` with a fake root (migration, rerun,
+  rollback); the first real `--apply` on the test host is still open.
 - **[nginx_as_secure_proxy.md](80-FMW-Architecture/nginx_as_secure_proxy.md) section 9: a complete
   example configuration** for Forms, Reports, ORDS and APEX on one host,
-  [examples/nginx_secure_proxy_example.conf](80-FMW-Architecture/examples/nginx_secure_proxy_example.conf),
+  [examples/nginx_secure_proxy_example.conf](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/examples/nginx_secure_proxy_example.conf),
   every directive with a comment above it (two `geo` maps as the one place for the addresses,
   `location / { return 404; }`, `/ords/_/` internal, security headers, `limit_req`). `nginx -t` ok;
   run once on the test host on a high port with simulated client addresses: the access classes

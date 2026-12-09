@@ -67,7 +67,7 @@ umask 077
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
 . "$_IHWT_DIR/ihw_tools_lib.sh" || { printf 'ihw_tools_lib.sh missing next to %s\n' "$0" >&2; exit 2; }
-VERSION="2026-12-07.2"   # bump on every change – shown in the report
+VERSION="2026-12-09.1"   # bump on every change – shown in the report
 
 OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"
 MASKED=false; FONTS=false; KEEP=false; MOVED=""; JAR_DIRS=()
@@ -291,7 +291,8 @@ _url_dirs() {
         [ -r "$f" ] || continue
         sed -n -E 's/^[[:space:]]*DocumentRoot[[:space:]]+"?([^"[:space:]]+)"?.*/\/\t\1/p; s/^[[:space:]]*Alias[[:space:]]+([^[:space:]]+)[[:space:]]+"?([^"[:space:]]+)"?.*/\1\t\2/p' "$f"
     done
-    for f in /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf /etc/nginx/default.d/*.conf; do
+    # oracle-wls.d/: product files of the library (forms.conf /formsWeb/, ords_N.conf /i/)
+    for f in /etc/nginx/nginx.conf /etc/nginx/conf.d/*.conf /etc/nginx/default.d/*.conf /etc/nginx/oracle-wls.d/*.conf; do
         [ -r "$f" ] || continue
         awk '{ sub(/#.*/, "") }
              /location[[:space:]]+[^~=[:space:]]/ { loc = $0; sub(/.*location[[:space:]]+(\^~[[:space:]]+)?/, "", loc); sub(/[[:space:]{].*/, "", loc) }

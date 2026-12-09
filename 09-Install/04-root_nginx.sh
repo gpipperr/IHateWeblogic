@@ -2,9 +2,13 @@
 # =============================================================================
 # Script   : 04-root_nginx.sh
 # Purpose  : Phase 0 – Install Nginx and deploy WLS proxy configuration.
-#            Uses nginx-wls.conf.template with ##VARIABLE## substitution
-#            from environment.conf. Does NOT start Nginx yet – SSL certs
-#            must be in place first (05-root_nginx_ssl.sh).
+#            One file per product (80-FMW-Architecture/nginx_as_secure_proxy.md):
+#              /etc/nginx/conf.d/oracle-wls.conf        nginx-wls.conf.template
+#              /etc/nginx/oracle-wls.d/weblogic_admin.conf, forms.conf, reports.conf
+#              /etc/nginx/ihw.d/allow_admin.inc, allow_admin_cmds.inc,
+#                                allow_internal.inc   (the only place of ADMIN_IP_RANGE)
+#            ##VARIABLE## substitution from environment.conf. Does NOT start
+#            Nginx yet – SSL certs must be in place first (05-root_nginx_ssl.sh).
 # Call     : ./09-Install/04-root_nginx.sh
 #            ./09-Install/04-root_nginx.sh --apply
 # Options  : --apply               Install Nginx and write configuration
@@ -12,6 +16,8 @@
 #                                  admin web commands ("10.10.10.0/24,10.10.10.50") or
 #                                  "any" (no IP restriction) – saved in environment.conf.
 #                                  Not set: asked here (not in the interview)
+#            --render-only <dir>   Write the rendered file set below <dir> (same
+#                                  tree as /etc/nginx), change nothing else, no root
 #            --help                Show usage
 # Requires : dnf, nginx
 # Runs as  : root or oracle with sudo
@@ -42,12 +48,14 @@ init_log
 
 APPLY_MODE=0
 ARG_ADMIN_RANGE=""
+RENDER_DIR=""
 
 _usage() {
     printf "Usage: %s [options]\n\n" "$(basename "$0")"
     printf "  %-22s %s\n" "--apply"               "Install Nginx and deploy proxy configuration"
     printf "  %-22s %s\n" "--admin-range <list>"  "Admin networks (CIDR/IP, comma separated) or \"any\""
     printf "  %-22s %s\n" ""                      "for /console, /em, Reports admin web commands"
+    printf "  %-22s %s\n" "--render-only <dir>"   "Write the rendered files below <dir> only (test, review)"
     printf "  %-22s %s\n" "--help"                "Show this help"
     printf "\nNote: Nginx is NOT started after this script.\n"
     printf "      Run 05-root_nginx_ssl.sh to install SSL certs and start Nginx.\n"
@@ -60,6 +68,9 @@ while [ $# -gt 0 ]; do
         --admin-range)
             [ -n "${2:-}" ] || { printf "\033[31mERROR\033[0m --admin-range needs a value\n" >&2; _usage; }
             ARG_ADMIN_RANGE="$2"; shift 2 ;;
+        --render-only)
+            [ -n "${2:-}" ] || { printf "\033[31mERROR\033[0m --render-only needs a directory\n" >&2; _usage; }
+            RENDER_DIR="$2"; shift 2 ;;
         --help|-h) _usage ;;
         *)
             printf "\033[31mERROR\033[0m Unknown option: %s\n" "$1" >&2
@@ -67,6 +78,10 @@ while [ $# -gt 0 ]; do
             ;;
     esac
 done
+if [ -n "$RENDER_DIR" ]; then
+    [ "$APPLY_MODE" -eq 1 ] && { printf "\033[31mERROR\033[0m --render-only and --apply exclude each other\n" >&2; exit 2; }
+    case "$RENDER_DIR" in /|/etc|/etc/*|/usr*|/var*) printf "\033[31mERROR\033[0m --render-only needs a test directory\n" >&2; exit 2 ;; esac
+fi
 
 # =============================================================================
 # Root / sudo helpers
@@ -106,6 +121,10 @@ INDEX_TEMPLATE="$SCRIPT_DIR/nginx-index.html.template"
 INDEX_DIR="/usr/share/nginx/ihw-html"          # location = / of nginx-wls.conf.template
 NGINX_CONF_DIR="/etc/nginx/conf.d"
 NGINX_CONF="$NGINX_CONF_DIR/oracle-wls.conf"
+NGINX_INC_DIR="/etc/nginx/oracle-wls.d"         # product files, inside the 443 server block
+NGINX_IHW_DIR="/etc/nginx/ihw.d"                # allow_*.inc - the only place of the addresses
+# private ranges of the class "internal" (nginx_as_secure_proxy.md section 4.2)
+INTERNAL_RANGES="127.0.0.0/8 ::1/128 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 fc00::/7"
 NGINX_SSL_DIR="/etc/nginx/ssl"
 
 # Public server name (interview: WLS_SERVER_FQDN) – may differ from the host
@@ -214,7 +233,11 @@ printf "  %-26s %s\n" "Target config:"    "$NGINX_CONF"       | tee -a "${LOG_FI
         | tee -a "${LOG_FILE:-/dev/null}"
 printLine
 
-_check_root_access
+if [ -n "$RENDER_DIR" ]; then
+    info "Render only: files go below $RENDER_DIR, nothing else is changed"
+else
+    _check_root_access
+fi
 
 if [ -z "${WLS_SERVER_FQDN:-}" ]; then
     warn "WLS_SERVER_FQDN not set – server_name falls back to the host name $HOST_FQDN"
@@ -225,7 +248,7 @@ elif [ "$HOST_FQDN" != "$SERVER_NAME" ]; then
     info "  server_name: both names; the certificate must contain $SERVER_NAME"
 fi
 
-[ "$_ADMIN_SAVE" -eq 1 ] && _save_admin_range "$ADMIN_IP_RANGE"
+[ "$_ADMIN_SAVE" -eq 1 ] && [ -z "$RENDER_DIR" ] && _save_admin_range "$ADMIN_IP_RANGE"
 if [ "$ADMIN_IP_RANGE" = "any" ]; then
     warn "ADMIN_IP_RANGE=any – /console and /em reachable from every network (WebLogic login only)"
     info "  Reports admin web commands (showjobs, killjobid, stopserver …) stay localhost only"
@@ -253,7 +276,7 @@ printf "  %-28s → %s\n" "##WLS_REPORTS_PORT##"   "$WLS_REPORTS_PORT" | tee -a 
 printf "  %-28s → %s\n" "##WLS_ADMIN_PORT##"     "$WLS_ADMIN_PORT"   | tee -a "${LOG_FILE:-/dev/null}"
 printf "  %-28s → %s\n" "##SSL_CERT##"           "$SSL_CERT"         | tee -a "${LOG_FILE:-/dev/null}"
 printf "  %-28s → %s\n" "##SSL_KEY##"            "$SSL_KEY"          | tee -a "${LOG_FILE:-/dev/null}"
-printf "  %-28s → %s\n" "##ADMIN_IP_RANGE##"     "$ADMIN_IP_RANGE (one allow line each; any = no IP restriction)" \
+printf "  %-28s → %s\n" "ADMIN_IP_RANGE"         "$ADMIN_IP_RANGE -> $NGINX_IHW_DIR/allow_*.inc (any = no IP restriction for /console, /em)" \
     | tee -a "${LOG_FILE:-/dev/null}"
 
 # Check for unset ##PARA## (SERVER_NAME must be a valid FQDN)
@@ -268,7 +291,9 @@ fi
 
 section "Nginx Installation"
 
-if command -v nginx > /dev/null 2>&1; then
+if [ -n "$RENDER_DIR" ]; then
+    info "Render only: installation, service and SSL checks skipped"
+elif command -v nginx > /dev/null 2>&1; then
     NGINX_VERSION="$(nginx -v 2>&1 | head -1)"
     ok "Nginx installed: $NGINX_VERSION"
 else
@@ -292,7 +317,9 @@ else
 fi
 
 # Enable nginx service (autostart), but do NOT start yet (SSL certs not in place)
-if systemctl is-enabled nginx > /dev/null 2>&1; then
+if [ -n "$RENDER_DIR" ]; then
+    :
+elif systemctl is-enabled nginx > /dev/null 2>&1; then
     ok "Nginx service enabled (autostart)"
 else
     warn "Nginx service not enabled for autostart"
@@ -309,7 +336,9 @@ fi
 
 section "SSL Directory"
 
-if [ -d "$NGINX_SSL_DIR" ]; then
+if [ -n "$RENDER_DIR" ]; then
+    :
+elif [ -d "$NGINX_SSL_DIR" ]; then
     ok "SSL directory exists: $NGINX_SSL_DIR"
 else
     warn "SSL directory missing: $NGINX_SSL_DIR"
@@ -326,7 +355,9 @@ fi
 # /etc/nginx/ssl is root-only (700) - test as root, else "as oracle with sudo"
 # always reported "not in place" and skipped nginx -t (2026-10-23)
 _certs_ok() { _run_root test -f "$SSL_CERT" 2>/dev/null && _run_root test -f "$SSL_KEY" 2>/dev/null; }
-if _certs_ok; then
+if [ -n "$RENDER_DIR" ]; then
+    :
+elif _certs_ok; then
     ok "SSL certificate found: $SSL_CERT"
     ok "SSL key found: $SSL_KEY"
 else
@@ -341,100 +372,248 @@ fi
 
 section "Nginx Configuration"
 
-# Check if conf already exists and matches
+# One file per product + the address snippets (80-FMW-Architecture/nginx_as_secure_proxy.md
+# section 5.2). Everything is rendered into a stage directory first; --apply
+# deploys the whole set, checks it with "nginx -t" and restores every file of
+# this run if the check fails.
+
+COMPONENTS="${INSTALL_COMPONENTS:-FORMS_AND_REPORTS}"
+
+# Existing configuration: one-file layout of the library before 2026-12-09?
 if [ -f "$NGINX_CONF" ]; then
     ok "Existing config found: $NGINX_CONF"
-    # Show key settings from current config
     grep -E "server_name|upstream|proxy_pass|ssl_certificate" "$NGINX_CONF" 2>/dev/null \
         | head -10 | while IFS= read -r line; do info "  $line"; done
+    if grep -qE '^[[:space:]]*location[[:space:]]+/console' "$NGINX_CONF" 2>/dev/null; then
+        info "One-file layout found (/console in oracle-wls.conf) – --apply moves the product"
+        info "  locations to $NGINX_INC_DIR/ and the addresses to $NGINX_IHW_DIR/"
+    fi
 fi
 
-# Generate the config from template (to a temp file for review)
-NGINX_CONF_TMP="$(mktemp /tmp/nginx-wls-XXXXXX.conf)"
+STAGE="$(mktemp -d /tmp/nginx-wls-XXXXXX)"
+mkdir -p "$STAGE/conf.d" "$STAGE/oracle-wls.d" "$STAGE/ihw.d"
 
-sed \
-    -e "s|##SERVER_NAME##|${NGINX_SERVER_NAMES}|g" \
-    -e "s|##WLS_FORMS_PORT##|${WLS_FORMS_PORT}|g" \
-    -e "s|##WLS_REPORTS_PORT##|${WLS_REPORTS_PORT}|g" \
-    -e "s|##WLS_ADMIN_PORT##|${WLS_ADMIN_PORT}|g" \
-    -e "s|##SSL_CERT##|${SSL_CERT}|g" \
-    -e "s|##SSL_KEY##|${SSL_KEY}|g" \
-    "$TEMPLATE" > "$NGINX_CONF_TMP"
+# target path -> stage path, in deploy order (snippets first, main file last)
+DEPLOY_TARGETS=()
+DEPLOY_STAGED=()
+_stage_add() { DEPLOY_TARGETS+=("$1"); DEPLOY_STAGED+=("$2"); }
 
-# "allow ##ADMIN_IP_RANGE##;" → one allow line per network. "any": line removed,
-# plus the "deny all;" right after it when it was the only allow of the block
-# (/console, /em); the Reports admin web commands keep "allow 127.0.0.1; deny all".
-_admin_tmp="$(mktemp /tmp/nginx-wls-XXXXXX.conf)"
-awk -v list="$ADMIN_IP_RANGE" '
-    /^[[:space:]]*allow ##ADMIN_IP_RANGE##;/ {
-        ind = $0; sub(/allow.*/, "", ind)
-        if (list == "any") { if (prev !~ /^[[:space:]]*allow /) skipdeny = 1; next }
-        n = split(list, a, ","); for (i = 1; i <= n; i++) print ind "allow " a[i] ";"
-        prev = $0; next
-    }
-    skipdeny && /^[[:space:]]*deny[[:space:]]+all;/ { skipdeny = 0; next }
-    { skipdeny = 0; print; prev = $0 }
-' "$NGINX_CONF_TMP" > "$_admin_tmp" && mv "$_admin_tmp" "$NGINX_CONF_TMP"
-unset _admin_tmp
+# _render_tpl TEMPLATE OUT – the ##VARIABLE## substitution of this script
+_render_tpl() {
+    sed -e "s|##SERVER_NAME##|${NGINX_SERVER_NAMES}|g" \
+        -e "s|##WLS_FORMS_PORT##|${WLS_FORMS_PORT}|g" \
+        -e "s|##WLS_REPORTS_PORT##|${WLS_REPORTS_PORT}|g" \
+        -e "s|##WLS_ADMIN_PORT##|${WLS_ADMIN_PORT}|g" \
+        -e "s|##SSL_CERT##|${SSL_CERT}|g" \
+        -e "s|##SSL_KEY##|${SSL_KEY}|g" \
+        "$1" > "$2"
+}
+
+# _write_allow_inc KIND OUT – address snippet, the only place of ADMIN_IP_RANGE
+#   admin       /console, /em: admin networks + deny all; "any" = allow all
+#   admin_cmds  Reports admin web commands: 127.0.0.1 + admin networks + deny all;
+#               "any" = 127.0.0.1 only (these commands are never open)
+#   internal    class internal: loopback, private ranges, admin networks + deny all
+_write_allow_inc() {
+    local kind="$1" out="$2" net
+    {
+        printf '# %s – generated by 09-Install/04-root_nginx.sh (no date: unchanged input = unchanged file)\n' "$(basename "$out")"
+        printf '# Source: ADMIN_IP_RANGE="%s" (environment.conf). Do not edit by hand:\n' "$ADMIN_IP_RANGE"
+        printf '# re-run 04-root_nginx.sh --apply [--admin-range <list>|any].\n'
+        printf '# Concept: 80-FMW-Architecture/nginx_as_secure_proxy.md section 5.2\n'
+        case "$kind" in
+            admin)
+                printf '# Used by /console, /em (oracle-wls.d/weblogic_admin.conf)\n'
+                if [ "$ADMIN_IP_RANGE" = "any" ]; then
+                    printf 'allow all;    # ADMIN_IP_RANGE=any – WebLogic login only\n'
+                else
+                    for net in ${ADMIN_IP_RANGE//,/ }; do printf 'allow %s;\n' "$net"; done
+                    printf 'deny  all;\n'
+                fi ;;
+            admin_cmds)
+                printf '# Used by the Reports admin web commands (oracle-wls.d/reports.conf)\n'
+                printf 'allow 127.0.0.1;\n'
+                if [ "$ADMIN_IP_RANGE" != "any" ]; then
+                    for net in ${ADMIN_IP_RANGE//,/ }; do printf 'allow %s;\n' "$net"; done
+                fi
+                printf 'deny  all;\n' ;;
+            internal)
+                printf '# Class internal: loopback, private ranges, admin networks (e.g. /ords/_/)\n'
+                for net in $INTERNAL_RANGES; do printf 'allow %s;\n' "$net"; done
+                if [ "$ADMIN_IP_RANGE" != "any" ]; then
+                    for net in ${ADMIN_IP_RANGE//,/ }; do printf 'allow %s;\n' "$net"; done
+                fi
+                printf 'deny  all;\n' ;;
+        esac
+    } > "$out"
+}
+
+_write_allow_inc admin      "$STAGE/ihw.d/allow_admin.inc"
+_write_allow_inc admin_cmds "$STAGE/ihw.d/allow_admin_cmds.inc"
+_write_allow_inc internal   "$STAGE/ihw.d/allow_internal.inc"
+_stage_add "$NGINX_IHW_DIR/allow_admin.inc"      "$STAGE/ihw.d/allow_admin.inc"
+_stage_add "$NGINX_IHW_DIR/allow_admin_cmds.inc" "$STAGE/ihw.d/allow_admin_cmds.inc"
+_stage_add "$NGINX_IHW_DIR/allow_internal.inc"   "$STAGE/ihw.d/allow_internal.inc"
+ok "Address snippets: allow_admin.inc, allow_admin_cmds.inc, allow_internal.inc (ADMIN_IP_RANGE=$ADMIN_IP_RANGE)"
+
+# Product files – only for installed components; the rest is removed on --apply
+OBSOLETE=()
+_product() {   # _product NAME WANTED(true|false)
+    local name="$1" wanted="$2" tpl="$SCRIPT_DIR/nginx-$1.conf.template"
+    if [ "$wanted" = "true" ]; then
+        if [ ! -f "$tpl" ]; then
+            fail "Template not found: $tpl"; return 1
+        fi
+        _render_tpl "$tpl" "$STAGE/oracle-wls.d/$name.conf"
+        _stage_add "$NGINX_INC_DIR/$name.conf" "$STAGE/oracle-wls.d/$name.conf"
+        ok "Product file: $NGINX_INC_DIR/$name.conf"
+    else
+        OBSOLETE+=("$NGINX_INC_DIR/$name.conf")
+        info "Product file $name.conf not needed (INSTALL_COMPONENTS=$COMPONENTS)"
+    fi
+}
+_product weblogic_admin true
+case "$COMPONENTS" in
+    REPORTS_ONLY) _product forms false; _product reports true ;;
+    FORMS_ONLY)   _product forms true;  _product reports false ;;
+    *)            _product forms true;  _product reports true ;;
+esac
 
 # Optional Forms client bundle location (docs/40-forms_client_distribution.md):
-# keep the marked block only for Forms installs with FORMS_CLIENT_DIST=true
-_fc_dist=false
-if [ "${FORMS_CLIENT_DIST:-false}" = "true" ] && [ "${INSTALL_COMPONENTS:-FORMS_AND_REPORTS}" != "REPORTS_ONLY" ]; then
-    _fc_dist=true
+# keep the marked block of forms.conf only with FORMS_CLIENT_DIST=true
+if [ -f "$STAGE/oracle-wls.d/forms.conf" ]; then
+    if [ "${FORMS_CLIENT_DIST:-false}" = "true" ]; then
+        _fc_path="${FORMS_CLIENT_URL_PATH:-/formsWeb}"; _fc_path="${_fc_path%/}"
+        _fc_dir="${FORMS_CLIENT_DIR:-/srv/formsWeb}";   _fc_dir="${_fc_dir%/}"
+        sed -i -e '/#@FORMS_CLIENT_\(BEGIN\|END\)@/d' \
+               -e "s|##FORMS_CLIENT_URL_PATH##|${_fc_path}|g" \
+               -e "s|##FORMS_CLIENT_DIR##|${_fc_dir}|g" "$STAGE/oracle-wls.d/forms.conf"
+        ok "Forms client bundle: location ${_fc_path}/ -> ${_fc_dir}/"
+        [ -d "$_fc_dir" ] || warn "FORMS_CLIENT_DIR $_fc_dir does not exist yet (03-root_user_oracle.sh --apply)"
+        unset _fc_path _fc_dir
+    else
+        sed -i '/#@FORMS_CLIENT_BEGIN@/,/#@FORMS_CLIENT_END@/d' "$STAGE/oracle-wls.d/forms.conf"
+        info "Forms client bundle location not configured (FORMS_CLIENT_DIST != true)"
+    fi
 fi
-if $_fc_dist; then
-    _fc_path="${FORMS_CLIENT_URL_PATH:-/formsWeb}"; _fc_path="${_fc_path%/}"
-    _fc_dir="${FORMS_CLIENT_DIR:-/srv/formsWeb}";   _fc_dir="${_fc_dir%/}"
-    sed -i -e '/#@FORMS_CLIENT_\(BEGIN\|END\)@/d' \
-           -e "s|##FORMS_CLIENT_URL_PATH##|${_fc_path}|g" \
-           -e "s|##FORMS_CLIENT_DIR##|${_fc_dir}|g" "$NGINX_CONF_TMP"
-    ok "Forms client bundle: location ${_fc_path}/ -> ${_fc_dir}/"
-    [ -d "$_fc_dir" ] || warn "FORMS_CLIENT_DIR $_fc_dir does not exist yet (03-root_user_oracle.sh --apply)"
-    unset _fc_path _fc_dir
-else
-    sed -i '/#@FORMS_CLIENT_BEGIN@/,/#@FORMS_CLIENT_END@/d' "$NGINX_CONF_TMP"
-    info "Forms client bundle location not configured (FORMS_CLIENT_DIST != true)"
-fi
-unset _fc_dist
 
-# Check no ##PARA## placeholders remain
-# (comment lines are ignored – the template header documents the ##PARA## syntax)
-REMAINING="$(grep -v '^[[:space:]]*#' "$NGINX_CONF_TMP" 2>/dev/null | grep -c '##[A-Z_]*##')"
+# Main file last: it includes the product files
+_render_tpl "$TEMPLATE" "$STAGE/conf.d/oracle-wls.conf"
+_stage_add "$NGINX_CONF" "$STAGE/conf.d/oracle-wls.conf"
+
+# Check no ##PARA## placeholders remain (comment lines are ignored – the
+# template headers document the ##PARA## syntax)
+REMAINING="$(cat "${DEPLOY_STAGED[@]}" | grep -v '^[[:space:]]*#' | grep -c '##[A-Z_]*##')"
 if [ "$REMAINING" -gt 0 ]; then
     warn "Unreplaced placeholders in generated config:"
-    grep -v '^[[:space:]]*#' "$NGINX_CONF_TMP" | grep -o '##[A-Z_]*##' | sort -u | while IFS= read -r p; do
-        warn "  $p"
-    done
+    cat "${DEPLOY_STAGED[@]}" | grep -v '^[[:space:]]*#' | grep -o '##[A-Z_]*##' | sort -u \
+        | while IFS= read -r p; do warn "  $p"; done
 else
     ok "All ##PARA## placeholders substituted"
 fi
 
-printf "\n  Generated config preview (first 30 lines):\n" | tee -a "${LOG_FILE:-/dev/null}"
-head -30 "$NGINX_CONF_TMP" | while IFS= read -r line; do
-    printf "  %s\n" "$line" | tee -a "${LOG_FILE:-/dev/null}"
+printf "\n  Generated files:\n" | tee -a "${LOG_FILE:-/dev/null}"
+for _i in "${!DEPLOY_TARGETS[@]}"; do
+    if [ -n "$RENDER_DIR" ]; then _st="render"
+    elif ! _run_root test -f "${DEPLOY_TARGETS[$_i]}" 2>/dev/null; then _st="new"
+    elif ! _run_root cmp -s "${DEPLOY_STAGED[$_i]}" "${DEPLOY_TARGETS[$_i]}" 2>/dev/null; then _st="changed"
+    else _st="same"; fi
+    printf "  %-48s %4s lines  %s\n" "${DEPLOY_TARGETS[$_i]}" "$(wc -l < "${DEPLOY_STAGED[$_i]}")" "$_st" \
+        | tee -a "${LOG_FILE:-/dev/null}"
 done
+for _f in "${OBSOLETE[@]}"; do
+    [ -f "$_f" ] && printf "  %-48s %s\n" "$_f" "remove (not installed)" | tee -a "${LOG_FILE:-/dev/null}"
+done
+printf "\n  %s:\n" "allow_admin.inc" | tee -a "${LOG_FILE:-/dev/null}"
+grep -v '^#' "$STAGE/ihw.d/allow_admin.inc" | while IFS= read -r line; do
+    printf "    %s\n" "$line" | tee -a "${LOG_FILE:-/dev/null}"
+done
+unset _i _st _f
+
+# --render-only: copy the set and stop here (no root, nothing else changed)
+if [ -n "$RENDER_DIR" ]; then
+    mkdir -p "$RENDER_DIR" || { fail "Cannot create $RENDER_DIR"; rm -rf "$STAGE"; print_summary; exit 2; }
+    for _i in "${!DEPLOY_TARGETS[@]}"; do
+        _dst="$RENDER_DIR${DEPLOY_TARGETS[$_i]}"
+        mkdir -p "$(dirname "$_dst")" && cp "${DEPLOY_STAGED[$_i]}" "$_dst"
+    done
+    ok "Rendered below $RENDER_DIR (tree of /etc/nginx)"
+    unset _i _dst
+    rm -rf "$STAGE"
+    printLine
+    print_summary
+    exit "$EXIT_CODE"
+fi
 
 if [ "$APPLY_MODE" -eq 1 ]; then
-    if askYesNo "Deploy generated config to $NGINX_CONF?" "y"; then
-        # Backup existing config (root-owned directory -> as root)
-        _bak=""
-        if [ -f "$NGINX_CONF" ]; then
-            _bak="${NGINX_CONF}.bak_$(date +%Y%m%d_%H%M%S)"
-            _run_root cp -p "$NGINX_CONF" "$_bak" && ok "Backup created: $_bak" \
-                || { fail "Backup of $NGINX_CONF failed – nothing deployed"; _bak="FAILED"; }
+    if askYesNo "Deploy the generated files (${#DEPLOY_TARGETS[@]})?" "y"; then
+        _ts="$(date +%Y%m%d_%H%M%S)"
+        _done_t=(); _done_b=()          # deployed target -> its backup ("NEW" = did not exist)
+        _deploy_ok=true
+        _run_root mkdir -p "$NGINX_INC_DIR" "$NGINX_IHW_DIR" \
+            && _run_root chmod 755 "$NGINX_INC_DIR" "$NGINX_IHW_DIR" || _deploy_ok=false
+
+        # _bak_name TARGET – backup next to the file; in the include directories a
+        # dot file, so no "*.conf" / "*.inc" glob loads it
+        _bak_name() {
+            case "$1" in
+                "$NGINX_CONF") printf '%s.bak_%s' "$1" "$_ts" ;;
+                *)             printf '%s/.%s.bak_%s' "$(dirname "$1")" "$(basename "$1")" "$_ts" ;;
+            esac
+        }
+
+        for _i in "${!DEPLOY_TARGETS[@]}"; do
+            $_deploy_ok || break
+            _t="${DEPLOY_TARGETS[$_i]}"; _s="${DEPLOY_STAGED[$_i]}"
+            if _run_root cmp -s "$_s" "$_t" 2>/dev/null; then
+                continue                                    # unchanged
+            fi
+            if _run_root test -f "$_t" 2>/dev/null; then
+                _b="$(_bak_name "$_t")"
+                if ! _run_root cp -p "$_t" "$_b"; then
+                    fail "Backup of $_t failed – stop"; _deploy_ok=false; break
+                fi
+                ok "Backup created: $_b"
+            else
+                _b="NEW"
+            fi
+            if _run_root install -m 644 "$_s" "$_t"; then
+                _done_t+=("$_t"); _done_b+=("$_b")
+                ok "Deployed: $_t"
+            else
+                fail "Cannot write $_t"; _deploy_ok=false
+            fi
+        done
+        # product files of components that are not installed
+        if $_deploy_ok; then
+            for _t in "${OBSOLETE[@]}"; do
+                _run_root test -f "$_t" 2>/dev/null || continue
+                _b="$(_bak_name "$_t")"
+                if _run_root mv "$_t" "$_b"; then
+                    _done_t+=("$_t"); _done_b+=("MOVED:$_b"); ok "Removed (backup $_b): $_t"
+                fi
+            done
         fi
 
-        if [ "$_bak" != "FAILED" ]; then
-        # include directory of further applications (12-APEX-Ords/05-setup-nginx.sh)
-        _run_root mkdir -p /etc/nginx/oracle-wls.d && _run_root chmod 755 /etc/nginx/oracle-wls.d
-        _run_root cp "$NGINX_CONF_TMP" "$NGINX_CONF"
-        _run_root chmod 644 "$NGINX_CONF"
-        ok "Configuration deployed: $NGINX_CONF"
+        # _restore_all – undo every file of this run
+        _restore_all() {
+            local k
+            for k in "${!_done_t[@]}"; do
+                case "${_done_b[$k]}" in
+                    NEW)     _run_root rm -f "${_done_t[$k]}" ;;
+                    MOVED:*) _run_root mv "${_done_b[$k]#MOVED:}" "${_done_t[$k]}" ;;
+                    *)       _run_root cp -p "${_done_b[$k]}" "${_done_t[$k]}" ;;
+                esac
+            done
+            warn "Previous configuration restored (${#_done_t[@]} file(s)) – Nginx unchanged"
+        }
 
-        # Validate syntax (nginx -t fails if the SSL certs don't exist yet),
-        # reload a running Nginx; a broken config is rolled back at once
-        if _certs_ok; then
+        if ! $_deploy_ok; then
+            [ "${#_done_t[@]}" -gt 0 ] && _restore_all
+        elif [ "${#_done_t[@]}" -eq 0 ]; then
+            ok "All files up to date – nothing deployed"
+        elif _certs_ok; then
+            # Validate syntax, reload a running Nginx; a broken set is rolled back at once
             if _run_root nginx -t 2>/dev/null; then
                 ok "Nginx config syntax valid (nginx -t)"
                 if _run_root systemctl is-active --quiet nginx; then
@@ -444,24 +623,21 @@ if [ "$APPLY_MODE" -eq 1 ]; then
                     info "Nginx not running – start it: sudo systemctl start nginx"
                 fi
             else
-                fail "Nginx config syntax error – run: sudo nginx -t"
-                if [ -n "$_bak" ]; then
-                    _run_root cp -p "$_bak" "$NGINX_CONF" && warn "Previous configuration restored from $_bak (Nginx unchanged)"
-                fi
+                fail "Nginx config syntax error: $(_run_root nginx -t 2>&1 | grep -m1 emerg)"
+                _restore_all
             fi
         else
             info "Skipping nginx -t (SSL certs not yet in place)"
             info "  Full validation after 05-root_nginx_ssl.sh deploys the certificates"
         fi
-        fi
-        unset _bak
+        unset _ts _i _t _s _b _deploy_ok _done_t _done_b
     fi
 else
-    info "Run with --apply to deploy this configuration"
-    info "  Config will be written to: $NGINX_CONF"
+    info "Run with --apply to deploy these files"
+    info "  Review them first: $0 --render-only /tmp/nginx-review"
 fi
 
-rm -f "$NGINX_CONF_TMP"
+rm -rf "$STAGE"
 
 # =============================================================================
 # 4b. Start page https://<host>/ (index.html, own directory)

@@ -321,6 +321,20 @@ class NginxCheckTest(unittest.TestCase):
             self.assertIn("/em", chk["admin_locations"]["result"])
             self.assertEqual(chk["admin_listen"]["level"], "warn")
 
+    def test_admin_restricted_by_include(self):
+        # 04-root_nginx.sh since 2026-12-09: the allow / deny lines come from a snippet
+        with TempDir() as d:
+            conf = NGINX_CONF.replace("location /em { proxy_pass",
+                                      "location /em {\n        include /etc/nginx/ihw.d/allow_admin.inc;\n        proxy_pass")
+            with Env(d) as env:
+                write(os.path.join(env.root, "etc/nginx/ihw.d/allow_admin.inc"),
+                      "# generated\nallow 10.10.10.0/24;\ndeny  all;\n")
+                write(os.path.join(env.root, d.lstrip("/"), "nginxconf", "oracle-wls.conf"), conf)
+                wlsmon.local_probe = lambda port, path, host=None: 404
+                chk = dict((c["id"], c) for c in env.collect()["security"]["checks"])
+            self.assertEqual(chk["admin_locations"]["level"], "ok")
+            self.assertIn("10.10.10.0/24", chk["admin_locations"]["result"])
+
     def test_clean(self):
         with TempDir() as d:
             conf = NGINX_CONF.replace("location /em { proxy_pass", "location /em { allow 10.0.0.0/8; deny all; proxy_pass")

@@ -49,7 +49,7 @@ Client (HTTPS :443)
       ▼
 ┌─────────────────────────────────────────────────────────────┐
 │  NGINX  –  SSL Termination + Reverse Proxy                  │
-│  /etc/nginx/conf.d/oracle-wls.conf                          │
+│  /etc/nginx/conf.d/oracle-wls.conf (+ oracle-wls.d/, ihw.d/)│
 │                                                             │
 │  Port 80  →  301 redirect → https://                        │
 │  Port 443 →  ssl_certificate / ssl_certificate_key          │
@@ -101,9 +101,12 @@ only deploys the certificate files it references.
 The **authoritative** configuration is the template
 [`09-Install/nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template), rendered by
 [`04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh) into `/etc/nginx/conf.d/oracle-wls.conf` (upstreams
-`127.0.0.1:7001/9001/9002`, HTTP → HTTPS redirect, `/forms`, `/reports`,
-`/console` + `/em` behind `ADMIN_IP_RANGE`, include of `oracle-wls.d/*.conf`
-for ORDS). The copy of the whole file that stood here until 2026-10-29 was
+`127.0.0.1:7001/9001/9002`, HTTP → HTTPS redirect, TLS, headers, include of
+`oracle-wls.d/*.conf`). Since 2026-12-09 the product locations (`/forms`,
+`/reports`, `/console` + `/em`) are own files in `oracle-wls.d/` and the
+addresses of `ADMIN_IP_RANGE` live in `/etc/nginx/ihw.d/*.inc`
+([04-root_nginx.md, files written](04-root_nginx.md#files-written)); the
+certificate lines stay in `oracle-wls.conf`. The copy of the whole file that stood here until 2026-10-29 was
 outdated – it still **appended** `X-Forwarded-For` and did not strip the
 client-supplied WebLogic headers. The security-relevant common header block of
 the template (state 2026-10-26, live-tested):

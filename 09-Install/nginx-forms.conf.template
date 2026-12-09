@@ -1,0 +1,46 @@
+# =============================================================================
+# nginx-forms.conf.template – Oracle Forms /forms and the Forms client bundle
+# =============================================================================
+# Managed by : 09-Install/04-root_nginx.sh (renders /etc/nginx/oracle-wls.d/forms.conf)
+# Included   : INSIDE the 443 server block of /etc/nginx/conf.d/oracle-wls.conf
+#              (include /etc/nginx/oracle-wls.d/*.conf) - no server {} here
+# Concept    : 80-FMW-Architecture/nginx_as_secure_proxy.md (one file per product,
+#              addresses only in /etc/nginx/ihw.d/*.inc)
+# =============================================================================
+
+#   ##WLS_FORMS_PORT## is used in the upstream of oracle-wls.conf, not here
+#   ##FORMS_CLIENT_URL_PATH## / ##FORMS_CLIENT_DIR##: block kept only with FORMS_CLIENT_DIST=true
+
+# --- Oracle Forms (/forms) --------------------------------------------
+location /forms/ {
+    proxy_pass http://wls_forms;
+    proxy_cookie_path /forms /forms;       # preserve cookie path for session tracking
+}
+
+location /forms {
+    return 301 /forms/;
+}
+
+#@FORMS_CLIENT_BEGIN@
+# --- Forms client bundle (static, read-only) -----------------------------
+location ##FORMS_CLIENT_URL_PATH##/ {
+    alias ##FORMS_CLIENT_DIR##/;
+    autoindex off;                                  # no listing –
+    index index.html;                               # landing page of 40- instead
+    types { application/json json; application/zip zip;
+            application/java-archive jar; text/plain ps1;
+            text/html html; image/x-icon ico; }
+    charset utf-8;
+    default_type application/octet-stream;        # dll, cmd (browser downloads the bootstrap)
+}
+
+location = ##FORMS_CLIENT_URL_PATH##/manifest.json {
+    alias ##FORMS_CLIENT_DIR##/manifest.json;
+    default_type application/json;
+    add_header Cache-Control "no-cache" always;   # revalidate, ETag -> 304
+}
+
+location = ##FORMS_CLIENT_URL_PATH## {
+    return 301 ##FORMS_CLIENT_URL_PATH##/;
+}
+#@FORMS_CLIENT_END@

@@ -14,12 +14,19 @@
 #   ##WLS_ADMIN_PORT##     AdminServer listen port  (default: 7001)
 #   ##SSL_CERT##           Path to SSL fullchain certificate PEM file
 #   ##SSL_KEY##            Path to SSL private key PEM file
-#   ##ADMIN_IP_RANGE##     Admin networks for /console, /em, Reports admin web commands –
-#                          04- writes one "allow" line per entry; "any" removes the line
-#                          (and the "deny all" of /console + /em); asked by 04- if unset
-#   FORMS_CLIENT_URL_PATH / FORMS_CLIENT_DIR  Forms client bundle – the marked block
-#                          below "Forms client bundle" is kept only with
-#                          FORMS_CLIENT_DIST=true (docs/40-forms_client_distribution.md)
+#
+# Product locations (since 2026-12-09, 80-FMW-Architecture/nginx_as_secure_proxy.md):
+#   /etc/nginx/oracle-wls.d/weblogic_admin.conf  nginx-weblogic_admin.conf.template
+#   /etc/nginx/oracle-wls.d/forms.conf           nginx-forms.conf.template  (not REPORTS_ONLY)
+#   /etc/nginx/oracle-wls.d/reports.conf         nginx-reports.conf.template (not FORMS_ONLY)
+#   /etc/nginx/oracle-wls.d/ords_N.conf          12-APEX-Ords/05-setup-nginx.sh
+#   /etc/nginx/oracle-wls.d/wlsmon.conf          11-wlsmon
+# Addresses (ADMIN_IP_RANGE) only in /etc/nginx/ihw.d/*.inc, written by 04-:
+#   allow_admin.inc       /console, /em          ("any" = allow all)
+#   allow_admin_cmds.inc  Reports admin commands (127.0.0.1 + admin networks; "any" = 127.0.0.1 only)
+#   allow_internal.inc    class internal         (loopback, private ranges, admin networks)
+# Readers rely on this file keeping: server_name, ssl_*, log_format ihw_timing,
+# access_log, every upstream block (05-, ssl_config.sh, 90-, wlsmon, collectors).
 #
 # Deployment: place in /etc/nginx/conf.d/oracle-wls.conf
 # Note: no http{} block – conf.d files are included inside the http{} block
@@ -161,88 +168,12 @@ server {
     proxy_set_header        X-WebLogic-Cluster-Hash       "";
     proxy_set_header        tyrus-connection-id           "";
 
-    # --- Oracle Forms (/forms) --------------------------------------------
-    location /forms/ {
-        proxy_pass http://wls_forms;
-        proxy_cookie_path /forms /forms;       # preserve cookie path for session tracking
-    }
-
-    location /forms {
-        return 301 /forms/;
-    }
-
-    #@FORMS_CLIENT_BEGIN@
-    # --- Forms client bundle (static, read-only) -----------------------------
-    location ##FORMS_CLIENT_URL_PATH##/ {
-        alias ##FORMS_CLIENT_DIR##/;
-        autoindex off;                                  # no listing –
-        index index.html;                               # landing page of 40- instead
-        types { application/json json; application/zip zip;
-                application/java-archive jar; text/plain ps1;
-                text/html html; image/x-icon ico; }
-        charset utf-8;
-        default_type application/octet-stream;        # dll, cmd (browser downloads the bootstrap)
-    }
-
-    location = ##FORMS_CLIENT_URL_PATH##/manifest.json {
-        alias ##FORMS_CLIENT_DIR##/manifest.json;
-        default_type application/json;
-        add_header Cache-Control "no-cache" always;   # revalidate, ETag -> 304
-    }
-
-    location = ##FORMS_CLIENT_URL_PATH## {
-        return 301 ##FORMS_CLIENT_URL_PATH##/;
-    }
-    #@FORMS_CLIENT_END@
-
-    # --- Oracle Reports (/reports) ----------------------------------------
-    # --- Reports admin web commands: localhost + admin network only -------
-    # getserverinfo / showjobs / showenv / showmap show server, job and
-    # environment details, killjobid / stopserver change state; status checks
-    # of the scripts call 127.0.0.1:<WLS_REPORTS_PORT> directly. Users keep
-    # getjobid / showjobid / showmyjobs (fetch their own results).
-    # (09-Install/docs/81-reports_rwservlet_security.md, 2026-10-23)
-    location ~* ^/reports/rwservlet/(getserverinfo|showjobs|showenv|showmap|showauth|delauth|killjobid|parsequery|stopserver) {
-        allow 127.0.0.1;
-        allow ##ADMIN_IP_RANGE##;
-        deny  all;
-        proxy_pass http://wls_reports;
-        proxy_cookie_path /reports /reports;
-    }
-
-    location /reports/ {
-        proxy_pass http://wls_reports;
-        proxy_cookie_path /reports /reports;
-
-        # Reports job downloads can be large and slow
-        proxy_read_timeout 300s;
-        proxy_send_timeout 300s;
-    }
-
-    location /reports {
-        return 301 /reports/;
-    }
-
-    # --- WebLogic Admin Console (/console) --------------------------------
-    # Access restricted to the admin network (ADMIN_IP_RANGE, "any" = no restriction)
-    location /console {
-        allow ##ADMIN_IP_RANGE##;
-        deny  all;
-        proxy_pass http://wls_admin;
-        # no proxy_set_header here – it would drop the inherited headers
-    }
-
-    # --- WebLogic Enterprise Manager (/em) --------------------------------
-    location /em {
-        allow ##ADMIN_IP_RANGE##;
-        deny  all;
-        proxy_pass http://wls_admin;
-    }
-
-    # --- Further applications in this server block (one file each) ---------
-    # e.g. APEX / ORDS: /etc/nginx/oracle-wls.d/ords_1.conf, written by
-    # 12-APEX-Ords/05-setup-nginx.sh – remove an application = delete its file.
-    # Not below conf.d/: those files are loaded at http{} level.
+    # --- Product locations (one file each) ----------------------------------
+    # weblogic_admin.conf, forms.conf, reports.conf (04-root_nginx.sh),
+    # ords_N.conf (12-APEX-Ords/05-setup-nginx.sh), wlsmon.conf (11-wlsmon).
+    # Remove an application = delete its file. Not below conf.d/: those files
+    # are loaded at http{} level. Keep this line before "Deny hidden files":
+    # regex locations are matched in file order (rwservlet regex first).
     include /etc/nginx/oracle-wls.d/*.conf;
 
     # --- Start page (https://<host>/) ---------------------------------------

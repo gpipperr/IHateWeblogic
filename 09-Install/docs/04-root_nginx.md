@@ -8,7 +8,10 @@ description: "Install Nginx as the only external entry point for Oracle Forms & 
 > Certificates, keys and trust stores of the whole stack (terms, where what lives, who needs what, customer PKI / TLS interception): [certificates_trust_stores.md](../../80-FMW-Architecture/certificates_trust_stores.md)
 
 **Script:** [`09-Install/04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh)
-**Template:** [`09-Install/nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template)
+**Templates:** [`nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template) (main file),
+[`nginx-weblogic_admin.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-weblogic_admin.conf.template),
+[`nginx-forms.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-forms.conf.template),
+[`nginx-reports.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-reports.conf.template) (one file per product, since 2026-12-09)
 **Runs as:** `root` or `oracle` with sudo
 **Phase:** 0 – OS Preparation
 
@@ -48,8 +51,11 @@ systemctl enable nginx
 
 ### 2. Create the proxy configuration
 
-Create `/etc/nginx/conf.d/oracle-wls.conf`.
-A complete reference configuration is shown in [nginx-wls.conf.template](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template).
+Create `/etc/nginx/conf.d/oracle-wls.conf` (main file) and one file per product in
+`/etc/nginx/oracle-wls.d/`; the addresses of the admin network go into
+`/etc/nginx/ihw.d/*.inc` (section [Files written](#files-written)). The templates are the
+reference; a single-file example with every directive commented:
+[nginx_secure_proxy_example.conf](https://github.com/gpipperr/IHateWeblogic/blob/main/80-FMW-Architecture/examples/nginx_secure_proxy_example.conf).
 
 Key design decisions to apply manually:
 
@@ -75,7 +81,7 @@ Key design decisions to apply manually:
   server-level headers only if the location sets none; one line drops all of
   them (the `/console` location had this bug until 2026-10-26: `Host` =
   upstream name, client-supplied `WL-Proxy-Client-IP` passed through)
-- `/console` and `/em` locations: restrict to admin IP range (`allow 10.10.10.0/24; deny all;`)
+- `/console` and `/em` locations: restrict to the admin network with `include /etc/nginx/ihw.d/allow_admin.inc;` (the file holds `allow 10.10.10.0/24; deny all;`)
 - `/forms/` cookie path rewriting: `proxy_cookie_path /forms /forms;` (session tracking)
 - `/reports/` extended timeouts: `proxy_read_timeout 300s;` (large job output)
 
@@ -110,26 +116,37 @@ nginx -t
 ## What the Script Does
 
 1. Reads `environment.conf` for port and hostname values
-2. Substitutes `##VARIABLE##` placeholders in [`nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template) → temp config
+2. Renders the whole file set into a stage directory: the main file, the
+   product files of the installed components (`INSTALL_COMPONENTS`:
+   `REPORTS_ONLY` gets no `forms.conf`, `FORMS_ONLY` no `reports.conf`) and the
+   three address snippets from `ADMIN_IP_RANGE` ([Files written](#files-written))
 3. Keeps the optional block `#@FORMS_CLIENT_BEGIN@` … `#@FORMS_CLIENT_END@`
-   (Forms client bundle) only when `FORMS_CLIENT_DIST=true` and Forms is
-   installed – otherwise the whole block is removed
+   (Forms client bundle) of `forms.conf` only when `FORMS_CLIENT_DIST=true` –
+   otherwise the whole block is removed
 4. Checks for any unresolved `##PARA##` placeholders (warns if found)
-5. Shows a 30-line preview of the generated configuration
+5. Lists every file with its state (`new`, `changed`, `same`) and shows
+   `allow_admin.inc`; `--render-only <dir>` writes the set below `<dir>` and
+   stops (review, test – nothing else changed, no root needed)
 6. Installs Nginx via `dnf` if missing (asks for confirmation with `--apply`)
 7. Enables Nginx for autostart (`systemctl enable nginx`) — does NOT start it
 8. Creates `/etc/nginx/ssl/` directory (mode 700) for certificate storage
-9. Backs up existing `oracle-wls.conf` before overwriting (as root – the
-   directory is root-owned; no backup = nothing deployed)
-10. Deploys generated config to `/etc/nginx/conf.d/oracle-wls.conf` and
-    creates `/etc/nginx/oracle-wls.d/` – the template includes
-    `/etc/nginx/oracle-wls.d/*.conf` **inside the 443 server block**: one file
-    per further application (APEX / ORDS: `ords_N.conf`, written by
-    [`12-APEX-Ords/05-setup-nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/05-setup-nginx.sh)). Not below `conf.d/` – those files are
-    loaded at `http{}` level, where `location` is not allowed
+9. Backs up every file that changes before overwriting (as root – the
+   directories are root-owned; a failed backup stops the run): the main file
+   as `oracle-wls.conf.bak_<ts>`, the files in `oracle-wls.d/` and `ihw.d/` as
+   dot files `.<name>.bak_<ts>` (no `*.conf` / `*.inc` glob loads them).
+   Unchanged files are not touched
+10. Deploys the set and creates `/etc/nginx/oracle-wls.d/` and `/etc/nginx/ihw.d/`.
+    The main file includes `/etc/nginx/oracle-wls.d/*.conf` **inside the 443
+    server block**; ORDS (`ords_N.conf`,
+    [`12-APEX-Ords/05-setup-nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/05-setup-nginx.sh)) and wlsmon (`wlsmon.conf`) add their
+    own files there. Not below `conf.d/` – those files are loaded at `http{}`
+    level, where `location` is not allowed. A product file of a component that
+    is not installed is moved to its dot backup. An installation with the old
+    one-file layout (before 2026-12-09) is migrated by the same run
 11. `nginx -t` if the SSL certs are in place (checked as root – `/etc/nginx/ssl`
     is mode 700), then **reloads a running Nginx**; a failed `nginx -t`
-    restores the backup at once (Nginx keeps running unchanged). Without
+    restores **every file of this run** at once (new files removed, moved
+    files back; Nginx keeps running unchanged). Without
     certs (first installation) validation and reload follow with
     [`05-root_nginx_ssl.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/05-root_nginx_ssl.sh). Fixed 2026-10-23: run as oracle with sudo, the
     cert check and the backup failed silently and the new configuration was
@@ -148,9 +165,27 @@ nginx -t
 | `##WLS_ADMIN_PORT##` | `WLS_ADMIN_PORT` | `7001` |
 | `##SSL_CERT##` | derived | `/etc/nginx/ssl/fullchain.pem` |
 | `##SSL_KEY##` | derived | `/etc/nginx/ssl/privkey.pem` |
-| `##ADMIN_IP_RANGE##` | `ADMIN_IP_RANGE` | asked by `04-` – see [Admin network](#admin-network-admin_ip_range--optional) |
 | `##FORMS_CLIENT_URL_PATH##` | `FORMS_CLIENT_URL_PATH` (only `FORMS_CLIENT_DIST=true`) | `/formsWeb` |
 | `##FORMS_CLIENT_DIR##` | `FORMS_CLIENT_DIR` (only `FORMS_CLIENT_DIST=true`) | `/srv/formsWeb` |
+
+### Files written
+
+| File | Context | Content |
+|---|---|---|
+| `/etc/nginx/conf.d/oracle-wls.conf` | http | `log_format ihw_timing`, `server_tokens off`, every `upstream`, port 80 redirect, the 443 server: TLS, `server_name`, `access_log`, proxy headers, start page, health check, `include /etc/nginx/oracle-wls.d/*.conf`, hidden files. Other scripts read `server_name`, `ssl_*` and `ihw_timing` here, so these stay in this file |
+| `/etc/nginx/oracle-wls.d/weblogic_admin.conf` | server | `/console`, `/em` with `include /etc/nginx/ihw.d/allow_admin.inc` |
+| `/etc/nginx/oracle-wls.d/forms.conf` | server | `/forms/`, Forms client bundle (not with `REPORTS_ONLY`) |
+| `/etc/nginx/oracle-wls.d/reports.conf` | server | rwservlet admin commands with `include /etc/nginx/ihw.d/allow_admin_cmds.inc`, `/reports/` (not with `FORMS_ONLY`) |
+| `/etc/nginx/ihw.d/allow_admin.inc` | in a location | one `allow` per `ADMIN_IP_RANGE` entry + `deny all`; `any` = `allow all` |
+| `/etc/nginx/ihw.d/allow_admin_cmds.inc` | in a location | `allow 127.0.0.1` + the admin networks + `deny all`; `any` = `127.0.0.1` only |
+| `/etc/nginx/ihw.d/allow_internal.inc` | in a location | loopback, the private ranges (`10/8`, `172.16/12`, `192.168/16`, `fc00::/7`) and the admin networks + `deny all`; used by `ORDS_N_INTERNAL_PATHS=true` |
+
+The three snippets are the only place where addresses are written. Changing the
+admin network: `04-root_nginx.sh --apply --admin-range <list>`. Why three and
+not one: `any` has to open `/console` and `/em`, but never the Reports admin
+commands. Concept and path list:
+[nginx_as_secure_proxy.md](../../80-FMW-Architecture/nginx_as_secure_proxy.md). `include`
+stands alone on its line, because the collectors expand only such lines.
 
 ### Admin network (`ADMIN_IP_RANGE`) – optional
 
@@ -169,8 +204,8 @@ interview, which stays short) and saved in `environment.conf`:
 | Menu choice | `ADMIN_IP_RANGE` | Effect |
 |---|---|---|
 | 1 Host network only (default) | network(s) of the interface with the default route, e.g. `10.10.10.0/24` | admin URLs only from the server's own subnet |
-| 2 Own list | `CIDR/IP,CIDR/IP` (IPv4 / IPv6) | one `allow` line per entry |
-| 3 `any` | `any` | `/console`, `/em`: no `allow`/`deny` (WebLogic login only) – WARN; Reports admin web commands: **localhost only** (`allow 127.0.0.1; deny all`) |
+| 2 Own list | `CIDR/IP,CIDR/IP` (IPv4 / IPv6) | one `allow` line per entry in the snippets |
+| 3 `any` | `any` | `/console`, `/em`: `allow all` (WebLogic login only) – WARN; Reports admin web commands: **localhost only** (`allow 127.0.0.1; deny all`) |
 
 Without `--apply` the preview uses the host network (or the stored value).
 An invalid value (not CIDR / IP / `any`) stops the script. Installations
@@ -190,10 +225,9 @@ with `L1` they still show server, job and environment details to anyone
 who knows a password):
 
 ```nginx
+# /etc/nginx/oracle-wls.d/reports.conf
 location ~* ^/reports/rwservlet/(getserverinfo|showjobs|showenv|showmap|showauth|delauth|killjobid|parsequery|stopserver) {
-    allow 127.0.0.1;
-    allow ##ADMIN_IP_RANGE##;
-    deny  all;
+    include /etc/nginx/ihw.d/allow_admin_cmds.inc;   # allow 127.0.0.1; allow <admin networks>; deny all;
     proxy_pass http://wls_reports;
 }
 ```
@@ -307,6 +341,7 @@ into `/etc/nginx/conf.d/oracle-wls.conf`, `nginx -t`, `systemctl reload nginx`.
 | (none) | Show substituted config preview, make no changes |
 | `--apply` | Install Nginx, deploy config, enable service |
 | `--admin-range <list>\|any` | set `ADMIN_IP_RANGE` (saved in `environment.conf`), see [Admin network](#admin-network-admin_ip_range--optional) |
+| `--render-only <dir>` | write the rendered file set below `<dir>` (tree of `/etc/nginx`) and stop; no root, nothing else changed, not together with `--apply` |
 | `--help` | Show usage |
 
 ---
@@ -319,6 +354,17 @@ nginx -t
 
 # Verify ports and server_name match environment.conf
 grep -E "server_name|upstream|proxy_pass|ssl_certificate" /etc/nginx/conf.d/oracle-wls.conf
+
+# Product files and address snippets
+ls /etc/nginx/oracle-wls.d/ /etc/nginx/ihw.d/
+grep -v '^#' /etc/nginx/ihw.d/allow_admin.inc
+# Expected: one allow line per ADMIN_IP_RANGE entry and "deny  all;"
+
+# Effective configuration with every include resolved
+nginx -T 2>/dev/null | grep -A3 "location /console"
+
+# Way back: the backups of the run
+ls -a /etc/nginx/conf.d/oracle-wls.conf.bak_* /etc/nginx/oracle-wls.d/.*.bak_* /etc/nginx/ihw.d/.*.bak_*
 
 # Service enabled for autostart
 systemctl is-enabled nginx

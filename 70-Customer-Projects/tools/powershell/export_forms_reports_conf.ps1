@@ -104,7 +104,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.2"   # bump on every change - shown in the report
+$SCRIPT_VERSION = "2026-12-09.1"   # bump on every change - shown in the report
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -325,7 +325,8 @@ foreach ($d in @(_dirs (ihwt-jp @($CFG, "components", "OHS", "instances"))) + @(
 }
 foreach ($e in @(ihwt-webtier-find @() $procs)) {
     $t = $e.Substring(0, $e.IndexOf(';')); $f = $e.Substring($e.IndexOf(';') + 1)
-    $cf = @($f) + @(_glob (Join-Path (Split-Path -Parent $f) "conf.d") "*.conf")
+    # oracle-wls.d: product files of the library layout (forms.conf, ords_N.conf)
+    $cf = @($f) + @(_glob (Join-Path (Split-Path -Parent $f) "conf.d") "*.conf") + @(_glob (Join-Path (Split-Path -Parent $f) "oracle-wls.d") "*.conf")
     foreach ($c in $cf) {
         $txt = _text $c
         if ($t -eq 'nginx') {

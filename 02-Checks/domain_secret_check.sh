@@ -199,12 +199,27 @@ if [ "${#_ngx[@]}" -eq 0 ]; then
     info "  no readable Nginx configuration (/etc/nginx/conf.d, oracle-wls.d) – web tier not checked"
 else
     for _f in "${_ngx[@]}"; do
-        # every location block on an admin path: needs "deny all" after an allow
-        awk -v f="$_f" '
+        # every location block on an admin path: needs "deny all" after an allow.
+        # An include inside the location is read too (address snippets
+        # /etc/nginx/ihw.d/allow_*.inc of 09-Install/04-root_nginx.sh since
+        # 2026-12-09); relative paths start at /etc/nginx, globs are not followed.
+        # IHW_TEST_NGINX_PREFIX (tests only) is put in front of the include path.
+        awk -v f="$_f" -v pre="${IHW_TEST_NGINX_PREFIX:-}" '
+            function rule(w1, w2,   a) {
+                if (w1 == "allow") { a=w2; sub(/;$/, "", a); allow=allow " " a }
+                if (w1 == "deny" && w2 ~ /^all;?$/) deny=1
+            }
             /^[[:space:]]*location[[:space:]]/ { inloc=1; path=$0; depth=0; allow=""; deny=0 }
             inloc { n=gsub(/\{/, "{"); depth+=n; m=gsub(/\}/, "}"); depth-=m
-                    if ($1 == "allow") { a=$2; sub(/;$/, "", a); allow=allow " " a }
-                    if ($1 == "deny" && $2 ~ /^all;?$/) deny=1
+                    rule($1, $2)
+                    if ($1 == "include") {
+                        inc=$2; sub(/;$/, "", inc)
+                        if (inc !~ /^\//) inc="/etc/nginx/" inc
+                        if (inc !~ /[*?]/) {
+                            while ((getline l < (pre inc)) > 0) { split(l, w, " "); rule(w[1], w[2]) }
+                            close(pre inc)
+                        }
+                    }
                     if (depth <= 0 && (n > 0 || m > 0)) {
                         if (path ~ /\/(console|em|management|rconsole|consolehelp|wls-exporter)([[:space:];{\/]|$)/) {
                             p=path; sub(/^[[:space:]]*location[[:space:]]+/, "", p); sub(/[[:space:]]*\{.*/, "", p)

@@ -495,7 +495,7 @@ Consequences:
 | Reports tools `reptools1` | `O/bin/rwrun`, `rwconverter` … | `D/config/fmwconfig/components/ReportsToolsComponent/reptools1/` (`rwbuilder.conf`, `rwnetwork.conf`), wrappers `D/reports/bin/*.sh` | per call (`~/oradiag_<user>/` ADR for crashes) |
 | OPSS | `O/oracle_common/modules/oracle.jps` | `D/config/fmwconfig/jps-config.xml`, `jps-config-jse.xml`, DB schema `_OPSS` | in the server logs (`*-diagnostic.log`) |
 | Autostart (this repo) | – | `$ORACLE_BASE/admin/fr_domain/ctrl/` (`fmw_env.sh`, keyfiles) | `$ORACLE_BASE/admin/fr_domain/ctrl/log/` |
-| NGINX (OS) | `nginx` RPM | `/etc/nginx/conf.d/oracle-wls.conf`, `/etc/nginx/oracle-wls.d/*.conf` | `/var/log/nginx/` (root) |
+| NGINX (OS) | `nginx` RPM | `/etc/nginx/conf.d/oracle-wls.conf`, `/etc/nginx/oracle-wls.d/*.conf`, `/etc/nginx/ihw.d/*.inc` | `/var/log/nginx/` (root) |
 | ORDS (outside the domain) | `$ORACLE_BASE/product/ords/ords-<ver>` | `$ORACLE_BASE/product/ords/ords_1/config/` (only config, wallet) | `/var/log/ords_1/` (`03-Logs --component ords`) |
 
 Log families:

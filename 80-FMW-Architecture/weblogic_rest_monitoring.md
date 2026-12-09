@@ -267,7 +267,7 @@ wlsmon checks all three every hour (`security.json`, tab "Security"):
 | Check id | What | Level |
 |---|---|---|
 | `mgmt_rest_proxied` | a `location` for `/management` (or a catch-all `/` to the AdminServer port) in the Nginx configuration, plus an anonymous request to `/management/weblogic/latest` through the own Nginx with Host / SNI of the server block – anything other than 403 / 404 counts | CRIT |
-| `admin_locations` | every location that proxies to the AdminServer port (resolved through the `upstream` blocks) has `deny all` and no `allow all` | WARN |
+| `admin_locations` | every location that proxies to the AdminServer port (resolved through the `upstream` blocks) has `deny all` and no `allow all`, also when they come from an included file (`/etc/nginx/ihw.d/allow_admin.inc`, since 2026-12-09) | WARN |
 | `admin_listen` | the AdminServer port listens only on the loopback (`/proc/net/tcp`, `tcp6`) | WARN |
 
 Test host 2026-11-20:

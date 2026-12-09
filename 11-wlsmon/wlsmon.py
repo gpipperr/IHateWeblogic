@@ -1770,8 +1770,28 @@ def nginx_locations(text):
             elif depth == 1:
                 body.append(ch)
             i += 1
-        out.append((m.group(1) or "", m.group(2), "".join(body)))
+        out.append((m.group(1) or "", m.group(2), nginx_expand_includes("".join(body))))
     return out
+
+
+INC_RE = re.compile(r"\binclude\s+([^;\s]+)\s*;")
+
+
+def nginx_expand_includes(body):
+    """body of a location with the content of its include files appended -
+    the address snippets /etc/nginx/ihw.d/allow_*.inc of 09-Install/04-root_nginx.sh
+    (since 2026-12-09) hold the allow / deny lines. Relative paths start at
+    /etc/nginx; one level, comments removed."""
+    extra = []
+    for inc in INC_RE.findall(body):
+        path = inc if inc.startswith("/") else os.path.join("/etc/nginx", inc)
+        for f in sorted(glob.glob(P(path))):
+            try:
+                with open(f, encoding="utf-8", errors="replace") as fh:
+                    extra.append(re.sub(r"#[^\n]*", "", fh.read()))
+            except OSError:
+                pass
+    return body + ("\n" + "\n".join(extra) if extra else "")
 
 
 def nginx_upstreams(text):

@@ -350,6 +350,7 @@ download URLs are in [`oracle_software_version.conf`](https://github.com/gpipper
 | `ORDS_1_PORT` | `8081` | Jetty listener on `127.0.0.1` |
 | `ORDS_1_CONTEXT` | `/ords` | URL context = Nginx location |
 | `ORDS_1_IMAGE_PREFIX` | `/i/` | APEX `IMAGE_PREFIX` of this DB = Nginx alias to `/srv/apex/apex_1` |
+| `ORDS_1_INTERNAL_PATHS` | `false` | not asked; `true` = `/ords/_/` (landing page, REST-enabled SQL, Instance API) only for internal addresses, rule from `/etc/nginx/ihw.d/allow_internal.inc` ([nginx_as_secure_proxy.md](../../80-FMW-Architecture/nginx_as_secure_proxy.md)); applied by `12-APEX-Ords/05-setup-nginx.sh --apply` |
 | `ORDS_JAVA_HEAP` | `2G` | `-Xms` = `-Xmx` of every ORDS (dev 1–2 G, prod ≥ 4 G) |
 | `APEX_TABLESPACE` | `APEX_DATA` | `apexins.sql` tablespace (created if missing) |
 | `APEX_TEMP_TABLESPACE` | *(empty)* | temp tablespace for `apexins.sql`; empty = `DEFAULT_TEMP_TABLESPACE` of the DB ([`12-APEX-Ords/01-prepare-database.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/01-prepare-database.sh) detects it and writes it back) |

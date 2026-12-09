@@ -436,7 +436,8 @@ IHateWeblogic/
 │   ├── 99-oracle_deinstall_fmw.sh   – Teardown: remove FMW completely for a clean reinstall,
 │   │                                   keeps a database on the same host (irreversible)
 │   ├── oracle_software_version.conf – Pinned FMW/JDK/patch version numbers
-│   ├── nginx-wls.conf.template      – Nginx reverse-proxy config template
+│   ├── nginx-wls.conf.template      – Nginx main file (TLS, headers, upstreams, includes)
+│   ├── nginx-{weblogic_admin,forms,reports}.conf.template – one Nginx file per product
 │   ├── nginx-index.html.template    – start page https://<host>/ with the link to /formsWeb/
 │   ├── forms_templates/             – 6 editable Forms config templates + README
 │   │                                   (default.env, formsweb.cfg, webutil.cfg, Registry.dat, res files)

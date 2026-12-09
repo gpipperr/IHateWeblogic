@@ -1,0 +1,37 @@
+# =============================================================================
+# nginx-reports.conf.template – Oracle Reports /reports (admin web commands class admin)
+# =============================================================================
+# Managed by : 09-Install/04-root_nginx.sh (renders /etc/nginx/oracle-wls.d/reports.conf)
+# Included   : INSIDE the 443 server block of /etc/nginx/conf.d/oracle-wls.conf
+#              (include /etc/nginx/oracle-wls.d/*.conf) - no server {} here
+# Concept    : 80-FMW-Architecture/nginx_as_secure_proxy.md (one file per product,
+#              addresses only in /etc/nginx/ihw.d/*.inc)
+# =============================================================================
+
+# --- Oracle Reports (/reports) ----------------------------------------
+# --- Reports admin web commands: localhost + admin network only -------
+# /etc/nginx/ihw.d/allow_admin_cmds.inc = allow 127.0.0.1 + ADMIN_IP_RANGE +
+# deny all; with ADMIN_IP_RANGE=any: 127.0.0.1 only (never open)
+# getserverinfo / showjobs / showenv / showmap show server, job and
+# environment details, killjobid / stopserver change state; status checks
+# of the scripts call 127.0.0.1:<WLS_REPORTS_PORT> directly. Users keep
+# getjobid / showjobid / showmyjobs (fetch their own results).
+# (09-Install/docs/81-reports_rwservlet_security.md, 2026-10-23)
+location ~* ^/reports/rwservlet/(getserverinfo|showjobs|showenv|showmap|showauth|delauth|killjobid|parsequery|stopserver) {
+    include /etc/nginx/ihw.d/allow_admin_cmds.inc;
+    proxy_pass http://wls_reports;
+    proxy_cookie_path /reports /reports;
+}
+
+location /reports/ {
+    proxy_pass http://wls_reports;
+    proxy_cookie_path /reports /reports;
+
+    # Reports job downloads can be large and slow
+    proxy_read_timeout 300s;
+    proxy_send_timeout 300s;
+}
+
+location /reports {
+    return 301 /reports/;
+}

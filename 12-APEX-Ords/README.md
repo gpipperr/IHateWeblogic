@@ -379,6 +379,17 @@ location /i/ {
 # second instance: /ords_2/ -> 127.0.0.1:8082/ords_2/, /i_2/ -> /srv/apex/apex_2/
 ```
 
+**`/ords/_/` only for internal addresses (switch, since 2026-12-09):** with
+`ORDS_1_INTERNAL_PATHS=true` in `environment.conf` the file gets a further
+`location ^~ /ords/_/` with `include /etc/nginx/ihw.d/allow_internal.inc;`
+(loopback, private ranges and the admin networks; written by
+`09-Install/04-root_nginx.sh`). `/ords/_/` is ORDS itself: landing page,
+REST-enabled SQL, statistics, Instance API; applications do not need it
+([ords_architecture.md §6.2](../80-FMW-Architecture/ords_architecture.md#62-the-path-_-is-ords-itself)).
+Default `false` until it has run with APEX Builder and the applications of a
+host; `05-setup-nginx.sh --apply` writes the change, a public address then
+gets 403. Concept: [nginx_as_secure_proxy.md](../80-FMW-Architecture/nginx_as_secure_proxy.md).
+
 **Client IP to PL/SQL (customer finding, October 2026):** with Apache the
 fix was `ProxyAddHeaders Off` plus `RequestHeader set X-Forwarded-For
 "expr=%{REMOTE_ADDR}"`. The header must be **overwritten** with the real

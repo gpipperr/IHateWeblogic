@@ -167,6 +167,9 @@ ORDS_1_DB_ALIAS=
 ORDS_1_PORT=8081
 ORDS_1_CONTEXT=/ords
 ORDS_1_IMAGE_PREFIX=/i/
+# true = /ords/_/ (ORDS landing page, REST-enabled SQL, Instance API) only for internal
+# addresses (/etc/nginx/ihw.d/allow_internal.inc) - 12-APEX-Ords/05-setup-nginx.sh
+ORDS_1_INTERNAL_PATHS=false
 ORDS_JAVA_HEAP=2G
 APEX_TABLESPACE=APEX_DATA
 # empty = DEFAULT_TEMP_TABLESPACE of the DB (01-prepare-database.sh writes it back)

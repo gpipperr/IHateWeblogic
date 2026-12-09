@@ -63,7 +63,7 @@ Statements are marked as described in [README.md](README.md)
 | Topic | What to know |
 |---|---|
 | Processes | one **master** (reads the configuration, owns the listen sockets, root / service account) and **worker** processes (handle the requests, unprivileged user on Linux) |
-| Configuration | `nginx.conf` + `include` files; this library: `/etc/nginx/conf.d/oracle-wls.conf` and `/etc/nginx/oracle-wls.d/*.conf` (one file per application: ORDS, wlsmon ...). `server` blocks are chosen by listen address + `server_name`, `location` blocks by the longest prefix / first matching regex |
+| Configuration | `nginx.conf` + `include` files; this library: `/etc/nginx/conf.d/oracle-wls.conf`, `/etc/nginx/oracle-wls.d/*.conf` (one file per product: WebLogic admin, Forms, Reports, ORDS, wlsmon) and `/etc/nginx/ihw.d/*.inc` (the addresses, [nginx_as_secure_proxy.md](nginx_as_secure_proxy.md) §5). `server` blocks are chosen by listen address + `server_name`, `location` blocks by the longest prefix / first matching regex |
 | Inheritance trap | `proxy_set_header` of a `server` is inherited by a `location` **only if that location sets none itself**: one single line in a location drops all inherited headers ([04-root_nginx.md](../09-Install/docs/04-root_nginx.md)) |
 | Test / show | `nginx -t` (syntax + files), `nginx -T` (the configuration with all includes), `nginx -V` (version, OpenSSL it was **built** with and **runs** with, modules) |
 | Reload vs restart | `reload` starts new workers with the new configuration; a new **binary** or a new **OpenSSL library** needs a **restart**. After an OpenSSL update a reload keeps the old library in memory |

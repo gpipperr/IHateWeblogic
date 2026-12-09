@@ -12,6 +12,8 @@
 #                 /etc/nginx/oracle-wls.d/ords_N.conf (backup, nginx -t, reload,
 #                 rollback on error) – X-Forwarded-For overwritten, never appended
 #              5. HTTPS check: <prefix>apex_version.txt and <context>/
+#              ORDS_N_INTERNAL_PATHS=true: <context>/_/ only for internal addresses
+#              (/etc/nginx/ihw.d/allow_internal.inc of 09-Install/04-root_nginx.sh)
 # Call     : ./12-APEX-Ords/05-setup-nginx.sh [--apply] [--instance N] [--sys-sec FILE]
 # Runs as  : oracle (Nginx files via sudo, else the commands are printed)
 # Requires : 04-install-ords.sh, 09-Install/04-root_nginx.sh + 05-root_nginx_ssl.sh
@@ -63,6 +65,10 @@ IMAGE_DIR="$WEB/apex_${INST}"
 MAIN_CONF="/etc/nginx/conf.d/oracle-wls.conf"
 INC_DIR="/etc/nginx/oracle-wls.d"
 CONF="$INC_DIR/ords_${INST}.conf"
+# ORDS_N_INTERNAL_PATHS=true: <context>/_/ only for internal addresses
+# (80-FMW-Architecture/nginx_as_secure_proxy.md, default false)
+INTERNAL="$(_v INTERNAL_PATHS false)"
+INTERNAL_INC="/etc/nginx/ihw.d/allow_internal.inc"
 FQDN="${WLS_SERVER_FQDN:-$(hostname -f)}"
 
 printLine
@@ -71,6 +77,7 @@ printList "Location"     20 "${CTX}/ -> http://127.0.0.1:${PORT}${CTX}/"
 printList "Images"       20 "${PREFIX} -> ${IMAGE_DIR}/"
 printList "Nginx file"   20 "$CONF"
 printList "Public URL"   20 "https://${FQDN}${CTX}/"
+printList "${CTX}/_/"    20 "$([ "$INTERNAL" = "true" ] && printf 'internal only (%s)' "$INTERNAL_INC" || printf 'public (ORDS_%s_INTERNAL_PATHS=false)' "$INST")"
 
 # =============================================================================
 # 1. Nginx main configuration includes the instance files
@@ -85,6 +92,15 @@ if grep -qE '^[[:space:]]*include[[:space:]]+/etc/nginx/oracle-wls\.d/\*\.conf;'
 else
     fail "$MAIN_CONF has no 'include $INC_DIR/*.conf;' – re-render it: 09-Install/04-root_nginx.sh --apply (template since 2026-10-23)"
     INC_OK=false
+fi
+if [ "$INTERNAL" = "true" ]; then
+    if [ -r "$INTERNAL_INC" ]; then
+        ok "$INTERNAL_INC present (class internal for ${CTX}/_/)"
+    else
+        fail "$INTERNAL_INC missing – 09-Install/04-root_nginx.sh --apply first (writes the address snippets)"
+    fi
+elif [ "$INTERNAL" != "false" ]; then
+    fail "ORDS_${INST}_INTERNAL_PATHS='$INTERNAL' – true or false"
 fi
 
 # =============================================================================
@@ -154,6 +170,11 @@ TMP="$(mktemp)"
 tpl_render "$SCRIPT_DIR/templates/nginx-ords.conf.template" "$TMP" \
     "CONTEXT=$CTX" "PORT=$PORT" "PREFIX=$PREFIX" "IMAGE_DIR=$IMAGE_DIR" "INST=ords_${INST}" \
     || { rm -f "$TMP"; print_summary; exit 2; }
+if [ "$INTERNAL" = "true" ]; then
+    sed -i '/#@ORDS_INTERNAL_\(BEGIN\|END\)@/d' "$TMP"
+else
+    sed -i '/#@ORDS_INTERNAL_BEGIN@/,/#@ORDS_INTERNAL_END@/d' "$TMP"
+fi
 if ihw_run_root cmp -s "$TMP" "$CONF" 2>/dev/null; then
     ok "$CONF up to date"; NEW_CONF=false
 else
@@ -216,6 +237,13 @@ case "$_code" in
     200|301|302|303) ok "https://${FQDN}${CTX}/apex -> HTTP $_code" ;;
     *)               fail "https://${FQDN}${CTX}/apex -> HTTP ${_code:-none} (Nginx error log, ${ORDS_LOG_BASE:-/var/log}/ords_${INST})" ;;
 esac
+if [ "$INTERNAL" = "true" ]; then
+    # from the host itself = 127.0.0.1 = internal -> must still answer
+    _code="$(curl "${_c[@]}" -o /dev/null -w '%{http_code}' "https://${FQDN}${CTX}/_/landing" 2>/dev/null)"
+    [ "$_code" = "200" ] && ok "https://${FQDN}${CTX}/_/landing from the host -> HTTP 200 (internal)" \
+        || warn "https://${FQDN}${CTX}/_/landing from the host -> HTTP ${_code:-none} (expected 200)"
+    info "From a public address ${CTX}/_/ now answers 403 - check from outside: curl -sk -o /dev/null -w '%{http_code}' https://${FQDN}${CTX}/_/landing"
+fi
 info "Browser: https://${FQDN}${CTX}/apex – workspace INTERNAL, user ADMIN (password in apex_sec.conf.des3)"
 
 printLine

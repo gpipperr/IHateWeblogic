@@ -68,7 +68,7 @@ Shapes and colours (simple technical style, white background)
         |                                 |                 |              (admins)
         v  public paths                   v  internal       v  admin paths
  ===================== ring wall: Nginx :443, path rules ==========================
-   [public]                       [internal, planned]    [admin]
+   [public]                       [internal, switch]     [admin]
    /forms/  /formsWeb/            /ords/_/               /console  /em
    /reports/rwservlet             own REST modules       rwservlet admin commands
    /ords/r/<app>  /i/                                    APEX Builder (planned)

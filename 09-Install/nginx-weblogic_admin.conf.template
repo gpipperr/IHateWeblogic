@@ -1,0 +1,27 @@
+# =============================================================================
+# nginx-weblogic_admin.conf.template – WebLogic admin paths /console, /em (class admin)
+# =============================================================================
+# Managed by : 09-Install/04-root_nginx.sh (renders /etc/nginx/oracle-wls.d/weblogic_admin.conf)
+# Included   : INSIDE the 443 server block of /etc/nginx/conf.d/oracle-wls.conf
+#              (include /etc/nginx/oracle-wls.d/*.conf) - no server {} here
+# Concept    : 80-FMW-Architecture/nginx_as_secure_proxy.md (one file per product,
+#              addresses only in /etc/nginx/ihw.d/*.inc)
+# =============================================================================
+
+# --- WebLogic Admin Console (/console) --------------------------------
+# Class admin: /etc/nginx/ihw.d/allow_admin.inc (allow lines of ADMIN_IP_RANGE +
+# deny all; "any" = allow all). include on its own line - the collectors only
+# expand include lines that stand alone.
+location /console {
+    include /etc/nginx/ihw.d/allow_admin.inc;
+    proxy_pass http://wls_admin;
+    # no proxy_set_header here – it would drop the inherited headers
+}
+
+# --- WebLogic Enterprise Manager (/em) --------------------------------
+location /em {
+    include /etc/nginx/ihw.d/allow_admin.inc;
+    proxy_pass http://wls_admin;
+}
+
+# /management (REST Management API) has NO location on purpose: never routed.
