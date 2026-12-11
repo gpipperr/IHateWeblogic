@@ -71,7 +71,7 @@
 
 set -u
 umask 077
-VERSION="2026-12-07.6"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-11.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -161,20 +161,13 @@ say "Output: $OUT"
 [ -n "$OLDOPT" ] && say "note:$OLDOPT is the default now - option ignored"
 
 # --- locate ORACLE_HOME / DOMAIN_HOME ------------------------------------------
-if [ -z "$OH" ] || [ ! -d "$OH/OPatch" ]; then
-    for c in /oracle/product/mw /u01/app/oracle/fmw /u01/oracle/fmw \
-             /u01/app/oracle/middleware /u01/oracle/middleware; do
-        [ -d "$c/OPatch" ] && { OH="$c"; break; }
-    done
-fi
-[ -d "${OH:-/nonexistent}/OPatch" ] || { printf 'ORACLE_HOME not found – use -o\n' >&2; OH=""; }
-while [ "${OH%/}" != "$OH" ] && [ "$OH" != / ]; do OH="${OH%/}"; done   # ORACLE_HOME=/app/oracle/mw/ seen 2026-11-26
-if [ -z "$DH" ] && [ -n "$OH" ] && [ -r "$OH/domain-registry.xml" ]; then
-    DH="$(sed -n 's/.*location="\([^"]*\)".*/\1/p' "$OH/domain-registry.xml" | head -1)"
-fi
-if [ -z "$DH" ]; then
-    DH="$(ps -eo args 2>/dev/null | sed -n 's/.*-Dweblogic\.RootDirectory=\([^ ]*\).*/\1/p' | head -1)"
-fi
+_oh_given="$OH"
+OH="$(ihwt_oh_find "$OH" "$DH")"      # given -o / env, domain, processes, inventory, defaults
+[ -n "$_oh_given" ] && [ "${_oh_given%/}" != "$OH" ] && say "note: ORACLE_HOME $_oh_given is no Forms & Reports home - using ${OH:-none}"
+[ -n "$DH" ] || DH="$(ihwt_dh_find "$OH")"
+[ -n "$OH" ] || OH="$(ihwt_oh_find "" "$DH")"   # second try once the domain is known
+[ -n "$OH" ] || printf 'ORACLE_HOME not found – use -o\n' >&2
+unset _oh_given
 [ -n "$DH" ] && [ ! -f "$DH/config/config.xml" ] && { printf 'DOMAIN_HOME %s has no config.xml – use -d\n' "$DH" >&2; DH=""; }
 
 # --- Reports monitor user: ask once when a Reports server runs (2026-12-07) -----

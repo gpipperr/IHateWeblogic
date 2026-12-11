@@ -8,6 +8,16 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-11
+
+- **Customer tools find the Forms & Reports home by themselves** (`collect_fmw_env.sh` /
+  `export_forms_reports_conf.sh` 2026-12-11.1, `ihw_tools_lib.sh` 2026-12-11.1: `ihwt_oh_find`,
+  `ihwt_dh_find`): from the domain, the running Forms / Reports processes and the central inventory,
+  not only from `$ORACLE_HOME` and a fixed path list; a BI / plain WebLogic home on the same host is
+  skipped, the domain of `WLS_FORMS` / `WLS_REPORTS` wins over other domains. A customer collection
+  without `ORACLE_HOME` in the shell had no inventory and no patch level.
+  [tools/README.md](70-Customer-Projects/tools/README.md#collect_fmw_envsh)
+
 ## 2026-12-09
 
 - **12-APEX-Ords reviewed script by script against the architecture pages.** New read-only checks:

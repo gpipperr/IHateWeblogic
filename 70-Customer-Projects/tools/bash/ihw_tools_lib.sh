@@ -16,8 +16,77 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-07.5"
+IHWT_LIB_VERSION="2026-12-11.1"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
+
+# -----------------------------------------------------------------------------
+# ihwt_fr_home_ok <dir> - 0 when <dir> is a Forms & Reports Oracle Home
+#   (OPatch + forms/ or reports/) - a BI / OAS / plain WebLogic home on the same
+#   host has OPatch too and must not win
+# -----------------------------------------------------------------------------
+ihwt_fr_home_ok() {
+    [ -n "${1:-}" ] && [ -d "$1/OPatch" ] && { [ -d "$1/forms" ] || [ -d "$1/reports" ]; }
+}
+
+# -----------------------------------------------------------------------------
+# ihwt_oh_find [<ORACLE_HOME given>] [<DOMAIN_HOME given>] - print the Forms &
+# Reports ORACLE_HOME (no trailing /), empty when none was found.
+# Order: the given value, the domain (setDomainEnv.sh MW_HOME / ORACLE_HOME,
+# parents of a domain inside the home), running frmweb / rwserver binaries,
+# WLS_FORMS / WLS_REPORTS (-Dcommon.components.home), the homes of the
+# central inventory (/etc/oraInst.loc), fixed default paths.
+# Customer 2026-12-11: ORACLE_HOME not set, home /app/oracle/mw with the domain
+# inside and a BI home /app/oracle/bi next to it - the old fixed list found
+# nothing and the patch level was missing.
+# -----------------------------------------------------------------------------
+ihwt_oh_find() {
+    local given="${1:-}" dh="${2:-}" c p inv d
+    given="${given%/}"
+    if ihwt_fr_home_ok "$given"; then printf '%s' "$given"; return 0; fi
+    {
+        if [ -n "$dh" ] && [ -r "$dh/bin/setDomainEnv.sh" ]; then
+            sed -n -E 's/^[[:space:]]*(export[[:space:]]+)?(MW_HOME|ORACLE_HOME)="?([^"$;[:space:]]+)"?.*/\3/p' "$dh/bin/setDomainEnv.sh"
+        fi
+        d="$dh"
+        while [ -n "$d" ] && [ "$d" != / ]; do d="$(dirname "$d")"; printf '%s\n' "$d"; done
+        for p in $(pgrep -x frmweb 2>/dev/null | head -3) $(pgrep -x rwserver 2>/dev/null | head -3); do
+            c="$(readlink -f "/proc/$p/exe" 2>/dev/null)"; [ -n "$c" ] && dirname "$(dirname "$c")"
+        done
+        ps -eo args 2>/dev/null | grep -E 'weblogic\.Name=(WLS_FORMS|WLS_REPORTS)' \
+            | sed -n 's/.*-Dcommon\.components\.home=\([^ ]*\)\/oracle_common.*/\1/p'
+        inv="$(sed -n 's/^inventory_loc=//p' /etc/oraInst.loc 2>/dev/null)"
+        [ -r "$inv/ContentsXML/inventory.xml" ] && \
+            sed -n 's/.*<HOME [^>]*LOC="\([^"]*\)".*/\1/p' "$inv/ContentsXML/inventory.xml"
+        printf '%s\n' /u01/app/oracle/fmw /u01/oracle/fmw /oracle/product/mw /app/oracle/mw \
+            /u01/app/oracle/middleware /u01/oracle/middleware /app/oracle/middleware
+    } 2>/dev/null | while read -r c; do
+        c="${c%/}"
+        if ihwt_fr_home_ok "$c"; then printf '%s' "$c"; break; fi
+    done
+}
+
+# -----------------------------------------------------------------------------
+# ihwt_dh_find <ORACLE_HOME> - print the DOMAIN_HOME of the Forms & Reports
+#   domain: domain-registry.xml of the home, then the RootDirectory of a running
+#   WLS_FORMS / WLS_REPORTS, then of any WebLogic server whose domain has a
+#   formsapp / reports deployment. Never a BI domain by chance (head -1 of all
+#   servers picked whatever ran first).
+# -----------------------------------------------------------------------------
+ihwt_dh_find() {
+    local oh="${1:-}" c
+    {
+        [ -n "$oh" ] && [ -r "$oh/domain-registry.xml" ] && \
+            sed -n 's/.*location="\([^"]*\)".*/\1/p' "$oh/domain-registry.xml"
+        ps -eo args 2>/dev/null | grep -E 'weblogic\.Name=(WLS_FORMS|WLS_REPORTS)' \
+            | sed -n 's/.*-Dweblogic\.RootDirectory=\([^ ]*\).*/\1/p'
+        ps -eo args 2>/dev/null | sed -n 's/.*-Dweblogic\.RootDirectory=\([^ ]*\).*/\1/p'
+    } | while read -r c; do
+        c="${c%/}"
+        [ -f "$c/config/config.xml" ] || continue
+        grep -q -E '<name>(formsapp|reports)' "$c/config/config.xml" 2>/dev/null || continue
+        printf '%s' "$c"; break
+    done
+}
 
 # -----------------------------------------------------------------------------
 # ihwt_mask - mask secrets in a text stream (stdin -> stdout)

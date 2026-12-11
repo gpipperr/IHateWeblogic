@@ -67,7 +67,7 @@ umask 077
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
 . "$_IHWT_DIR/ihw_tools_lib.sh" || { printf 'ihw_tools_lib.sh missing next to %s\n' "$0" >&2; exit 2; }
-VERSION="2026-12-09.1"   # bump on every change – shown in the report
+VERSION="2026-12-11.1"   # bump on every change – shown in the report
 
 OH="${ORACLE_HOME:-}"; DH="${DOMAIN_HOME:-}"; OUTBASE="/tmp"
 MASKED=false; FONTS=false; KEEP=false; MOVED=""; JAR_DIRS=()
@@ -112,20 +112,13 @@ fi
 [ -n "$MOVED" ] && say "NOTE:$MOVED - the load profile moved to collect_fmw_env.sh (2026-11-16), ignored here"
 
 # --- locate ORACLE_HOME / DOMAIN_HOME (as collect_fmw_env.sh) --------------------
-if [ -z "$OH" ] || [ ! -d "$OH/OPatch" ]; then
-    for c in /oracle/product/mw /u01/app/oracle/fmw /u01/oracle/fmw \
-             /u01/app/oracle/middleware /u01/oracle/middleware; do
-        [ -d "$c/OPatch" ] && { OH="$c"; break; }
-    done
-fi
+_oh_given="$OH"
+OH="$(ihwt_oh_find "$OH" "$DH")"      # given -o / env, domain, processes, inventory, defaults
+[ -n "$DH" ] || DH="$(ihwt_dh_find "$OH")"
+[ -n "$OH" ] || OH="$(ihwt_oh_find "" "$DH")"   # second try once the domain is known
+[ -n "$_oh_given" ] && [ "${_oh_given%/}" != "$OH" ] && say "note: ORACLE_HOME $_oh_given is no Forms & Reports home - using ${OH:-none}"
 [ -d "${OH:-/nonexistent}" ] || { printf 'ORACLE_HOME not found – use -o\n' >&2; exit 2; }
-# no trailing / (ORACLE_HOME=/app/oracle/mw/ at a customer 2026-11-26: "$OH"/* then
-# matched nothing and Oracle's own jlib / forms/j2ee jars were exported as customer jars)
-while [ "${OH%/}" != "$OH" ] && [ "$OH" != / ]; do OH="${OH%/}"; done
-if [ -z "$DH" ] && [ -r "$OH/domain-registry.xml" ]; then
-    DH="$(sed -n 's/.*location="\([^"]*\)".*/\1/p' "$OH/domain-registry.xml" | head -1)"
-fi
-[ -z "$DH" ] && DH="$(ps -eo args 2>/dev/null | sed -n 's/.*-Dweblogic\.RootDirectory=\([^ ]*\).*/\1/p' | head -1)"
+unset _oh_given
 [ -f "${DH:-/nonexistent}/config/config.xml" ] || { printf 'DOMAIN_HOME not found (config/config.xml) – use -d\n' >&2; exit 2; }
 while [ "${DH%/}" != "$DH" ] && [ "$DH" != / ]; do DH="${DH%/}"; done
 CFG="$DH/config/fmwconfig"

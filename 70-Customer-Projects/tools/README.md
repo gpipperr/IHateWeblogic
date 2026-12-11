@@ -111,6 +111,15 @@ an analysis always needs both. Since 2026-11-05.1 the result is an
 **encrypted ZIP** (`fmw_collect_<host>_<ts>.zip.enc` + `.sha256`) – masked,
 but with host names, IPs and paths of the customer.
 
+**Finding the Oracle Home** (since 2026-12-11.1, same in the export): `-o`
+or `$ORACLE_HOME` when it is a Forms & Reports home (`OPatch` plus `forms/` or
+`reports/`), else the domain (`setDomainEnv.sh`, the parents of a domain
+inside the home), the running `frmweb` / `rwserver`, `WLS_FORMS` /
+`WLS_REPORTS`, the homes of the central inventory, fixed default paths. A BI
+or plain WebLogic home on the same host is skipped. Before, a host without
+`ORACLE_HOME` in the shell and a home outside the fixed list gave a
+collection without inventory and patch level (customer 2026-12-11).
+
 ```bash
 # as the software owner of the Oracle Home (oracle), not root - from the
 # unpacked tools ZIP (needs ihw_tools_lib.sh next to it)
