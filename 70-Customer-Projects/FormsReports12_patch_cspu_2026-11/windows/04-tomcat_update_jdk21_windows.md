@@ -97,6 +97,9 @@ stopped or removed a Tomcat.
 | Fact | Evidence |
 |---|---|
 | Tomcat 9.0.121 -> 9.0.124 by a new directory beside the old one and re-pointing the existing link `C:\srv\tomcat` with `cmd /c rmdir` + `cmd /c mklink /D`; Procrun and the service were not touched | **confirmed (live, run A)** |
+| The same way (new directory, link, `conf\` and the war copied) took Tomcat 9.0.111 to 9.0.124 on a third host, a production server whose service has an own name | **confirmed (live)** 2026-12-14 |
+| A service with an own name can have a renamed copy of `tomcat9w.exe` in `bin\` (the configuration window finds its service by the file name). Make it again from the new `tomcat9w.exe` | **confirmed (live)** 2026-12-14 |
+| 9.0.124 (2026-11-13) is the newest released 9.0.x. It closes ten CVEs. CVE-2026-133325 affects 9.0.124 and is fixed in 9.0.125, which the page marks "not yet released". It concerns only a Tomcat **cluster** with TLS-PSK on TLS 1.3 | **documented** (tomcat.apache.org "security-9", read 2026-12-14) |
 | The old `conf\` was copied completely into the new Tomcat; `server.xml` and `tomcat-users.xml` were the originals (Compare-Object without output) | **confirmed (live, run A)** |
 | `tomcat-users.xml` original: the `<user>` lines are inside a comment, so there is no Tomcat user and manager / host-manager were removed without loss | **confirmed (live, run A)** |
 | Only the war was copied (then `ords.war`), not the unpacked folder; Tomcat unpacked it again at start | **confirmed (live, run A)**; the cookbook applies the same rule to own applications |
@@ -269,9 +272,9 @@ Only `cmd /c rmdir`.
 - **Signature of the ZIP.** Adoptium publishes `<zip>.sig` beside the ZIP; the
   cookbook only compares SHA-256 with `.sha256.txt`, which proves the
   transfer, not the origin. A GPG check is not described (**open**).
-- **Tomcat advisories 9.0.116 – 9.0.124 not rated.** Which of the Tomcat 9
-  security fixes between the old version and 9.0.124 apply to this server is
-  **open**. The Apache Tomcat 9 security page was not opened for this page.
+- **Tomcat advisories up to 9.0.124 not rated.** Which of the Tomcat 9 security
+  fixes between the old version and 9.0.124 apply to this server is **open**.
+  9.0.125 has to be planned when it is released and a cluster is in use.
 - **JDK switch in the service not run.** Step 5 (`//US//`, registry value,
   loaded `jvm.dll`, `JVM Version` in the catalina log) carries PRUEFEN in the
   cookbook until a first run.

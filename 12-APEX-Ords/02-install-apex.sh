@@ -189,6 +189,8 @@ fi
 if [ "$MODE" = "install" ] || [ "$MODE" = "upgrade" ]; then
     section "apexins.sql ($MODE) – 20-45 minutes"
     info "started $(date '+%H:%M:%S') – progress: tail -f $SQLLOG"
+    # marker: APEX_HOME can hold install*.log of an earlier run or another host
+    _mark="$(mktemp)"
     _run_sql_file "$APEX_HOME" "$SQLLOG" "@apexins.sql ${TS^^} ${TS^^} ${TEMP^^} $IMGPR"
     info "finished $(date '+%H:%M:%S') – apexins also writes install*.log in $APEX_HOME"
     R="$(_q "select 'APEX|'||version||'|'||status||'|'||schema from dba_registry where comp_id = 'APEX';")"
@@ -202,7 +204,9 @@ if [ "$MODE" = "install" ] || [ "$MODE" = "upgrade" ]; then
     # VALID alone is no proof: a failed step (e.g. "not ok ... ORA-02298" when
     # the IG constraints are enabled again) leaves the registry VALID with
     # disabled constraints and invalid objects (customer run 2026-12)
-    _notok="$(cat "$SQLLOG" "$APEX_HOME"/install*.log 2>/dev/null | grep -cE '^not ok')"
+    mapfile -t _ilogs < <(find "$APEX_HOME" -maxdepth 1 -name 'install*.log' -newer "$_mark" 2>/dev/null)
+    rm -f "$_mark"
+    _notok="$(cat "$SQLLOG" "${_ilogs[@]}" 2>/dev/null | grep -cE '^not ok')"
     R="$(_q "select 'DIS|'||count(*) from dba_constraints where owner = '$CUR_SCHEMA' and status = 'DISABLED';
 select 'INV|'||count(*) from dba_objects where owner = '$CUR_SCHEMA' and status = 'INVALID';")"
     _dis="$(printf '%s
@@ -212,7 +216,7 @@ select 'INV|'||count(*) from dba_objects where owner = '$CUR_SCHEMA' and status 
         ok "no failed step, no disabled constraint, no invalid object in $CUR_SCHEMA"
     else
         warn "after apexins: ${_notok:-0} 'not ok' steps, ${_dis:-?} disabled constraints, ${_inv:-?} invalid objects in $CUR_SCHEMA"
-        info "  find the step: grep -n 'not ok' $SQLLOG $APEX_HOME/install*.log"
+        info "  find the step: grep -n 'not ok' $SQLLOG ${_ilogs[*]}"
         info "  ORA-02298 = orphaned rows (Interactive Grid reports): back them up, delete, enable the constraints,"
         info "  then exec utl_recomp.recomp_serial('$CUR_SCHEMA') (README section 6, customer blueprint step 03)"
     fi

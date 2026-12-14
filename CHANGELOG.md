@@ -28,6 +28,13 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 - **Nginx minimum 1.30.9 / 1.31.11** (release of 2026-12-09, six CVEs):
   [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md#5-security), version file and the rule list
   of the customer patch analysis. A host on 1.30.8 is now reported.
+- **ORDS / APEX cookbooks: findings of a third Windows run** (ORDS 25.3.1 to 26.3.2, APEX 24.2 to 26.2.2):
+  invalid objects of application schemas, network ACL and mail test (new step 12.5), only the newest install
+  log, SHA-256 of ORDS 26.3.2, flashback needs the Enterprise Edition.
+  [Windows step 03](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md),
+  [step 04 Tomcat](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/04-tomcat_update_jdk21_windows.md),
+  [Linux cookbook](70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md).
+  `12-APEX-Ords/02-install-apex.sh` no longer counts `not ok` lines of older install logs (not yet run with `--apply`).
 - **`C:\srv\logs\nginx` is the standard log directory for Nginx on Windows**:
   [nginx_windows.md](80-FMW-Architecture/nginx_windows.md#1-layout--a-versioned-directory-and-a-link) with the two
   directives, step 4.5 of the Windows Nginx cookbook, a comment in the secure-proxy example.

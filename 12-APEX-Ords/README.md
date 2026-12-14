@@ -546,6 +546,9 @@ The same by hand, from the customer upgrade, generic:
    - **pitfall ORA-02298** (customer run 2026-12, APEX 24.2 -> 26.2.2): orphaned saved Interactive Grid reports stop the re-enable of the IG constraints; `apexins` still ends with the registry `VALID`, the constraints and triggers of the IG tables stay disabled and objects invalid. Find the step (`grep -n 'not ok'` in the spool / `install*.log`), back up and delete the orphaned rows, enable the constraints, `utl_recomp.recomp_serial`. `02-` warns about disabled constraints before and after the run. Procedure: [customer blueprint, Windows step 03](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md);
    - after an upgrade from a release before 26.2: lock `APEX_LISTENER`;
    - language packs again;
+   - recompile: `apexins.sql` can leave objects of **application schemas** invalid (customer run 2026-12-14: 32 instead of 0). Compare `dba_objects` per owner with the state before, `exec sys.utl_recomp.recomp_serial('<SCHEMA>')`;
+   - **network ACL and mail:** the rights belong to the schema name. `apexins.sql` copies host and wallet ACLs to the new schema (log section "Upgrading Host ACL", each line ends with `done`). Test as SYS with `apex_instance_admin.validate_email_config`, it sends no mail. Do it before the old schema is dropped ([tools/sql](../70-Customer-Projects/tools/sql/README.md#what-to-look-at));
+   - read only the newest `install*.log`: an unpacked directory copied from another host brings the log of that host;
    - copy the images to `/srv/apex/APEX_<new>`, `ln -sfn` `/srv/apex/apex_1`;
    - start, check `/i/apex_version.txt`.
 3. **Clean-up only after acceptance:**

@@ -875,6 +875,10 @@ SCHRITT 3: Neuen Tomcat NEBEN den alten legen  (als Administrator, alles
   Compare-Object (Get-ChildItem "$TC_LNK\bin").Name (Get-ChildItem "$TC_NEW\bin").Name | Tee-Object -FilePath $LOGDIR\04_03_eigen_bin.txt
   # Erwartet (Lauf A): keine Ausgabe. "<=" setenv.bat oder eigene
   # Skripte -> notieren, 3.3 kopiert sie.
+  # "<=" <Dienstname>.exe oder <Dienstname>w.exe, so gross wie
+  # tomcat9w.exe = das Konfigurationsfenster eines umbenannten Dienstes
+  # (so am 2026-12-14 gesehen). NICHT die alte Datei kopieren, sondern:
+  #   Copy-Item "$TC_NEW\bin\tomcat9w.exe" "$TC_NEW\bin\<Dienstname>w.exe"
 
   Compare-Object (Get-Content "$TC_NEW\conf\server.xml") (Get-Content "$TC_LNK\conf\server.xml") | Tee-Object -FilePath $LOGDIR\04_03_eigen_server_xml.txt
   # Die eigenen Aenderungen an server.xml ("=>" = alt). Erwartet (Lauf

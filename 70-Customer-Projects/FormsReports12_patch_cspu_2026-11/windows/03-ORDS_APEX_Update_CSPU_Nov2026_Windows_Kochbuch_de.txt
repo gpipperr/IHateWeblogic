@@ -11,7 +11,12 @@
                -> 26.2.2 (Patch Set Bundle 40040466, catpatch.sql)
 ==========================================================================
 
-  Fassung    : 2, 2026-12-09, Vorlage aus zwei Windows-Laeufen.
+  Fassung    : 3, 2026-12-14. Neu gegenueber Fassung 2: Erfahrungen aus
+               Lauf C (Windows Server 2022, Produktion, 2026-12-14: ORDS
+               25.3.1 -> 26.3.2 in Tomcat, APEX 24.2 -> 26.2.2, Datenbank
+               19.28 Non-CDB), dazu 12.5 Netzwerk-ACL und Mail.
+               Standalone auf Windows lief auch dort nicht.
+               Fassung 2, 2026-12-09, Vorlage aus zwei Windows-Laeufen.
                ORDS/APEX lief nur in Lauf A (Windows Server 2022,
                2026-12-02; ORDS/APEX-Teil am 2026-12-03) - dort noch mit
                ORDS als ords.war in Tomcat 9. Lauf B (Windows Server
@@ -797,9 +802,10 @@ SCHRITT 2: Downloads  (als Administrator, System laeuft)
   #   Version). Ungleich -> neu laden.
 
   Get-FileHash "$env:ZIPDIR\ords-latest.zip" | Format-List Hash
-  # Wert notieren. Fuer 26.3.2 ist im Repository noch KEIN Wert
-  # hinterlegt (der fruehere 9F39890C...D2AC5F4D gehoerte zu 26.3.1).
-  # Die Version zeigt erst 5.2 (muss 26.3.1 oder hoeher sein).
+  # Erwartet (26.3.2.329.1616, 199924548 Byte, Lauf C 2026-12-14):
+  #   F111FF0351B22D583361F852B76553B088D04BCD4BF22227584478E371AC49C1
+  # Anders -> Oracle hat "latest" erneuert. Die Version zeigt 5.6 (muss
+  # 26.3.1 oder hoeher sein).
 
   Get-ChildItem $env:ZIPDIR -Recurse -File -Filter *.zip | Get-FileHash | Tee-Object "$env:LOGDIR\03_02_sha256.txt"
 
@@ -862,7 +868,10 @@ SCHRITT 3: Stand in der Datenbank  (als Administrator; SQL*Plus als
         where status = 'INVALID'
         group by owner
         order by 1;
-      -- Zahl je Schema notieren - Vergleich in 11.3.
+      -- Zahl je Schema notieren, auch der Anwendungsschemas -
+      -- Vergleich in 11.3.
+      -- Alle Werte von 3.2 bis 3.5 in einer Datei (nur lesend):
+      --   @C:\tools\fmw_tools\tools\sql\apex_db_status.sql <logdatei>
 
   ---------------------------------------------------
   3.3 Entscheidung (nach der Zeile aus dba_registry)
@@ -960,7 +969,9 @@ SCHRITT 3: Stand in der Datenbank  (als Administrator; SQL*Plus als
   #   nein -> nur Englisch, SCHRITT 10.6 entfaellt.
   #   ja   -> die Sprache muss nach apexins.sql neu geladen werden
   #           (SCHRITT 10.6). Sprache(n) hier notieren: ____________
-  # Lauf A: Deutsch -> 10.6 war Pflicht (load_de.sql).
+  # Lauf A und C: Deutsch -> 10.6 war Pflicht (load_de.sql).
+  # In der Datenbank zaehlt nur INSTALLED = 1 aus apex_db_status.sql. Die
+  # Sprachtabelle allein hat immer neun Zeilen, auch ohne Sprachpaket.
 
 
 =====================================================
@@ -1856,6 +1867,9 @@ SCHRITT 9: Freigabe DBA, dann ORDS stoppen
   #     -- ARCHIVELOG noetig fuer einen garantierten Restore Point
   #   show parameter db_recovery_file_dest
   #     -- FRA muss gesetzt sein und Platz haben
+  #   select edition from v$instance;
+  #     -- EE noetig. Die Standard Edition hat kein Flashback Database
+  #     -- -> RMAN-Backup.
   #   CREATE RESTORE POINT vor_apex_262 GUARANTEE FLASHBACK DATABASE;
   #
   # PDB statt Non-CDB (3.1): Restore Point auf PDB-Ebene geht in 19c nur
@@ -1914,6 +1928,11 @@ SCHRITT 10: APEX-Release-Upgrade mit apexins.sql
   # Leer -> SCHRITT 0.4 (sonst verbiegt ein WE8MSWIN1252-Wert der
   # Forms-Umgebung die Sonderzeichen in APEX).
 
+  Get-ChildItem "$env:STAGE\apex" -Filter "install*.log" | Select-Object Name, LastWriteTime
+  # Erwartet: keine Ausgabe. Wurde der ausgepackte Ordner von einem
+  # anderen Server kopiert, liegt dort auch dessen Log (Lauf C: fremde
+  # Fehler sahen aus wie eigene). Umbenennen oder loeschen.
+
   "@apexins.sql $env:APEX_TS $env:APEX_TS_FILES $env:APEX_TEMP $env:APEX_IMG_PREFIX"
   # Erwartet: die Zeile aus 3.4, z.B.  @apexins.sql APEX APEX TEMP /i/
   # Diese Zeile kopieren - sie kommt gleich in SQL*Plus.
@@ -1943,7 +1962,7 @@ SCHRITT 10: APEX-Release-Upgrade mit apexins.sql
 
       @apexins.sql APEX APEX TEMP /i/
       -- Die kopierte Zeile aus 10.1 einfuegen (Werte aus 3.4!).
-      -- Laeuft 20-60 Minuten. Fenster NICHT schliessen, RDP-Sitzung
+      -- Laeuft 20-60 Minuten (Lauf C: 5 Minuten). Fenster NICHT schliessen, RDP-Sitzung
       -- offen halten.
       -- Erwartet am Ende z.B.:
       --   Thank you for installing Oracle APEX 26.2.0
@@ -1953,11 +1972,17 @@ SCHRITT 10: APEX-Release-Upgrade mit apexins.sql
 
   # --- Ende SQL*Plus ---
 
-  Get-ChildItem "$env:STAGE\apex" -Filter "install*.log" | Format-Table -AutoSize Name, Length, LastWriteTime
+  $ILOG = Get-ChildItem "$env:STAGE\apex" -Filter "install*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
 
-  Copy-Item -Path "$env:STAGE\apex\install*.log" -Destination $env:LOGDIR
+  $ILOG | Format-List FullName, Length, LastWriteTime
+  # Erwartet: Datum und Uhrzeit von eben. Nur dieses Log auswerten.
 
-  Select-String -Path "$env:LOGDIR\install*.log" -Pattern 'not ok|ORA-|PLS-|SP2-' | Select-Object -First 30
+  Copy-Item -Path $ILOG.FullName -Destination $env:LOGDIR
+
+  Select-String -Path $ILOG.FullName -Pattern 'actions passed' | Select-Object LineNumber, Line
+  # Erwartet (Lauf C): dreimal "ok ... 0 actions failed".
+
+  Select-String -Path $ILOG.FullName -Pattern 'not ok|ORA-|PLS-|SP2-' | Select-Object -First 30
   # Erwartet: keine oder nur wenige Zeilen. Einzelne ORA-00955 /
   # ORA-01918 aus "drop if exists"-Teilen sind harmlos.
   # "not ok ... Enabling Constraints and Triggers" + ORA-02298 -> 10.3
@@ -1983,9 +2008,10 @@ SCHRITT 10: APEX-Release-Upgrade mit apexins.sql
   # Ursache: Altlast aus 24.2 - gespeicherte IG-Berichte, deren Grid /
   # Anwendung / Regionsspalte geloescht ist (in APEX_240200 genauso).
   # Lauf A: 3 Berichte, 57 Spalten. ORDS bleibt aus, der Restore Point
-  # aus 9.1 steht.
+  # aus 9.1 steht. Lauf C hatte vorher auch eine Waise, der Fehler kam
+  # dort NICHT: nur das Install-Log entscheidet, ob 10.3 noetig ist.
 
-  Select-String -Path "$env:LOGDIR\install*.log" -Pattern 'enable all triggers' | Tee-Object "$env:LOGDIR\03_10_ig_enable_befehle.txt"
+  Select-String -Path $ILOG.FullName -Pattern 'enable all triggers' | Tee-Object "$env:LOGDIR\03_10_ig_enable_befehle.txt"
   # Zeigt die "alter table ..."-Befehle, die in Schritt 5 unten 1:1
   # wiederholt werden.
 
@@ -2164,6 +2190,9 @@ SCHRITT 11: Patch Set Bundle 40040466 (catpatch.sql)
   "NLS_LANG=$env:NLS_LANG"
   # Erwartet: American_America.AL32UTF8   (README Schritt 5)
 
+  Get-ChildItem catpatch*.log -ErrorAction SilentlyContinue | Select-Object Name, LastWriteTime
+  # Erwartet: keine Ausgabe. Ein altes Log (kopierter Ordner) umbenennen.
+
   ---------------------------------------------------
   11.2 catpatch.sql starten  (ca. 1-3 Minuten)
   ---------------------------------------------------
@@ -2237,6 +2266,11 @@ SCHRITT 11: Patch Set Bundle 40040466 (catpatch.sql)
         order by 1;
       -- Erwartet: nicht mehr als in 3.2 (APEX_260200: 0).
       -- Mehr -> exec sys.utl_recomp.recomp_serial()  und noch einmal.
+      -- Auch Anwendungsschemas ansehen: in Lauf C waren dort 32 Objekte
+      -- ungueltig statt 0, recomp_serial('<SCHEMA>') hat alle repariert.
+      -- Bleibt etwas ungueltig -> VOR der Freigabe an die Anwender klaeren:
+      --   select name, type, line, text from dba_errors
+      --    where owner = '<SCHEMA>' and attribute = 'ERROR';
 
       select proxy, client
         from proxy_users
@@ -2360,6 +2394,60 @@ SCHRITT 12: Images umschalten, ORDS starten, APEX testen
   netstat -ano | findstr ":$env:ORDS_PORT"
   # Erwartet: nur  TCP  127.0.0.1:8081  0.0.0.0:0  LISTENING  <PID>
 
+  ---------------------------------------------------
+  12.5 Netzwerk-ACL und Mailversand  (nur nach SCHRITT 10)
+  ---------------------------------------------------
+
+  # Netzwerk-Rechte haengen am Namen des Schemas. Nach dem Release-Upgrade
+  # verschickt APEX_260200 die Mails, nicht mehr APEX_240200. apexins.sql
+  # kopiert die Host- und Wallet-ACL selbst. Kontrolle im Install-Log:
+
+  $ILOG = Get-ChildItem "$env:STAGE\apex" -Filter "install*.log" | Sort-Object LastWriteTime | Select-Object -Last 1
+
+  Select-String -Path $ILOG.FullName -Pattern '# Upgrading (Host|Wallet) ACL' -Context 0,8
+  # Erwartet (Lauf C): je Regel eine Zeile, die mit "done" endet.
+  # Eine ORA-Meldung statt "done" -> die ACL fehlt, siehe unten.
+
+  & $env:SQLPLUS "sys@$env:DB_CONNECT as sysdba"
+
+  # --- in SQL*Plus eingeben ---
+
+      @C:\tools\fmw_tools\tools\sql\apex_acl_mail_check.sql E:\oracle\patch\cspu_nov2026\stage\logs\03_12_acl_mail.txt
+      -- Liest nur. PRUEFEN: in dieser Form noch nicht gelaufen, die
+      -- Abfragen liefen in Lauf C. Zeigt, ob dem neuen Schema ein Recht
+      -- des alten fehlt, und die Mail-Einstellungen.
+
+      begin
+        apex_instance_admin.validate_email_config;
+      end;
+      /
+      -- Baut nur die Verbindung zum Mailserver auf, verschickt nichts.
+      -- Erwartet (Lauf C): PL/SQL procedure successfully completed.
+      -- ORA-24247              -> ACL fehlt, naechster Absatz.
+      -- ORA-29278 / ORA-29279  -> Mailserver, Port oder Firewall.
+      -- ORA-29024 / ORA-28759  -> Zertifikat oder Wallet.
+      -- Verschickt diese Instanz keine Mails: auslassen.
+
+      exit
+
+  # --- Ende SQL*Plus ---
+
+  # NUR wenn die ACL fehlt, als SYS. Host und Ports genau vom alten Schema
+  # uebernehmen, einmal je Zeile (PRUEFEN: in Lauf C nicht noetig):
+  #   begin
+  #     dbms_network_acl_admin.append_host_ace(
+  #       host       => '<mailserver>',
+  #       lower_port => 25,
+  #       upper_port => 25,
+  #       ace        => xs$ace_type(privilege_list => xs$name_list('connect'),
+  #                                 principal_name => 'APEX_260200',
+  #                                 principal_type => xs_acl.ptype_db));
+  #   end;
+  #   /
+  # Nicht host => '*': das oeffnet APEX den Weg zu jedem Ziel.
+
+  # Zum Schluss EINE Mail aus einer echten Anwendung an sich selbst.
+
 
 =====================================================
 TEIL D - ABSCHLUSS
@@ -2480,7 +2568,8 @@ ANHANG C: Aufraeumen  (erst NACH der Abnahme, nach Absprache)
   #     -- keine Zeile, dann:
   #     alter user APEX_LISTENER account lock;
   # - Altes APEX-Schema APEX_240200 erst, wenn dba_registry 26.2.x
-  #   VALID zeigt. NICHT apxremov.sql der alten Version - es findet kein
+  #   VALID zeigt und 12.5 in Ordnung ist (mit dem Schema verschwindet
+  #   auch die Vorlage fuer die Netzwerk-ACL). NICHT apxremov.sql der alten Version - es findet kein
   #   aelteres Schema und loescht dann auch die gemeinsamen Objekte
   #   (FLOWS_FILES, APEX_PUBLIC_USER ...), die 26.2 braucht
   #   (80-FMW-Architecture/apex_architecture.md 5b). Stattdessen laut
@@ -2693,7 +2782,9 @@ BEKANNTE PROBLEME
             alte Version.
   Ursache : Browser-Cache, oder /i/ zeigt nicht auf images_26.2.2, oder
             IMAGE_PREFIX passt nicht zur nginx-Route.
-  Loesung : Strg+F5; SCHRITT 12.3 (Get-Item auf die Junction),
+            Setzt nginx fuer /i/ eine lange Ablaufzeit (Lauf C: sieben
+            Tage), haelt der Browser die alten Dateien so lange fest.
+  Loesung : Strg+F5, auch den Anwendern sagen; SCHRITT 12.3 (Get-Item auf die Junction),
             curl.exe -k -s "$($env:WEB_URL)/i/apex_version.js", 10.5
             (IMAGE_PREFIX).
 

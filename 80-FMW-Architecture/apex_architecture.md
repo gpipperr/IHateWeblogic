@@ -72,7 +72,7 @@ sections 5a / 5b are checked there.
 | `ORDS_PUBLIC_USER` | **runtime / pool user**: the only user ORDS logs in with; owns nothing |
 | `APEX_PUBLIC_USER` | **PL/SQL gateway user** of APEX. ORDS switches to it for APEX pages with the proxy right (one database user may open a session as another one, [ords_architecture.md §5](ords_architecture.md#5-the-proxy-right--how-one-pool-serves-many-schemas)). 26.2 creates it **without authentication**: it is reached only through the proxy right and needs no password (section 2a) |
 | `APEX_PUBLIC_ROUTER` | **new in 26.x**: minimally privileged account an ORDS REST module uses to resolve APEX **friendly URLs** (`/ords/r/<workspace>/<app>/<page>`). The `r` in that URL is the REST alias of this account; details in section 2a |
-| `APEX_260200` | APEX engine and metadata of release 26.2. One schema per release: an upgrade creates a new one, the old one is dropped later |
+| `APEX_260200` | APEX engine and metadata of release 26.2. One schema per release: an upgrade creates a new one, the old one is dropped later. Rights that belong to the schema **name** have to move with it: `apexins.sql` copies the network ACLs for hosts and wallets (**confirmed (live)** 2026-12-14, [checks](../70-Customer-Projects/tools/sql/README.md#what-to-look-at)) |
 | `FLOWS_FILES` | uploaded files of APEX |
 | `APEX_REST_PUBLIC_USER` | created by `apex_rest_config.sql`. Serves the **static files** of workspaces / applications / plug-ins / themes through an APEX RESTful module; still required after a new 26.2 installation (`APEX_LISTENER` no longer exists, section 2a) |
 | `ORDS_METADATA` | the ORDS repository: REST definitions, security, OAuth clients (created / upgraded by `ords install`) |

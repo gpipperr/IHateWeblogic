@@ -83,9 +83,12 @@ software, schema and link change then).
 
 ## Facts from the runs and the sources
 
-Only run A (Windows Server 2022, 2026-12-02; the ORDS/APEX part ran on
-2026-12-03) had ORDS and APEX, and there ORDS still ran in Tomcat. Run B
-(Windows Server 2025, 2026-12-08) had no ORDS.
+Run A (Windows Server 2022, 2026-12-02; the ORDS/APEX part ran on
+2026-12-03) had ORDS and APEX when this page was written, and there ORDS still
+ran in Tomcat. Run B (Windows Server 2025, 2026-12-08) had no ORDS. **Run C**
+(Windows Server 2022, production, 2026-12-14; database 19.28 Enterprise Edition,
+non-CDB) took ORDS 25.3.1 to 26.3.2 and APEX 24.2 to 26.2.2, also with ORDS in
+Tomcat. The standalone part is still without a Windows run.
 
 | Fact | Evidence |
 |---|---|
@@ -93,6 +96,12 @@ Only run A (Windows Server 2022, 2026-12-02; the ORDS/APEX part ran on
 | `bin\ords.exe` of the ORDS ZIP works on Windows for `--version`, `config list` and `install` | **confirmed (live, run A)** |
 | The Procrun parameters of the 64-bit service `Tomcat9` are under `HKLM:\SOFTWARE\WOW6432Node\Apache Software Foundation\Procrun 2.0\Tomcat9\Parameters\Java` (`Jvm`, `Options` with `-Dconfig.url=...`, `JvmMs` / `JvmMx` 512 / 2024) | **confirmed (live, run A)** |
 | `apexins.sql APEX APEX TEMP /i/` upgraded APEX 24.2 to 26.2.0 VALID; the install log showed `not ok 129 - Enabling Constraints and Triggers` with ORA-02298 on `IG_RPT_GRID_FK` and `IG_RPT_COL_COLUMN_FK` | **confirmed (live, run A)** |
+| Run C: ORDS repository 25.3.1 to 26.3.2 in 12 seconds, `apexins.sql` in 5 minutes with three times "0 actions failed", `catpatch.sql` in less than 1 minute | **confirmed (live, run C)** |
+| Orphaned Interactive Grid rows do not always stop the upgrade: run C had one orphaned report before the upgrade and no ORA-02298. Only the install log decides | **confirmed (live, run C)** |
+| The install directory can hold a foreign `install*.log` when the unpacked zip was copied from another server. Its errors look like own ones; read only the newest log | **confirmed (live, run C)** |
+| 32 objects of an application schema were invalid after the upgrade, 0 before. `utl_recomp.recomp_serial('<SCHEMA>')` repaired all | **confirmed (live, run C)** |
+| `apexins.sql` copies the host and wallet ACLs to the new schema (`coreins3.sql`, log section "Upgrading Host ACL", every line ends with `done`). `apex_instance_admin.validate_email_config` then reached the mail server; it sends no mail | **confirmed (live, run C)** |
+| SHA-256 of `ords-latest.zip` with 26.3.2.329.1616 (199924548 bytes): `f111ff0351b22d583361f852b76553b088d04bcd4bf22227584478e371ac49c1` | **confirmed (live, run C)** |
 | Cause of the ORA-02298: saved Interactive Grid reports whose grid, application or region column was deleted long before; the same orphans were in `APEX_240200`. 3 reports and 57 columns were saved into `system.ihw_bak_ig_*_<date>` tables, deleted, and the failed `alter table ... enable all triggers enable constraint ...` statements were run again | **confirmed (live, run A)** |
 | After the fix 18 objects in `APEX_260200` were invalid; `utl_recomp.recomp_serial()` brought it to 0 | **confirmed (live, run A)** |
 | `catpatch.sql` of 40040466 took APEX to 26.2.2 VALID; the session ends by itself, possibly with "ORA-20001: Stop further processing. This error can be ignored." | **confirmed (live, run A)**; message also in the patch README |
@@ -192,7 +201,8 @@ is in the cookbook.
     the abort case (10.4), result and recompile (10.5), language pack (10.6).
 12. **Step 11, `catpatch.sql`** of 40040466 and the result in the database.
 13. **Step 12, switch the images junction,** start the service `ords`, test
-    APEX in the browser.
+    APEX in the browser, check the network ACL and the connection to the mail
+    server (12.5).
 14. **Step 13, final state** (versions, services, Java of the ORDS process)
     and a new collector run with `collect_ords_apex.ps1`.
 
@@ -223,6 +233,8 @@ The run is done when all of these hold:
 | `select version, status, schema from dba_registry where comp_id = 'APEX'` | `26.2.2 VALID APEX_260200` | 11.3 |
 | `apex_260200.apex_patches` for 40040466 | one row, today | 11.3 |
 | invalid objects in `APEX_260200` | 0 | 11.3 |
+| invalid objects per application schema | not more than before the upgrade | 3.2, 11.3 |
+| network ACL in the install log, `validate_email_config` | every line `done`; completed without an error | 12.5 |
 | `dba_ords_schemas` for `APEX_PUBLIC_ROUTER` | pattern `r`, `ENABLED` | 11.3 |
 | `/i/apex_version.js` through nginx | `26.2.2` | 12.4 |
 | APEX sign-in page, About page | version 26.2.2, patch time today | 12.4 |
@@ -381,8 +393,8 @@ not part of this step.
    the service) on Windows is not seen; the cookbook reads both files.
 6. **Collector.** Whether `collect_ords_apex.ps1` detects an NSSM-wrapped
    standalone ORDS as an instance is **open**.
-7. The SHA-256 and the size of `ords-latest.zip` with 26.3.2 are not in the
-   repository (cookbook step 2.4).
+7. The new step 12.5 has run only as single queries (run C), not in this form;
+   granting a missing ACL by hand was not needed and is not tested.
 8. The exact SQL of the ORA-02298 clean-up of run A is not in the blueprint.
 9. Appendix C (drop restore point, `APEX_240200` / `APEX_190100`, backup
    tables, lock `APEX_LISTENER`, old images, the moved Tomcat files, stage)
@@ -392,13 +404,16 @@ not part of this step.
 10. `security.requestValidationFunction` still points to
     `wwv_flow_epg_include_modules.authorize`; APEX 26.2 recommends
     `ords_util.authorize_plsql_gateway`. Left for a hardening date.
-11. The real runtime of `apexins.sql` in run A was not recorded; the cookbook
-    keeps the range 20 to 60 minutes.
+11. The runtime of `apexins.sql` depends on the database: 5 minutes in run C,
+    not recorded in run A. The cookbook keeps the range 20 to 60 minutes for
+    planning.
 12. **Java LTS 25 for ORDS** is the next move (ORDS 26.3 names Java 25 as
     supported); not planned in this cycle.
 
 ## Sources
 
+- Run C, the three customer cookbooks with their logs and the collections before
+  and after (2026-12-14); local customer data, not in the repository.
 - Run A, ORDS/APEX cookbook corrected during the live run (2026-12-03), its
   download list and the collector analysis after the run (2026-12-03); local
   customer data, read 2026-12-09, not in the repository.

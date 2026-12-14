@@ -18,16 +18,18 @@ because OPatch and SPBAT skip what is already in the home.
 
 ## Where the content comes from
 
-Two customer runs, written down without names:
+Three customer runs, written down without names:
 
 | Run | Host | What ran | Date |
 |---|---|---|---|
 | **run A** | Windows Server 2022, Forms & Reports in the domain, ORDS in Tomcat 9 | FMW patch run (SPBAT; Reports QPR 38787322 handed over for afterwards, applied state not reported yet), ORDS 26.2.3 -> 26.3.2, APEX 24.2 -> 26.2.2, Tomcat 9.0.121 -> 9.0.124, nginx 1.30.8 | 2026-12-02 to 2026-12-04 |
 | **run B** | Windows Server 2025, Forms-only domain (Reports binaries in the home), QS host | JDK 8u513 via link, 16 patches incl. SPB via SPBAT, Reports QPR 38787322, WebGate; nginx and Tomcat only read | 2026-12-08 |
+| **run C** | Windows Server 2022, production host | web stack only: nginx 1.30.9 with the link and `C:\srv\logs\nginx`, log rotation task, ORDS 26.3.2 (still in Tomcat), Tomcat 9.0.124, APEX 24.2 to 26.2.2; no Java or FMW patch | 2026-12-14 |
 
 The guides mark each statement with its evidence: **confirmed (live, run A)**,
-**confirmed (live, run B)**, **documented**, **assumption** or **open**. A
-cookbook step that did not run on either host carries `PRUEFEN:`.
+**confirmed (live, run B)**, **confirmed (live, run C)**, **documented**,
+**assumption** or **open**. A
+cookbook step that did not run on any host carries `PRUEFEN:`.
 
 ## The five steps
 
