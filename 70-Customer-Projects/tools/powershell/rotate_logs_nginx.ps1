@@ -16,6 +16,8 @@
 #              3. pack the renamed files into nginx-logs-<stamp>.zip, delete
 #                 the plain copies
 #              4. delete rotated files / zips older than -RetentionDays
+#              5. with -Apply: append the output to rotate_logs_nginx.txt in the
+#                 log directory (a scheduled task has no console)
 #            READ-ONLY without -Apply: shows what would be rotated and deleted.
 #            To be run as a scheduled task under the account of the Nginx
 #            service (see tools/powershell/README.md).
@@ -41,7 +43,9 @@
 .PARAMETER NginxExe
   nginx.exe to signal (default <NginxDir>\nginx.exe).
 .PARAMETER Apply
-  Rotate and delete. Without it only the plan is shown.
+  Rotate and delete. Without it only the plan is shown. The output is also appended to
+  rotate_logs_nginx.txt in the log directory (.txt: it is not rotated itself; the last
+  2000 lines are kept).
 .EXAMPLE
   .\rotate_logs_nginx.ps1
 .EXAMPLE
@@ -63,7 +67,7 @@ param(
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-14.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-14.3"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -71,18 +75,32 @@ if (-not (Test-Path -LiteralPath $lib)) { Write-Host "ihw_tools_lib.ps1 missing 
 . $lib
 
 $script:N_WARN = 0; $script:N_FAIL = 0
-function ok   { param([string] $t) Write-Host "  OK   " -ForegroundColor Green -NoNewline; Write-Host $t }
-function warn { param([string] $t) $script:N_WARN++; Write-Host " WARN  " -ForegroundColor Yellow -NoNewline; Write-Host $t }
-function fail { param([string] $t) $script:N_FAIL++; Write-Host " FAIL  " -ForegroundColor Red -NoNewline; Write-Host $t }
-function info { param([string] $t) Write-Host "       $t" }
+$script:REPORT = New-Object System.Collections.Generic.List[string]
+function say  { param([string] $t = "") $script:REPORT.Add($t); Write-Host $t }
+function _tag { param([string] $Tag, [string] $Color, [string] $t) $script:REPORT.Add("$Tag$t"); Write-Host $Tag -ForegroundColor $Color -NoNewline; Write-Host $t }
+function ok   { param([string] $t) _tag "  OK   " Green $t }
+function warn { param([string] $t) $script:N_WARN++; _tag " WARN  " Yellow $t }
+function fail { param([string] $t) $script:N_FAIL++; _tag " FAIL  " Red $t }
+function info { param([string] $t) say "       $t" }
 function _mb  { param([long] $b) return ("{0:N1} MB" -f ($b / 1MB)) }
 function _done {
-    Write-Host ""
-    Write-Host ("Result: {0} FAIL, {1} WARN{2}" -f $script:N_FAIL, $script:N_WARN, $(if (-not $Apply) { " - plan only, nothing changed (use -Apply)" } else { "" }))
+    say
+    say ("Result: {0} FAIL, {1} WARN{2}" -f $script:N_FAIL, $script:N_WARN, $(if (-not $Apply) { " - plan only, nothing changed (use -Apply)" } else { "" }))
+    # only with -Apply: keep the output - a scheduled task has no console
+    if ($Apply -and $LogDir -and (Test-Path -LiteralPath $LogDir)) {
+        $rep = Join-Path $LogDir "rotate_logs_nginx.txt"
+        try {
+            $keep = @(); if (Test-Path -LiteralPath $rep) { $keep = @([IO.File]::ReadAllLines($rep) | Select-Object -Last 2000) }
+            [IO.File]::WriteAllLines($rep, [string[]]@($keep + $script:REPORT.ToArray() + ("-" * 72)), (New-Object Text.UTF8Encoding($false)))
+        } catch { Write-Host " WARN  cannot write ${rep}: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
     if ($script:N_FAIL) { exit 2 } elseif ($script:N_WARN) { exit 1 } else { exit 0 }
 }
 
-Write-Host ("rotate_logs_nginx.ps1 {0} - {1} - {2}" -f $SCRIPT_VERSION, (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $(if ($Apply) { "APPLY" } else { "plan (read-only)" }))
+# an unexpected error must end up in the report as well, not only in a closed console
+trap { fail "unexpected error, line $($_.InvocationInfo.ScriptLineNumber): $($_.Exception.Message)"; _done }
+
+say ("rotate_logs_nginx.ps1 {0} - {1} - {2}" -f $SCRIPT_VERSION, (Get-Date -Format "yyyy-MM-dd HH:mm:ss"), $(if ($Apply) { "APPLY" } else { "plan (read-only)" }))
 
 #------------------------------------------------------------------------------
 # 1. where is Nginx
@@ -114,6 +132,10 @@ if (-not $LogDir) { $LogDir = Join-Path $NginxDir "logs" }
 if (-not (Test-Path -LiteralPath $LogDir)) { fail "log directory not found: $LogDir"; _done }
 if (-not $NginxExe) { $NginxExe = Join-Path $NginxDir $(if ($IHWT_ON_WINDOWS) { "nginx.exe" } else { "nginx" }) }
 ok "log directory   $LogDir"
+if (-not (Get-Command ihwt-file-len -ErrorAction SilentlyContinue)) {
+    fail "ihw_tools_lib.ps1 next to this script is too old ($(ihwt-lib-version)) - 2026-12-14.2 or newer is needed"
+    info "copy both files, or run update_tools_from_git.ps1 -Apply"; _done
+}
 
 #------------------------------------------------------------------------------
 # 2. running Nginx and its account
@@ -159,9 +181,9 @@ $live = @(Get-ChildItem -LiteralPath $LogDir -File -Filter "*.log" -ErrorAction 
 $cut = (Get-Date).AddDays(-$RetentionDays)
 $old = @(Get-ChildItem -LiteralPath $LogDir -File -ErrorAction SilentlyContinue | Where-Object { ($_.Name -match $rot_re -or $_.Name -match '^nginx-logs-.*\.zip$') -and $_.LastWriteTime -lt $cut } | Sort-Object Name)
 $all = @(Get-ChildItem -LiteralPath $LogDir -File -ErrorAction SilentlyContinue)
-Write-Host ""
+say
 $sum = [long] 0; foreach ($f in $live) { $sum += $f.Length }
-Write-Host ("Log directory: {0} file(s), {1} in live logs" -f $all.Count, (_mb $sum))
+say ("Log directory: {0} file(s), {1} in live logs" -f $all.Count, (_mb $sum))
 if ($live.Count) { foreach ($f in $live) { info ("rotate  {0,-28} {1,12}  last write {2}" -f $f.Name, (_mb $f.Length), $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm")) } }
 else { info "rotate  nothing (no *.log with content)" }
 if ($old.Count) { foreach ($f in $old) { info ("delete  {0,-28} {1,12}  older than {2} days" -f $f.Name, (_mb $f.Length), $RetentionDays) } }

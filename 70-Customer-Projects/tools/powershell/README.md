@@ -310,7 +310,8 @@ failed (5: Access is denied)`, Nginx would keep writing into the renamed file);
 (3) `nginx -s reopen`, waits up to 120 s until the files are released;
 (4) packs them into `nginx-logs-<stamp>.zip` and deletes the plain copies only
 when they are in the zip; (5) deletes rotated files and zips older than the
-retention. Exit 0 = ok / nothing to do, 1 = warnings, 2 = failed.
+retention; (6) appends its output to `rotate_logs_nginx.txt` in the log
+directory. Needs `ihw_tools_lib.ps1` 2026-12-14.2 or newer next to it. Exit 0 = ok / nothing to do, 1 = warnings, 2 = failed.
 
 Scheduled task (elevated PowerShell; the principal = the account of the Nginx
 service – `SYSTEM` for a service that runs as `LocalSystem`):
@@ -323,8 +324,13 @@ Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Pr
 ```
 
 Tested 2026-12-07 with `pwsh` on Linux against sample files and a stand-in for
-the reopen signal (plan, rename, zip, retention, second run). **Not yet run on
-Windows** – the account check, the real reopen event and the task are open.
+the reopen signal (plan, rename, zip, retention, second run). Since 2026-12-14
+also run on Windows Server 2022: account check, real reopen event and the task
+as SYSTEM. Open: retention and a large log file there.
+
+Check `$A.Arguments` before `Register-ScheduledTask`: when the long line was cut
+while pasting, the task starts an empty PowerShell that never ends
+(`LastTaskResult` stays 267009, seen 2026-12-14).
 
 ## collect_ords_apex.ps1
 

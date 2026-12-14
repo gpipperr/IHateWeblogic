@@ -542,11 +542,10 @@ WebLogic-deployed ORDS at a customer; verify
   (`instance.api.token` / `instance.api.header`) answers 401, which other paths the role
   `System Administrator` opens, whether the switch needs a restart, limits under load.
 
-- [ ] **Nginx on Windows – first run on a real Windows server** (written 2026-12-07, tested with `pwsh` on
-  Linux only): `rotate_logs_nginx.ps1` (the "same account" stop, the real `nginx -s reopen`, the task from
-  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) as SYSTEM and as a named account) and the collector
-  blocks "Nginx service parameters" (NSSM registry values, `sc qfailure`, write rights on the wrapper since
-  2026-12-07.5) and "Nginx log files" (scheduled tasks). The open points of the page are in its section 6.
+- [ ] **Nginx on Windows – rest of the first run** (2026-12-14, Windows Server 2022: the collector blocks and
+  `rotate_logs_nginx.ps1` as a task under SYSTEM work): still open are the task under a named account, a
+  large log file, the retention and the collector rows `unused_link` / `link;` (2026-12-14.1). The open points
+  of the page are in section 6 of [nginx_windows.md](80-FMW-Architecture/nginx_windows.md).
   Tool gap: a renamed log that is still open after 120 seconds stays unpacked, later runs do not pack it.
 - [ ] **Nginx version / directive check for library hosts and wlsmon** (background and the advisory tables:
   [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md); done 2026-12-07 for customer hosts: collector block

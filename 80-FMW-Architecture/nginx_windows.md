@@ -350,12 +350,10 @@ Exit code 0 = done or nothing to do, 1 = warnings, 2 = failed.
 
 **What has been tested, and what not.** Tested with PowerShell 7 on Linux
 against sample files and a stand-in for the reopen signal: plan, rename,
-pack, retention, second run on the same day. **Not tested**, because it only
-exists on Windows: reading the service parameters, the account comparison and
-the real `nginx -s reopen`. The first run on a Windows server is an open
-point in
-[TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md). Start
-there without `-Apply`.
+pack, retention, second run on the same day. The Windows parts (service
+parameters, account comparison, real `nginx -s reopen`) ran for the first time
+on 2026-12-14, see "The log of the tool" below. **Open:** retention and a
+large log file on Windows. Start on a new server without `-Apply`.
 
 **Known limits:**
 
@@ -399,6 +397,15 @@ been run by us on Windows.
 
    Expected: `LastTaskResult` 0, a new `nginx-logs-<stamp>.zip`, and small,
    fresh `access.log` and `error.log`.
+
+**The log of the tool:** with `-Apply` every run appends its output to
+`rotate_logs_nginx.txt` in the log directory (since 2026-12-14.2, the last
+2000 lines are kept). The ending is `.txt`, so the file is not rotated itself.
+
+**Confirmed (live)** 2026-12-14, Windows Server 2022, Nginx 1.30.9 as
+LocalSystem: the scheduled task as SYSTEM rotated the access log, Nginx took the
+"reopen" signal, and the zip was written. The log was small, so a large one
+is still **open**.
 
 **The way back:** `Unregister-ScheduledTask -TaskName "nginx log rotation"`.
 Zips that were already written stay. A missing `access.log` after a failed
@@ -480,8 +487,6 @@ All links were opened on 2026-12-07 and the quoted statements read there.
 
 | Point | What closes it |
 |---|---|
-| `rotate_logs_nginx.ps1 -Apply` as a scheduled task on Windows (the plan without `-Apply` ran on Windows Server 2022 on 2026-12-14) | first complete run with a zip in the log directory |
-| Directory size 0 for a log that Nginx holds open (seen 2026-12-14; tool 2026-12-14.1 reads the size through a file handle) | plan of the new version on the same host |
 | Size of the Nginx logs and rotation job on the three hosts | collector 2026-12-07.3 or the two commands in section 3 |
 | Recovery setting of the service on the three hosts | `sc.exe qfailure nginx` or collector 2026-12-07.3 |
 | Who may write `nssm.exe` and its directory on the three hosts | collector 2026-12-07.5 or the two `icacls` commands in section 2 |
