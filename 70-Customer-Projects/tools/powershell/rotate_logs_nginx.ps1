@@ -63,7 +63,7 @@ param(
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-14.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -152,12 +152,16 @@ if ($running -and -not (Test-Path -LiteralPath $NginxExe)) { fail "nginx executa
 # 3. what to rotate / what to delete
 #------------------------------------------------------------------------------
 $rot_re = '-\d{8}(_\d{6})?\.log$'      # an already rotated file: access-20261207_231500.log (or the old access-20261207.log)
-$live = @(Get-ChildItem -LiteralPath $LogDir -File -Filter "*.log" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $rot_re -and $_.Length -gt 0 } | Sort-Object Name)
+# size through a file handle: for a log that Nginx holds open the directory entry can show 0 bytes
+$live = @(Get-ChildItem -LiteralPath $LogDir -File -Filter "*.log" -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $rot_re } |
+    ForEach-Object { [pscustomobject]@{ Name = $_.Name; FullName = $_.FullName; LastWriteTime = $_.LastWriteTime; Length = (ihwt-file-len $_.FullName $_.Length) } } |
+    Where-Object { $_.Length -gt 0 } | Sort-Object Name)
 $cut = (Get-Date).AddDays(-$RetentionDays)
 $old = @(Get-ChildItem -LiteralPath $LogDir -File -ErrorAction SilentlyContinue | Where-Object { ($_.Name -match $rot_re -or $_.Name -match '^nginx-logs-.*\.zip$') -and $_.LastWriteTime -lt $cut } | Sort-Object Name)
 $all = @(Get-ChildItem -LiteralPath $LogDir -File -ErrorAction SilentlyContinue)
 Write-Host ""
-Write-Host ("Log directory: {0} file(s), {1}" -f $all.Count, (_mb (($all | Measure-Object -Property Length -Sum).Sum)))
+$sum = [long] 0; foreach ($f in $live) { $sum += $f.Length }
+Write-Host ("Log directory: {0} file(s), {1} in live logs" -f $all.Count, (_mb $sum))
 if ($live.Count) { foreach ($f in $live) { info ("rotate  {0,-28} {1,12}  last write {2}" -f $f.Name, (_mb $f.Length), $f.LastWriteTime.ToString("yyyy-MM-dd HH:mm")) } }
 else { info "rotate  nothing (no *.log with content)" }
 if ($old.Count) { foreach ($f in $old) { info ("delete  {0,-28} {1,12}  older than {2} days" -f $f.Name, (_mb $f.Length), $RetentionDays) } }
@@ -194,7 +198,8 @@ if ($renamed.Count) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $zipf = Join-Path $LogDir "nginx-logs-$stamp.zip"
     $packed = 0; $bytes = 0
-    $zip = [System.IO.Compression.ZipFile]::Open($zipf, 'Update')
+    # Create streams to disk - Update keeps every file in memory and fails above 2 GB
+    $zip = [System.IO.Compression.ZipFile]::Open($zipf, 'Create')
     try {
         foreach ($r in $renamed) {
             if (-not (Test-Path -LiteralPath $r)) { continue }

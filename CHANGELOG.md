@@ -19,6 +19,10 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   `--apply`. It carries nothing over.
   [01-root_setup_java.md](09-Install/docs/01-root_setup_java.md#own-changes-in-the-old-jdk)
 
+- **`rotate_logs_nginx.ps1` 2026-12-14.1 and the collector read the real size of open log files.** On a
+  Windows server the tool saw 0 bytes for logs that Nginx held open and would have rotated nothing.
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md) also describes a log directory outside the
+  version directory.
 - **Collectors report links that a service does not use** (`collect_fmw_env.ps1`, `collect_ords_apex.ps1` / `.sh`,
   libraries 2026-12-14.1): an Nginx service can start from the versioned directory although `C:\srv\nginx`
   points to it, then a switched link changes nothing. The Tomcat / ORDS home is now checked for a link as

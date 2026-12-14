@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-14.1"
+$IHWT_PS_LIB_VERSION = "2026-12-14.2"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1063,6 +1063,13 @@ function ihwt-nginx-error-top {
 #   rotation;<task|rotated files only|logrotate|none>;<detail>
 #   errors;<file>;days=<n>;scanned_bytes=<n>;lines=<n>;levels=<level>=<n>,...   (2026-12-07.7)
 #   errtop;<count>;<level>;<last seen>;<pattern>          the 10 most frequent patterns
+# real size of a file that another process holds open: the directory entry (Get-ChildItem) can
+# still show the old size, 0 for a new log. Opened read-only with full sharing (2026-12-14.2).
+function ihwt-file-len {
+    param([string] $Path, [long] $Default = 0)
+    try { $s = [IO.File]::Open($Path, [IO.FileMode]::Open, [IO.FileAccess]::Read, ([IO.FileShare]::ReadWrite -bor [IO.FileShare]::Delete)); try { return [long]$s.Length } finally { $s.Dispose() } }
+    catch { return $Default }
+}
 function ihwt-nginx-logs {
     param($Installs, $Flat, $Svc = @())
     $res = New-Object System.Collections.Generic.List[string]
@@ -1076,7 +1083,8 @@ function ihwt-nginx-logs {
     $nrot = 0; $newest = ""; $biggest = 0
     foreach ($d in $dirs) {
         if (-not (Test-Path -LiteralPath $d)) { continue }
-        $fs = @(Get-ChildItem -LiteralPath $d -File -Force -ErrorAction SilentlyContinue)
+        $fs = @(Get-ChildItem -LiteralPath $d -File -Force -ErrorAction SilentlyContinue | ForEach-Object {
+            [pscustomobject]@{ Name = $_.Name; FullName = $_.FullName; LastWriteTime = $_.LastWriteTime; Length = $(if ($_.Name -match '\.log$') { ihwt-file-len $_.FullName $_.Length } else { $_.Length }) } })
         if (-not $fs.Count -and -not (Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue)) {
             try { [void][IO.Directory]::GetFiles($d) } catch { $res.Add("logdir;$d;not readable as $([Environment]::UserName)"); continue }
         }

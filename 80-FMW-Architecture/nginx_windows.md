@@ -43,6 +43,7 @@ The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
    nginx-1.30.8\    conf\  logs\  temp\  html\  nginx.exe
    nginx-1.28.2\    the previous version, kept as the way back
    cert\            certificates and keys          outside the Nginx directory
+   logs\nginx\      access.log, error.log          outside, see below (option)
    <web root>\      own static pages               outside the Nginx directory
 ```
 
@@ -53,6 +54,14 @@ The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
   parameter and no scheduled task has to be changed.
 - **Certificates and the web root live outside.** What is inside the Nginx
   directory has to be copied at every update.
+- **The log files can live outside, too.** Without a directive Nginx writes to
+  `logs\` of the version directory, and every update starts a new, empty one.
+  With `error_log C:/srv/logs/nginx/error.log;` at the top of `nginx.conf` and
+  `access_log C:/srv/logs/nginx/access.log;` in the `http` block they stay in
+  one place. Create the directory before, the service account needs write
+  rights on it. `logs\` stays for `nginx.pid`. The rotation then needs
+  `-LogDir C:\srv\logs\nginx`. **Confirmed (live)** 2026-12-14, Windows
+  Server 2022, Nginx 1.30.9 as LocalSystem.
 - **Remove a link with `cmd /c rmdir <link>` only.** `Remove-Item -Recurse` on
   a link is reported to delete the content of the target in Windows
   PowerShell 5.1 (**assumption**: known behaviour, not tested by us and no
@@ -471,7 +480,8 @@ All links were opened on 2026-12-07 and the quoted statements read there.
 
 | Point | What closes it |
 |---|---|
-| Service parameter block, log block and `rotate_logs_nginx.ps1` have not run on Windows | first run on a Windows host, tool without `-Apply` first |
+| `rotate_logs_nginx.ps1 -Apply` as a scheduled task on Windows (the plan without `-Apply` ran on Windows Server 2022 on 2026-12-14) | first complete run with a zip in the log directory |
+| Directory size 0 for a log that Nginx holds open (seen 2026-12-14; tool 2026-12-14.1 reads the size through a file handle) | plan of the new version on the same host |
 | Size of the Nginx logs and rotation job on the three hosts | collector 2026-12-07.3 or the two commands in section 3 |
 | Recovery setting of the service on the three hosts | `sc.exe qfailure nginx` or collector 2026-12-07.3 |
 | Who may write `nssm.exe` and its directory on the three hosts | collector 2026-12-07.5 or the two `icacls` commands in section 2 |
