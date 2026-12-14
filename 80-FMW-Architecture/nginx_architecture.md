@@ -133,14 +133,14 @@ gets everything first. Production: stable. A stable line is **replaced** by the
 next one (1.28 → 1.30) and the old line gets no more fixes: of the advisories of
 October / November 2026 none was fixed in 1.28.x.
 
-**Minimum versions** (state 2026-12-07, set per patch cycle in
+**Minimum versions** (state 2026-12-14, set per patch cycle in
 [`09-Install/oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf):
 `NGINX_VERSION_MIN_STABLE`, `NGINX_VERSION_MIN_MAINLINE`):
 
 | Line | Minimum | Why |
 |---|---|---|
-| stable | **1.30.8** | 2026-11-23, closes CVE-2026-132779; 1.30.7 (2026-11-18) the ten CVEs of that day |
-| mainline | **1.31.10** | same fixes |
+| stable | **1.30.9** | 2026-12-09, closes six CVEs, one of them in TLS 1.3 keepalive connections; 1.30.8 (2026-11-23) CVE-2026-132779, 1.30.7 (2026-11-18) the ten CVEs of that day |
+| mainline | **1.31.11** | same fixes |
 
 The minimum versions apply only to a Windows zip and to an own build. For the
 Linux package the advisories of the OS decide (section 3).
@@ -181,10 +181,10 @@ advisory list of the customer patch analysis when a new fixed version exists.
 
 ## 5. Security
 
-### 5.1 Advisories of nginx.org, October / November 2026
+### 5.1 Advisories of nginx.org, October to December 2026
 
 Source: nginx.org security advisories (vulnerable range, fixed in), read
-2026-12-07. The page gives neither date nor severity; the dates are from the
+2026-12-14. The page gives neither date nor severity; the dates are from the
 nginx.org news. "critical" = CVSS v4.0 **9.2** as rated by F5, quoted by SecPod
 and Wiz. CERT-EU 2026-022 and Cisco give **8.1** for the same CVEs (Cisco:
 CVSS v3.1) (**documented**). No advisory is Windows specific; the code base is
@@ -193,6 +193,12 @@ QUIC / HTTP/3, which the Windows build does not have).
 
 | Release | CVE | Topic | Vulnerable | Relevant when |
 |---|---|---|---|---|
+| 1.30.9 / 1.31.11 (2026-12-09) | CVE-2026-141128 | worker crash in TLS 1.3 keepalive connections | 1.13.0 – 1.31.10 | TLS 1.3 (default) |
+| | CVE-2026-137663 | use-after-free when a subrequest starts while the request body is discarded | 0.8.21 – 1.31.10 | modules with subrequests, not visible in the collected directives |
+| | CVE-2026-141133 | memory disclosure via `$document_root` | 0.7.44 – 1.31.10 | `root` / `alias` with variables |
+| | CVE-2026-141132 | buffer overflow with `underscores_in_headers` | 1.23.0 – 1.31.10 | FastCGI, SCGI or uwsgi behind Nginx |
+| | CVE-2026-141135 | use-after-free in HTTP/3 with OCSP | 1.25.0 – 1.31.10 | QUIC listener (not on Windows) |
+| | CVE-2026-141138 | buffer overflow in the mp4 module | 1.21.4 – 1.31.10 | `mp4` |
 | 1.30.8 / 1.31.10 (2026-11-23) | CVE-2026-132779 | CPU load in TLS 1.3 with `ssl_early_data` | 1.21.4 – 1.31.9 | `ssl_early_data on` |
 | 1.30.7 / 1.31.9 (2026-11-18) | CVE-2026-123007 **critical** | memory corruption in HTTP/2 flow control | 1.9.5 – 1.31.8 | a listener with HTTP/2 |
 | | CVE-2026-123633 **critical** | use-after-free in HTTP/2 | 1.19.7 – 1.31.8 | a listener with HTTP/2 |
@@ -214,14 +220,14 @@ Reading the word "critical": for CVE-2026-123633 Unit 42 describes a denial of
 service; code execution according to F5 only when ASLR is switched off or
 bypassed (**documented**, Unit 42).
 
-The advisory page lists more (21 further CVEs of 2026 before October, 37 in
+The advisory page lists more (21 further CVEs of 2026 before October, 43 in
 2026 altogether). An Nginx **1.28.2**, a Windows build of February 2026, was
 found on customer hosts in December 2026. The rule list of the customer patch
 analysis (section 6: the advisories of nginx.org of 2024 – 2026 with their
-ranges and the fix per release line) counts **32** open advisories for it
-(**confirmed (live)** 2026-12-07, recounted):
+ranges and the fix per release line) counts **38** open advisories for it
+(**confirmed (live)** 2026-12-14, recounted with the list of that day):
 
-- **31 of the 37 of 2026.** Not counted: CVE-2026-120993, -93479, -90439,
+- **37 of the 43 of 2026.** Not counted: CVE-2026-120993, -93479, -90439,
   -42530, -42926 (ranges of other release lines) and CVE-2026-1642 (fixed in
   1.28.2).
 - **1 of 2025:** CVE-2025-53859 (buffer overread in the mail SMTP module,
@@ -250,7 +256,7 @@ or the OS advisory is open (Linux package, section 3).
 | Feature | In the template | Consequence |
 |---|---|---|
 | HTTP/2, HTTP/3, `ssl_early_data`, `resolver`, `stream`, `mail`, `aio`, `ssi` | **not used** | the critical CVEs of November 2026 have no path here |
-| TLS | `ssl_protocols TLSv1.2 TLSv1.3` | path for CVE-2026-118899 (TLS 1.3 request body, from 1.13.0) |
+| TLS | `ssl_protocols TLSv1.2 TLSv1.3` | path for CVE-2026-118899 (TLS 1.3 request body) and CVE-2026-141128 (TLS 1.3 keepalive), both from 1.13.0 |
 | `alias` | yes: Forms client bundle, static files (7 lines) | relevant only together with `try_files` / `rewrite` in the same location; none in the template |
 | rewrite module (`return`, `if`, `set`) | yes | path for CVE-2026-93479, only in 1.30.0 – 1.30.5 and 1.31.2 – 1.31.6 |
 | session tickets | default (on) | path for CVE-2026-97629 (from 1.23.2; see the assumption in 5.1) |

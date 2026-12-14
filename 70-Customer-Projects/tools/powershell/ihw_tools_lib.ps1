@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-14.3"
+$IHWT_PS_LIB_VERSION = "2026-12-14.4"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -905,8 +905,9 @@ function ihwt-nginx-service {
         # a link to the same directory that the service does not use (2026-12-14.1)
         $li = (ihwt-link-info $dir) -split ';', 2
         $res.Add("unused_link;$(if ($li[0] -eq 'unused') { $li[1] } elseif ($li[0] -eq 'unknown') { 'unknown' } else { 'none' })")
+        # \b: the line "REBOOT_MESSAGE :" of sc.exe is no action (until 2026-12-14.3 it made the value empty)
         $qf = (ihwt-exec "sc.exe" @("qfailure", $s.Name) -TimeoutSec 15).Out
-        $acts = @([regex]::Matches("$qf", '(?im)^\s*(?:FAILURE_ACTIONS|FEHLERAKTIONEN)?\s*:?\s*(RESTART|NEUSTART|REBOOT|RUN PROCESS)[^\r\n]*') | ForEach-Object { $_.Value.Trim() -replace '^[A-Z_]+\s*:\s*', '' })
+        $acts = @([regex]::Matches("$qf", '(?im)^\s*(?:FAILURE_ACTIONS|FEHLERAKTIONEN)?\s*:?\s*(RESTART|NEUSTART|REBOOT|RUN PROCESS)\b[^\r\n]*') | ForEach-Object { $_.Value.Trim() -replace '^[A-Z_]+\s*:\s*', '' })
         $res.Add("recovery;$(if ($acts.Count) { $acts -join ' | ' } else { 'none (service is not restarted by Windows)' })")
     }
     return $res.ToArray()

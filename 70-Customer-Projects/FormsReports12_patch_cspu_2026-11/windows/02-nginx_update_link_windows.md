@@ -38,11 +38,19 @@ no nginx step: on Linux nginx is an OS package and the OS advisories decide
 | Directory | `C:\srv\nginx-1.28.2` | `C:\srv\nginx-1.30.8`, old directory kept until acceptance |
 | Link | none, or pointing to the old version | `C:\srv\nginx` -> `C:\srv\nginx-1.30.8` (`mklink /D`) |
 | NSSM `Application` / `AppDirectory` | `C:\srv\nginx-1.28.2\nginx.exe` / `C:\srv\nginx-1.28.2` | `C:\srv\nginx\nginx.exe` / `C:\srv\nginx` (changed once) |
+| Log files | `logs\` of the version directory | `C:\srv\logs\nginx`, the same place after every update |
 | Log rotation | none | weekly scheduled task with `rotate_logs_nginx.ps1`, under the account of the service |
 | Outage | | about one minute for everything behind nginx, at the switch |
 
+**Use 1.30.9 now.** It is of 2026-12-09 and closes six more CVEs, one in TLS 1.3.
+The cookbook keeps the version of its runs; set `$NGX_VER = "1.30.9"` in step 0.
+SHA-256 of `nginx-1.30.9.zip` (PGP signature checked 2026-12-14):
+`db2abd0f1a9fcee92a07ecaeb929a721fe40efe1171ea8cecb3317297791559a`, of its
+`nginx.exe`: `74889462ac1791524003f914dcc1a21c6aa257f32879417d556723a100ed0d01`.
+**Confirmed (live)** 2026-12-14 on Windows Server 2022, 1.28.0 to 1.30.9.
+
 Why 1.30.8: the 1.28 line gets no fixes any more, and the rule list of the
-patch report counts 32 open nginx.org advisories for 1.28.2. Which of them
+patch report counted 32 open nginx.org advisories for 1.28.2 on 2026-12-07. Which of them
 apply depends on the directives; with `http2 on` the two HTTP/2 CVEs rated
 critical (CVE-2026-123007, CVE-2026-123633, fixed in 1.30.7) apply
 (**documented**, [nginx_architecture.md §5.1](../../../80-FMW-Architecture/nginx_architecture.md#5-security),
@@ -72,8 +80,8 @@ on either host with this cookbook.
 | Certificates and the web root lie outside the nginx directory, `include mime.types` is relative, no fixed version path in `nginx.conf` | **confirmed (live, run A and B)** |
 | `nginx.org` publishes no checksum file, only a PGP signature `.asc` | **documented** ([nginx_architecture.md §4](../../../80-FMW-Architecture/nginx_architecture.md#4-patching)) |
 | The rotation task must run under the account of the nginx service, else `OpenEvent("Global\ngx_reopen_<pid>") failed (5: Access is denied)` | **documented** ([nginx_windows.md §3](../../../80-FMW-Architecture/nginx_windows.md#3-log-files--nobody-rotates-them)) |
-| `rotate_logs_nginx.ps1` (version 2026-12-07.1): finds the directory from NSSM `AppDirectory`, follows the link, stops with `-Apply` when the session account differs from the nginx master process | **confirmed (code)**, `70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1` |
-| `rotate_logs_nginx.ps1` on a Windows host | **open**: never run there |
+| `rotate_logs_nginx.ps1` (use 2026-12-14.3 or newer, older versions see 0 bytes for open logs and rotate nothing): finds the directory from NSSM `AppDirectory`, follows the link, stops with `-Apply` when the session account differs from the nginx master process | **confirmed (code)**, `70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1` |
+| `rotate_logs_nginx.ps1` on a Windows host, as a weekly task under `SYSTEM` | **confirmed (live)** 2026-12-14 on another Windows Server 2022 host, started by hand |
 
 ## 3. Procedure
 
@@ -111,7 +119,9 @@ running nginx untouched.
 4. **Take over the configuration.** Rename the delivered `conf\` to
    `conf_default`, copy the old `conf\`, own pages from `html\` and own
    directories (not `logs\`, not `temp\`). Look for fixed version paths
-   (`nginx-1.`) in the copy.
+   (`nginx-1.`) in the copy. Create `C:\srv\logs\nginx` and set `error_log`
+   and `access_log` to it in the copy (step 4.5); it takes effect with the
+   switch.
 5. **Test with the new binary:** `nginx.exe -t -p C:\srv\nginx-1.30.8\`
    against the copied configuration. Not covered by this test: absolute paths
    `C:/srv/nginx/...` still point to the old directory, because the link is
@@ -122,11 +132,11 @@ running nginx untouched.
    Application` and `AppDirectory` to the link, start the service.
 7. **Check** (section 4).
 8. **Way back** if step 6 or 7 fails (section 5).
-9. **Log rotation.** Look for an existing task, run the tool once without
-   `-Apply` (plan), read the account of the service, register the weekly
+9. **Log rotation.** Look for an existing task and switch it off, run the tool once without
+   `-Apply` (plan, with `-LogDir C:\srv\logs\nginx`), read the account of the service, register the weekly
    task: as `SYSTEM` for a `LocalSystem` service, under the service account
    (password in the `Get-Credential` dialog or in the Task Scheduler
-   console) otherwise. Start it once and check the result.
+   console) otherwise. Start it once and check that the zip was written.
 10. **After the acceptance:** copy the old `logs\` to
     `E:\oracle\backup\cspu_nov2026\`, delete the old directory (after checking
     it is not a link and not the link target), run the collector. The next
@@ -150,21 +160,21 @@ Get-Process nginx | Select-Object Id, Path, StartTime
 
 curl.exe -s -o NUL -w "%{http_code}`n" "https://<host>/forms/frmservlet"
 
-Get-Content C:\srv\nginx\logs\error.log -Tail 20
+Get-Content C:\srv\logs\nginx\error.log -Tail 20
 ```
 
 Expected: `nginx/1.30.8`, `C:\srv\nginx\nginx.exe`, two processes started
 just now from the link, the same status codes as in step 1 (200 for
 `/forms/frmservlet`, 301 for the HTTP listener), no `[emerg]`, `[alert]` or
 `[crit]` in `error.log`. Then a user starts Forms, opens a form, runs a report
-and, where present, opens APEX. The new directory starts with an empty
-`logs\`; the logs up to the switch stay in the old directory until step 10
-saves them.
+and, where present, opens APEX. New log lines are in
+`C:\srv\logs\nginx`; the logs up to the switch stay in the old directory until
+step 10 saves them.
 
 After step 9: `Get-ScheduledTaskInfo -TaskName "nginx log rotation"` shows
-`LastTaskResult` 0, and `C:\srv\nginx\logs` holds a new
+`LastTaskResult` 0, and `C:\srv\logs\nginx` holds a new
 `nginx-logs-<stamp>.zip` and small, fresh `access.log` and `error.log`. The
-tool rotates only the directory behind the link; the old logs of the
+tool rotates only this directory; the old logs of the
 previous version are not touched by it.
 
 ## 5. Way back
@@ -212,9 +222,8 @@ comes after the acceptance.
 | Point | What closes it |
 |---|---|
 | The switch (steps 5 to 7) with exactly these commands has not been recorded on either host; the `nginx -t` wording and the `mklink` output in the cookbook are not from a log | output of the first run of the cookbook |
-| `rotate_logs_nginx.ps1` and the scheduled task (both variants) have never run on Windows | first run, plan first, then the task, output back |
+| The rotation task under a service account (9.4b) has not run yet; the `SYSTEM` variant has (2026-12-14) | first run, plan first, then the task, output back |
 | `gpg --verify` of the zip was not recorded in either run; the hash of the zip itself is not in our notes, only the hash of `nginx.exe` | note both at the next download |
-| A task as `SYSTEM` leaves no console output; when it fails there is only `LastTaskResult` | decide whether the task writes the tool output to a file |
 | Hardening that stayed open in both runs: `/console` and `/em` reachable without restriction, no `server_tokens off`, Tomcat on 8080 on all addresses (cookbook 04), nginx as `LocalSystem`, HTTP/2 needed or not | decision of the operator (cookbook appendix H) |
 | Retention of the rotated logs (default 180 days); the access log holds client addresses | decision of the customer |
 | Whether the scanner traffic of run B is ordered | internal confirmation by the customer |
@@ -226,7 +235,7 @@ Read on 2026-12-09 unless another date is given.
 
 - [80-FMW-Architecture/nginx_windows.md](../../../80-FMW-Architecture/nginx_windows.md): layout, NSSM, registry values, log rotation, account trap, the task block
 - [80-FMW-Architecture/nginx_architecture.md](../../../80-FMW-Architecture/nginx_architecture.md): §4 update steps and minimum versions, §5.1 advisories, §5.2 template (admin paths, `server_tokens`), §5.3 Windows extras
-- [70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1), version 2026-12-07.1: parameters `-NginxDir`, `-LogDir`, `-RetentionDays`, `-Service`, `-NginxExe`, `-Apply`, `-Version`; exit codes 0 / 1 / 2
+- [70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/rotate_logs_nginx.ps1), version 2026-12-14.3: parameters `-NginxDir`, `-LogDir`, `-RetentionDays`, `-Service`, `-NginxExe`, `-Apply`, `-Version`; exit codes 0 / 1 / 2
 - [70-Customer-Projects/cookbook-Skill.md](../../cookbook-Skill.md): layout of the German cookbook
 - Run A: cookbook step "nginx check, update only if older than 1.30.8" (2026-12-03) and the notes of the run (2026-12-02 / 2026-12-03), local customer data, not in the repository
 - Run B: cookbook 02 of the test host and of the production host (2026-12-07 / 2026-12-08) and the three log files of the first step (2026-12-08), local customer data, not in the repository

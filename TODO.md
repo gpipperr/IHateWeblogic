@@ -546,8 +546,9 @@ WebLogic-deployed ORDS at a customer; verify
   `apex_db_status.sql`, `apex_space_check.sql`, `apex_acl_mail_check.sql` once on the test database, and
   `update_tools_from_git.ps1` 2026-12-14.1 (download with certificate check) on Windows PowerShell 5.1.
 - [ ] **Nginx on Windows – rest of the first run** (2026-12-14, Windows Server 2022: the collector blocks and
-  `rotate_logs_nginx.ps1` as a task under SYSTEM work): still open are the task under a named account, a
-  large log file, the retention and the collector rows `unused_link` / `link;` (2026-12-14.1). The open points
+  `rotate_logs_nginx.ps1` as a task under SYSTEM work): still open are the task under a named account, the first
+  run started by the schedule (Sunday 2026-12-20, 03:00), a large log file, the retention, the recovery row of
+  the service (2026-12-14.4) and the collector rows `unused_link` / `link;` (2026-12-14.1). The open points
   of the page are in section 6 of [nginx_windows.md](80-FMW-Architecture/nginx_windows.md).
   Tool gap: a renamed log that is still open after 120 seconds stays unpacked, later runs do not pack it.
 - [ ] **Nginx version / directive check for library hosts and wlsmon** (background and the advisory tables:

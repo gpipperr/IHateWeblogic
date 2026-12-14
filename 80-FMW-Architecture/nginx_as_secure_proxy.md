@@ -537,6 +537,9 @@ server {
     # access_log / error_log: own files of this server, with the times
     access_log /var/log/nginx/ihw_access.log ihw_timing;
     error_log  /var/log/nginx/ihw_error.log warn;
+    # Windows: outside the version directory, with forward slashes:
+    #   access_log C:/srv/logs/nginx/ihw_access.log ihw_timing;
+    #   error_log  C:/srv/logs/nginx/ihw_error.log warn;
 
     # client_max_body_size: largest request body (uploads, Reports output)
     client_max_body_size 100m;

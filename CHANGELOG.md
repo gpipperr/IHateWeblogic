@@ -25,6 +25,20 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 - **`update_tools_from_git.ps1` checks the certificate and downloads again** (2026-12-14.1): the switched-off
   check ended in "An unexpected error occurred on a send" with Windows PowerShell 5.1. `-SkipCertCheck`
   brings it back when the CA of the proxy is not in the Windows store. Not yet run on Windows.
+- **Nginx minimum 1.30.9 / 1.31.11** (release of 2026-12-09, six CVEs):
+  [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md#5-security), version file and the rule list
+  of the customer patch analysis. A host on 1.30.8 is now reported.
+- **`C:\srv\logs\nginx` is the standard log directory for Nginx on Windows**:
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md#1-layout--a-versioned-directory-and-a-link) with the two
+  directives, step 4.5 of the Windows Nginx cookbook, a comment in the secure-proxy example.
+  `rotate_logs_nginx.ps1` 2026-12-14.4 takes the directory from `nginx.conf` when `-LogDir` is missing
+  (not yet run on Windows in this version).
+- **Nginx log rotation on Windows: page brought up to the first real run.**
+  [nginx_windows.md](80-FMW-Architecture/nginx_windows.md#3-log-files--nobody-rotates-them) has the task block that ran,
+  how to find an old job, and the traps (empty `-Argument`, stale file size, a task that fails unnoticed).
+  Step 9 of the Windows Nginx cookbook and the tools README follow it.
+- **The Windows collector reads the recovery setting of the Nginx service** (library 2026-12-14.4): the line
+  `REBOOT_MESSAGE` of `sc.exe qfailure` made the value empty. Tested with sample output only.
 - **The Windows collector finds the log rotation task again** (`collect_fmw_env.ps1` / library 2026-12-14.3).
   It stopped at the first scheduled task without a program call (COM handler), hid the error and reported
   "no scheduled task". Reports of earlier Windows collections that say so are not reliable on this point.

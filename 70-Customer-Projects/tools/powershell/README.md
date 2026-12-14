@@ -283,8 +283,8 @@ powershell.exe -ExecutionPolicy Bypass -File .\java_check_fmw.ps1
 
 ## rotate_logs_nginx.ps1
 
-Nginx on Windows writes `logs\access.log` / `logs\error.log` and never rotates
-them; a service wrapper (NSSM) only rotates its own stdout / stderr files.
+Nginx on Windows writes `access.log` / `error.log` (our standard directory:
+`C:\srv\logs\nginx`) and never rotates them; a service wrapper (NSSM) only rotates its own stdout / stderr files.
 Without a job the files grow until the volume is full. Background, the account
 trap and the scheduled task:
 [nginx_windows.md §3](../../../80-FMW-Architecture/nginx_windows.md#3-log-files--nobody-rotates-them).
@@ -292,13 +292,13 @@ trap and the scheduled task:
 ```powershell
 .\rotate_logs_nginx.ps1                                   # plan: what would be rotated / deleted (read-only)
 .\rotate_logs_nginx.ps1 -Apply                            # rotate, zip, delete zips older than 180 days
-.\rotate_logs_nginx.ps1 -NginxDir C:\srv\nginx -RetentionDays 90 -Apply
+.\rotate_logs_nginx.ps1 -LogDir C:\srv\logs\nginx -RetentionDays 90 -Apply
 ```
 
 | Option | Meaning |
 |---|---|
 | `-NginxDir` | Nginx directory; default: `AppDirectory` of the NSSM service `-Service`, else `C:\srv\nginx`. A link is followed – use the link, not the versioned directory, so the task survives an update |
-| `-LogDir` | log directory (default `<NginxDir>\logs`) |
+| `-LogDir` | log directory. Default (since 2026-12-14.4): the directory of the absolute `access_log` / `error_log` paths in `conf\nginx.conf` when it is exactly one, else `<NginxDir>\logs`. Several directories: WARN, one run per directory |
 | `-RetentionDays` | rotated files / zips older than this are deleted (default 180) |
 | `-Service` | name of the Windows service (default `nginx`) – to find directory and account |
 | `-NginxExe` | the executable to signal (default `<NginxDir>\nginx.exe`) |
@@ -319,7 +319,10 @@ Scheduled task (elevated PowerShell; the principal = the account of the Nginx
 service – `SYSTEM` for a service that runs as `LocalSystem`):
 
 ```powershell
-$A = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply' -WorkingDirectory C:\tools\fmw_tools\tools
+$ARG = "-NoProfile -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1"
+$ARG = "$ARG -Service nginx -LogDir C:\srv\logs\nginx -RetentionDays 180 -Apply"
+$A = New-ScheduledTaskAction -Execute powershell.exe -Argument $ARG
+$A | Format-List Execute, Arguments                        # Arguments must not be empty
 $T = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
 $P = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Principal $P
@@ -330,7 +333,7 @@ the reopen signal (plan, rename, zip, retention, second run). Since 2026-12-14
 also run on Windows Server 2022: account check, real reopen event and the task
 as SYSTEM. Open: retention and a large log file there.
 
-Check `$A.Arguments` before `Register-ScheduledTask`: when the long line was cut
+Check `$A.Arguments` before `Register-ScheduledTask`: when the line was cut
 while pasting, the task starts an empty PowerShell that never ends
 (`LastTaskResult` stays 267009, seen 2026-12-14).
 

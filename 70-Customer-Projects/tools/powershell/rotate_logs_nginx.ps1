@@ -34,7 +34,9 @@
   Nginx directory (prefix). Default: AppDirectory of the NSSM service -Service,
   else C:\srv\nginx. A link (C:\srv\nginx -> nginx-<version>) is followed.
 .PARAMETER LogDir
-  Log directory. Default: <NginxDir>\logs.
+  Log directory. Our standard on Windows is C:\srv\logs\nginx. Default: the directory of the
+  absolute access_log / error_log paths in conf\nginx.conf when it is exactly one,
+  else <NginxDir>\logs. Files named by include are not read.
 .PARAMETER RetentionDays
   Rotated files / zips older than this are deleted (default 180).
 .PARAMETER Service
@@ -49,7 +51,7 @@
 .EXAMPLE
   .\rotate_logs_nginx.ps1
 .EXAMPLE
-  .\rotate_logs_nginx.ps1 -NginxDir C:\srv\nginx -RetentionDays 90 -Apply
+  .\rotate_logs_nginx.ps1 -LogDir C:\srv\logs\nginx -RetentionDays 90 -Apply
 .NOTES
   Exit 0 = ok / nothing to do, 1 = warnings, 2 = failed (nothing rotated).
   Doc: 70-Customer-Projects/tools/powershell/README.md,
@@ -67,7 +69,7 @@ param(
     [Alias("h")] [switch] $Help
 )
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-14.3"   # bump on every change
+$SCRIPT_VERSION = "2026-12-14.4"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $lib = Join-Path $PSScriptRoot "ihw_tools_lib.ps1"
@@ -128,10 +130,22 @@ if ($item.PSObject.Properties['LinkType'] -and $item.LinkType) {
     ok "Nginx directory $NginxDir"
     if ($NginxDir -match '(?i)nginx-\d') { info "versioned directory - a task with this path must be changed at the next update; use a link (nginx_windows.md)" }
 }
-if (-not $LogDir) { $LogDir = Join-Path $NginxDir "logs" }
+$log_src = ""
+if (-not $LogDir) {
+    $LogDir = Join-Path $NginxDir "logs"
+    $conf = Join-Path (Join-Path $NginxDir "conf") "nginx.conf"
+    if (Test-Path -LiteralPath $conf) {
+        $dirs = @([regex]::Matches([IO.File]::ReadAllText($conf), '(?m)^\s*(?:access_log|error_log)\s+(?:"([^"]+)"|([^\s;"]+))') |
+            ForEach-Object { "$($_.Groups[1].Value)$($_.Groups[2].Value)" } |
+            Where-Object { $_ -match '^([A-Za-z]:)?[\\/].*[\\/]' -and $_ -notmatch '^/dev/' } |
+            ForEach-Object { $d = $_ -replace '[\\/][^\\/]*$', ''; if ($IHWT_ON_WINDOWS) { $d -replace '/', '\' } else { $d } } | Sort-Object -Unique)
+        if ($dirs.Count -eq 1) { $LogDir = $dirs[0]; $log_src = " (from nginx.conf)" }
+        elseif ($dirs.Count -gt 1) { warn "nginx.conf names several log directories: $($dirs -join ', ') - run the tool for each one with -LogDir" }
+    }
+}
 if (-not (Test-Path -LiteralPath $LogDir)) { fail "log directory not found: $LogDir"; _done }
 if (-not $NginxExe) { $NginxExe = Join-Path $NginxDir $(if ($IHWT_ON_WINDOWS) { "nginx.exe" } else { "nginx" }) }
-ok "log directory   $LogDir"
+ok "log directory   $LogDir$log_src"
 if (-not (Get-Command ihwt-file-len -ErrorAction SilentlyContinue)) {
     fail "ihw_tools_lib.ps1 next to this script is too old ($(ihwt-lib-version)) - 2026-12-14.2 or newer is needed"
     info "copy both files, or run update_tools_from_git.ps1 -Apply"; _done

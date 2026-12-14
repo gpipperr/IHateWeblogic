@@ -35,7 +35,7 @@
                  (Sicherheitsmeldungen nginx.org Okt./Nov. 2026); gelesen
                  2026-12-09
                - IHateWeblogic 70-Customer-Projects/tools/powershell/
-                 rotate_logs_nginx.ps1 (Stand 2026-12-07.1, Parameter
+                 rotate_logs_nginx.ps1 (Stand 2026-12-14.3, Parameter
                  gelesen 2026-12-09)
                - nginx.org Download / PGP-Schluessel / "nginx for Windows"
                  (laut nginx_windows.md dort gelesen 2026-12-07)
@@ -63,6 +63,7 @@ ZIELSTAND
                                                     C:\srv\nginx-1.30.8
   NSSM Application      C:\srv\nginx-1.28.2\        C:\srv\nginx\       6
                         nginx.exe                   nginx.exe
+  Log-Dateien           logs\ im Versionsordner     C:\srv\logs\nginx   4.5
   Log-Rotation          keine                       geplante Aufgabe    9
                                                     woechentlich
 
@@ -117,7 +118,10 @@ VORAUSSETZUNGEN
       nginx-1.30.8\                        $NGX_NEW <- SCHRITT 3 (tar)
         conf_default\                      mitgelieferte conf (Vergleich)
         conf\                              Kopie der alten conf <- SCHRITT 4
-        html\  logs\  temp\  nginx.exe     logs\ startet LEER
+        html\  logs\  temp\  nginx.exe     logs\ nur noch fuer nginx.pid
+      logs\nginx\                         $NGX_LOGS <- SCHRITT 4.5: access.log,
+                                           error.log, ZIPs der Rotation;
+                                           bleibt bei jedem Update
       nginx-1.28.2\                        alter Ordner = Rueckweg, wird in
                                            SCHRITT 10 geloescht
       nssm-2.24\win64\nssm.exe             $NSSM (vorhanden, bleibt)
@@ -125,8 +129,8 @@ VORAUSSETZUNGEN
       <webroot>\                           eigene Seiten (bleiben)
 
     C:\tools\fmw_tools\tools\              Tools von GitHub
-      rotate_logs_nginx.ps1                (ab Tools-Stand 2026-12-07.3,
-      ihw_tools_lib.ps1                    Skript 2026-12-07.1) <- SCHRITT 9
+      rotate_logs_nginx.ps1                (Stand 2026-12-14.3 oder neuer,
+      ihw_tools_lib.ps1                    BEIDE Dateien noetig) <- SCHRITT 9
       collect_fmw_env.ps1                  Sammellauf nach der Abnahme
 
     E:\oracle\backup\cspu_nov2026\
@@ -172,6 +176,8 @@ SCHRITT 0: Variablen setzen  (in JEDEM neuen Fenster, als Administrator)
   $NGX_LNK = "C:\srv\nginx"
 
   $NGX_NEW = "C:\srv\nginx-$NGX_VER"
+
+  $NGX_LOGS = "C:\srv\logs\nginx"
 
   $NSSM = "C:\srv\nssm-2.24\win64\nssm.exe"
 
@@ -377,6 +383,9 @@ SCHRITT 1: Ist-Stand und Entscheidung  (als Administrator, nginx laeuft)
   1.9 Logs vorher  (in den Log)
   ----------------------------------------------------------------------------
 
+  # Liegen die Logs schon in C:\srv\logs\nginx (4.5 vom letzten Update):
+  # in den drei Befehlen $NGX_LOGS statt "$NGX_SRC\logs" nehmen.
+
   Get-ChildItem "$NGX_SRC\logs" -File | Select-Object Name, @{n="MB";e={[math]::Round($_.Length/1MB,1)}}, LastWriteTime | Tee-Object -FilePath "$LOGDIR\02_1_logs_vorher.txt"
   # Erwartet (Lauf B, 2026-12-08):
   #   Name         MB LastWriteTime
@@ -541,6 +550,43 @@ SCHRITT 4: Konfiguration uebernehmen  (nginx laeuft weiter)
   # Nur zur Info: Count groesser 0 = die eigene mime.types weicht von der
   # neuen ab (meist neue Typen). Kein Handlungsbedarf fuer Forms.
 
+  ----------------------------------------------------------------------------
+  4.5 Logs nach C:\srv\logs\nginx  (Standard, nur in der NEUEN conf)
+  ----------------------------------------------------------------------------
+
+  Im Versionsordner wechseln die Logs bei jedem Update den Platz und gehen
+  mit dem alten Ordner verloren. In C:\srv\logs\nginx bleiben sie zusammen.
+  Aktiv wird das erst mit dem Umschalten (SCHRITT 6), ohne eigenen Ausfall.
+  So am 2026-12-14 auf einem weiteren Windows Server 2022 eingerichtet.
+
+  New-Item -ItemType Directory -Force -Path $NGX_LOGS
+
+  (Get-CimInstance Win32_Service -Filter "Name='nginx'").StartName
+  # LocalSystem -> nichts zu tun. Ein Dienstkonto braucht Schreibrechte:
+  #   icacls $NGX_LOGS /grant "<DOMAIN>\<nginx-dienstkonto>:(OI)(CI)M"
+
+  Select-String -Path "$NGX_NEW\conf\*.conf" -Pattern '^\s*(access_log|error_log)\s'
+  # Keine Ausgabe = nginx schreibt nach logs\ -> die zwei Zeilen unten
+  # einfuegen. Zeigen sie schon auf C:/srv/logs/nginx: fertig, weiter mit
+  # SCHRITT 5. Andere Treffer (z.B. in einem server-Block): den Pfad in
+  # dieser Zeile auf C:/srv/logs/nginx/<name>.log aendern, den Rest der
+  # Zeile (Format, Stufe) lassen. "access_log off;" bleibt.
+
+  notepad "$NGX_NEW\conf\nginx.conf"
+
+  # a) ganz oben, direkt unter "worker_processes ...;":
+
+error_log  C:/srv/logs/nginx/error.log;
+
+  # b) im Block "http {", direkt unter "default_type ...;":
+
+    access_log  C:/srv/logs/nginx/access.log;
+
+  # Schraegstriche "/", nicht "\". Speichern mit Strg+S.
+
+  Select-String -Path "$NGX_NEW\conf\nginx.conf" -Pattern 'srv/logs/nginx'
+  # Erwartet: beide Zeilen.
+
 
 ================================================================================
 SCHRITT 5: Neue Version mit der uebernommenen conf testen
@@ -648,8 +694,8 @@ SCHRITT 6: Umschalten  (als Administrator - ca. 1 Minute Ausfall fuer
 
   Get-Service nginx | Select-Object Name, Status
   # Erwartet: Running. Startet nicht -> sofort SCHRITT 8 (Rueckweg),
-  # dann "$NGX_NEW\logs\error.log" und die Ereignisanzeige (System)
-  # ansehen.
+  # dann "$NGX_LOGS\error.log", "$NGX_NEW\logs\error.log" und die
+  # Ereignisanzeige (System) ansehen.
 
   ----------------------------------------------------------------------------
   6.7 Prozess laeuft aus dem neuen Ordner
@@ -686,7 +732,11 @@ SCHRITT 7: Testen  (als Administrator)
   curl.exe -s -o NUL -w "%{http_code}`n" "$HTTP_URL/"
   # Erwartet: 301 (wie in 1.8)
 
-  Get-Content "$NGX_LNK\logs\error.log" -Tail 20
+  Get-Content "$NGX_LOGS\access.log" -Tail 3
+  # Erwartet: die Aufrufe von eben. Datei fehlt oder bleibt leer ->
+  # SCHRITT 4.5 pruefen.
+
+  Get-Content "$NGX_LOGS\error.log" -Tail 20
   # Erwartet: keine [emerg] / [alert] / [crit] seit dem Start. [error]
   # zu einem Ziel, das schon in 1.8 nicht lief, ist der Zustand der
   # Anwendung dahinter. Scanner-Zeilen wie in 1.9 sind harmlos.
@@ -695,8 +745,9 @@ SCHRITT 7: Testen  (als Administrator)
   # starten, anmelden, eine Maske oeffnen; einen Report aufrufen; APEX /
   # ORDS, wenn vorhanden. Erst danach gilt die Umschaltung als
   # abgenommen.
-  # Hinweis: der neue Ordner startet mit LEEREN logs\. Die Logs bis zum
-  # Umschalten liegen in $NGX_OLD\logs (sichern in SCHRITT 10).
+  # Hinweis: neue Logs stehen in $NGX_LOGS, in logs\ des neuen Ordners
+  # liegt im Betrieb nur noch nginx.pid. Die Logs bis zum Umschalten
+  # liegen in $NGX_OLD\logs (sichern in SCHRITT 10).
 
 
 ================================================================================
@@ -727,7 +778,8 @@ SCHRITT 8: Rueckweg  (nur bei Fehler in SCHRITT 6 / 7, als Administrator)
 
   & "$NGX_LNK\nginx.exe" -v
   # Erwartet: die alte Version (z.B. nginx/1.28.2). Der alte Stand laeuft
-  # wieder, die Logs gehen wieder nach $NGX_OLD\logs.
+  # wieder mit der alten conf. Sie schreibt die Logs dorthin, wo sie vor
+  # dem Update lagen ($NGX_OLD\logs, wenn 4.5 dort noch nicht galt).
 
   # Fall B, ganz zurueck auf den Stand vor dem Kochbuch (nur wenn der
   # Link wieder weg soll):
@@ -756,19 +808,23 @@ SCHRITT 9: Log-Rotation pruefen und einrichten  (als Administrator,
     OpenEvent("Global\ngx_reopen_<pid>") failed (5: Access is denied)
   und nginx schreibt in die umbenannte Datei weiter
   (nginx_windows.md Abschnitt 3).
-  PRUEFEN: SCHRITT 9 ist auf keinem der beiden Hosts gelaufen. Das Tool
-  rotate_logs_nginx.ps1 ist auf Windows noch nie gelaufen - die Ausgaben
-  von 9.2 und 9.5 melden.
+  Stand 2026-12-14: Tool und Aufgabe als SYSTEM (9.4a) sind auf einem
+  weiteren Windows Server 2022 gelaufen.
+  PRUEFEN: Die Variante Dienstkonto (9.4b) ist noch nie gelaufen - die
+  Ausgabe von 9.5 melden.
 
   ----------------------------------------------------------------------------
   9.1 Gibt es schon einen Job?
   ----------------------------------------------------------------------------
 
-  Get-ScheduledTask | Where-Object { (($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join " ") -match "nginx" } | Select-Object TaskPath, TaskName, State, @{n="User";e={$_.Principal.UserId}}
-  # Keine Ausgabe = kein Rotations-Job -> 9.2 (so in Lauf B gesammelt).
-  # Ein Treffer -> Name und User notieren. Zeigt er auf einen Versions-
-  # ordner (nginx-1.x) statt auf C:\srv\nginx: anpassen oder loeschen
-  # und durch 9.4 ersetzen.
+  Get-ScheduledTask | Where-Object { $_.TaskPath -notlike "\Microsoft\*" } | Select-Object TaskPath, TaskName, State, @{n="User";e={$_.Principal.UserId}}, @{n="Aufruf";e={($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join " ; "}} | Format-List
+  # Alle Aufgaben ausserhalb von \Microsoft\ durchsehen, auch nach
+  # Namen wie "Rotate ...". Kein Rotations-Job dabei -> 9.2.
+  # PRUEFEN: "keine Aufgabe" aus einer Sammlung vor 2026-12-14.3 ist
+  # nicht verlaesslich, hier selbst nachsehen.
+  # Ein Treffer -> Aufruf notieren und abschalten, 9.4 ersetzt ihn:
+
+  #   Disable-ScheduledTask -TaskPath "<pfad>" -TaskName "<name>"
 
   ----------------------------------------------------------------------------
   9.2 Tool - erst der Plan
@@ -777,13 +833,14 @@ SCHRITT 9: Log-Rotation pruefen und einrichten  (als Administrator,
   Get-ChildItem "$TOOLS\*.ps1" | Unblock-File
 
   & "$TOOLS\rotate_logs_nginx.ps1" -Version
-  # Erwartet: 2026-12-07.1 oder neuer. Fehlt die Datei -> Tools-ZIP von
-  # GitHub (ab Stand 2026-12-07.3).
+  # Erwartet: 2026-12-14.3 oder neuer (aeltere sehen bei offenen Logs
+  # 0 Byte und rotieren nichts). Sonst rotate_logs_nginx.ps1 UND
+  # ihw_tools_lib.ps1 aus dem Tools-ZIP von GitHub erneuern.
 
-  & "$TOOLS\rotate_logs_nginx.ps1"
+  & "$TOOLS\rotate_logs_nginx.ps1" -LogDir $NGX_LOGS
   # NUR der Plan, aendert nichts. Erwartet (aus dem Code des Tools):
   #   OK   Nginx directory C:\srv\nginx -> C:\srv\nginx-1.30.8 (link)
-  #   OK   log directory   C:\srv\nginx\logs
+  #   OK   log directory   C:\srv\logs\nginx
   #   OK   Nginx running   2 process(es), master pid ..., account ...
   #   rotate  access.log ...
   #   rotate  error.log ...
@@ -810,7 +867,16 @@ SCHRITT 9: Log-Rotation pruefen und einrichten  (als Administrator,
   # Tagen. Die access.log enthaelt Client-Adressen - wie lange sie
   # aufbewahrt werden, entscheidet der Betrieb (Datenschutz, Revision).
 
-  $A = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument "-NoProfile -ExecutionPolicy Bypass -File $TOOLS\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply" -WorkingDirectory $TOOLS
+  $ARG = "-NoProfile -ExecutionPolicy Bypass -File $TOOLS\rotate_logs_nginx.ps1"
+
+  $ARG = "$ARG -Service nginx -LogDir $NGX_LOGS -RetentionDays 180 -Apply"
+
+  $A = New-ScheduledTaskAction -Execute powershell.exe -Argument $ARG
+
+  $A | Format-List Execute, Arguments
+  # Erwartet: Arguments beginnt mit -NoProfile und endet mit -Apply.
+  # Leer oder abgeschnitten -> NICHT registrieren, die Zeilen neu
+  # einfuegen (sonst startet eine leere PowerShell, die nie endet).
 
   $T = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
 
@@ -850,9 +916,14 @@ SCHRITT 9: Log-Rotation pruefen und einrichten  (als Administrator,
 
   Get-ScheduledTaskInfo -TaskName "nginx log rotation" | Select-Object LastRunTime, LastTaskResult
   # Erwartet: LastTaskResult 0. 1 = Warnungen, 2 = fehlgeschlagen.
-  # 267009 = laeuft noch -> 30 s warten, wiederholen.
+  # 267009 = laeuft noch -> 30 s warten, wiederholen. Bleibt es dabei:
+  # Stop-ScheduledTask und Arguments der Aufgabe pruefen (9.3).
 
-  Get-ChildItem "$NGX_LNK\logs" | Select-Object Name, Length, LastWriteTime
+  Get-Content "$NGX_LOGS\rotate_logs_nginx.txt" -Tail 15
+  # Erwartet: "OK   nginx -s reopen", "OK   packed ...",
+  # "Result: 0 FAIL, 0 WARN". Der Beweis ist das ZIP, nicht das Ergebnis 0.
+
+  Get-ChildItem $NGX_LOGS | Select-Object Name, Length, LastWriteTime
   # Erwartet: nginx-logs-<datum>_<zeit>.zip und neue, kleine access.log /
   # error.log. Keine access-<datum>_<zeit>.log mehr daneben (im ZIP).
   # access.log FEHLT, daneben access-<datum>_<zeit>.log -> das Signal
@@ -930,7 +1001,7 @@ SCHRITT 10: Abschluss  (als Administrator, NACH der Abnahme)
   #   cmd /c rmdir C:\srv\nginx
   #   cmd /c mklink /D C:\srv\nginx C:\srv\nginx-<neu>
   #   Start-Service nginx
-  # NSSM und die geplante Aufgabe werden nicht mehr angefasst.
+  # NSSM, Logs und die geplante Aufgabe werden nicht mehr angefasst.
 
 
 ================================================================================
@@ -1085,7 +1156,7 @@ BEKANNTE PROBLEME
   Problem : Dienst startet nach dem Umschalten nicht.
   Ursache : Ein alter nginx.exe haelt noch den Port, oder die conf passt
             nicht zum Pfad hinter dem Link.
-  Loesung : SCHRITT 8 (Rueckweg), dann $NGX_NEW\logs\error.log und die
+  Loesung : SCHRITT 8 (Rueckweg), dann $NGX_LOGS\error.log und die
             Ereignisanzeige lesen; Get-Process nginx vor dem Start leer?
 
   Problem : Remove-Item auf C:\srv\nginx loescht den Inhalt des Ziels.

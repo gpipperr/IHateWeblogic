@@ -26,12 +26,15 @@ configuration carries one of the markers of this folder ([README.md](README.md))
 | **open** | not known yet, with what is needed to close it |
 
 **Where the live facts come from.** This library has no Windows test host of
-its own. The live facts come from three Windows Server hosts of two customers
+its own. The live facts come from four Windows Server hosts of two customers
 that run Oracle Forms & Reports 12.2.1.19 behind Nginx. They were read with
 the *collector*: `collect_fmw_env.ps1`, a read-only script of this library
 that writes the state of a host into text files
 ([tools/powershell/README.md](../70-Customer-Projects/tools/powershell/README.md)).
-The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
+The collections are of 2026-12-03 (one host), 2026-12-06 / 2026-12-07 (two
+hosts) and 2026-12-14 (the fourth host, a production server, where the update,
+the move of the logs and the rotation were done the same day). "Three hosts" on
+this page means the first three.
 
 ---
 
@@ -39,11 +42,11 @@ The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
 
 ```
  C:\srv\
-   nginx            link  ->  nginx-1.30.8        the service points HERE
-   nginx-1.30.8\    conf\  logs\  temp\  html\  nginx.exe
+   nginx            link  ->  nginx-1.30.9        the service points HERE
+   nginx-1.30.9\    conf\  logs\  temp\  html\  nginx.exe
    nginx-1.28.2\    the previous version, kept as the way back
    cert\            certificates and keys          outside the Nginx directory
-   logs\nginx\      access.log, error.log          outside, see below (option)
+   logs\nginx\      access.log, error.log          outside, see below
    <web root>\      own static pages               outside the Nginx directory
 ```
 
@@ -54,14 +57,31 @@ The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
   parameter and no scheduled task has to be changed.
 - **Certificates and the web root live outside.** What is inside the Nginx
   directory has to be copied at every update.
-- **The log files can live outside, too.** Without a directive Nginx writes to
-  `logs\` of the version directory, and every update starts a new, empty one.
-  With `error_log C:/srv/logs/nginx/error.log;` at the top of `nginx.conf` and
-  `access_log C:/srv/logs/nginx/access.log;` in the `http` block they stay in
-  one place. Create the directory before, the service account needs write
-  rights on it. `logs\` stays for `nginx.pid`. The rotation then needs
+- **The log files live in `C:\srv\logs\nginx`.** This is our standard for
+  Windows. Without a directive Nginx writes to `logs\` of the version
+  directory, every update starts a new, empty one, and the old logs go away
+  with the old directory. Create the directory first; a service account needs
+  write rights on it (`LocalSystem` has them). Then set both paths in
+  `conf\nginx.conf`, with forward slashes:
+
+  ```nginx
+  worker_processes  1;
+  error_log  C:/srv/logs/nginx/error.log;          # top level
+
+  http {
+      include       mime.types;
+      default_type  application/octet-stream;
+      access_log  C:/srv/logs/nginx/access.log;    # http block
+  ```
+
+  An own `access_log` or `error_log` in a `server` block wins over these lines
+  and needs the same directory. Check with `nginx -t`, restart the service, and
+  read the last lines of the new `access.log`. At an update make the change in
+  the copied `conf\` before the switch, then it needs no restart of its own.
+  `logs\` in the version directory stays for `nginx.pid`. The rotation gets
   `-LogDir C:\srv\logs\nginx`. **Confirmed (live)** 2026-12-14, Windows
-  Server 2022, Nginx 1.30.9 as LocalSystem.
+  Server 2022, Nginx 1.30.9 as `LocalSystem`. The way back: remove the two
+  lines and restart.
 - **Remove a link with `cmd /c rmdir <link>` only.** `Remove-Item -Recurse` on
   a link is reported to delete the content of the target in Windows
   PowerShell 5.1 (**assumption**: known behaviour, not tested by us and no
@@ -71,6 +91,10 @@ The collections are of 2026-12-03 (one host) and 2026-12-06 (two hosts).
   the third the update to 1.30.8 moved the service to the link
   (`C:\srv\nginx\nginx.exe`, 2026-12-03). For the two others the move is
   planned with their next Nginx update.
+- **A link alone is not enough.** On the fourth host `C:\srv\nginx` existed and
+  pointed to the right directory, but NSSM started the versioned path beside it
+  (**confirmed (live)** 2026-12-14). Switching the link would have changed
+  nothing. Check `Application` and `AppDirectory` first (section 2).
 
 ## 2. Autostart – Nginx as a service with NSSM
 
@@ -135,8 +159,8 @@ What follows from that:
   named service or domain account, no group of ordinary users
   (**confirmed (live)** 2026-12-03 / 2026-12-06).
   For `nssm.exe` and its directory the collector reads it since version
-  2026-12-07.5. That version has not run on the three hosts yet, so their
-  state is **open**.
+  2026-12-07.5. On the fourth host only administrators and `SYSTEM` may write
+  (**confirmed (live)** 2026-12-14). For the three others it is **open**.
 - A wrapper with current releases is WinSW (one exe and an XML file next to
   it; latest release 2.14.2 of 2026-11-29, **documented**, GitHub release
   list). We have not used it. The collector recognises both wrappers.
@@ -156,7 +180,7 @@ on a host.
 1. Create the link, if it does not exist yet:
 
    ```powershell
-   cmd /c mklink /D C:\srv\nginx C:\srv\nginx-1.30.8
+   cmd /c mklink /D C:\srv\nginx C:\srv\nginx-1.30.9
    ```
 
 2. Test the configuration through the link. Expected: `test is successful`.
@@ -242,9 +266,10 @@ the meaning of the values is **documented** (nssm.cc "usage").
 - **Restart after a crash.** NSSM restarts the *program* (`AppExit`,
   **documented**). Whether Windows restarts the *service* when NSSM itself
   ends is set on the "Recovery" tab of the service. `sc.exe qfailure nginx`
-  shows it. The state on the three hosts is **open**: the collector reads it
-  only since version 2026-12-07.3 (the date and counter in the header of each
-  script), and that version has not run there yet.
+  shows it. The state on the hosts is **open**: the collector tried to read it
+  since version 2026-12-07.3, but wrote an empty value on every Windows host,
+  because it took the line `REBOOT_MESSAGE` for an action. Version 2026-12-14.4
+  reads it correctly (tested with sample output only).
 
 ## 3. Log files – nobody rotates them
 
@@ -265,19 +290,32 @@ hosts has one volume `C:` of 99 GB for Windows, the Oracle software and the
 logs, with 11, 20 and 35 GB free (**confirmed (live)** 2026-12-03 /
 2026-12-06). A full `C:` therefore also stops WebLogic and the Forms sessions.
 
-How large the Nginx logs are on these hosts, and whether a rotation job
-exists there, is **open**. The collector reads both only since version
-2026-12-07.3. Until it has run, two commands answer it on a host (taken from
-the customer step lists, **not** run by us on Windows):
+How large the logs get (**confirmed (live)**): 54 MB each on two hosts
+(2026-12-07), and 3 GB on the fourth after 13 months (2026-12-14). None of these
+three had a rotated file. Two commands answer it on a host:
 
 ```powershell
-Get-ChildItem C:\srv\nginx\logs | Sort-Object Length -Descending | Select-Object Name, Length, LastWriteTime
+Get-ChildItem C:\srv\logs\nginx, C:\srv\nginx\logs -ErrorAction SilentlyContinue | Sort-Object Length -Descending | Select-Object Name, Length, LastWriteTime
 
-Get-ScheduledTask | Where-Object { "$($_.Actions.Execute) $($_.Actions.Arguments)" -match 'nginx' }
+Get-ScheduledTask | Where-Object { $_.TaskPath -notlike '\Microsoft\*' } | Select-Object TaskPath, TaskName, State, @{n='Call';e={($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ; '}} | Format-List
 ```
 
-One large `access.log` with an old creation date and no task in the second
-output means: nothing rotates.
+One large `access.log` and no rotated file means: nothing rotates, **even if
+there is a task**. Two traps were seen on 2026-12-14 (**confirmed (live)**):
+
+- **A task that fails without being noticed.** The fourth host had a rotation
+  task from its first installation and not one rotated file. Its last result
+  was 1. The call was
+  `powershell.exe -File ...\rotate_logs_nginx.ps1` without
+  `-ExecutionPolicy Bypass`. We assume that the execution policy blocked the
+  script (**assumption**, not checked). Always read `LastTaskResult` and look for
+  the zip after the first run.
+- **The size in a directory listing can be old.** For a file that Nginx holds
+  open Windows showed 0 bytes or an old time (a week old in one case), while the
+  log was growing.
+  Read the last lines instead (`Get-Content <log> -Tail 3`). The tool below
+  reads the real size since version 2026-12-14.1; the version before would have
+  rotated nothing.
 
 ### How a rotation works
 
@@ -290,8 +328,8 @@ output means: nothing rotates.
 nginx.org describes this order for Unix, with the signal `USR1`
 (**documented**, "Controlling nginx"). On Windows the signal is
 `nginx.exe -s reopen` (**documented**, "nginx for Windows"). That renaming an
-open log file works on Windows is taken from the script in the wiki article
-(**documented** there; not yet repeated by us on a Windows host).
+open log file works on Windows was taken from the script in the wiki article
+and is **confirmed (live)** since 2026-12-14.
 
 ### The account trap
 
@@ -325,7 +363,11 @@ customer host
 in this order:
 
 1. It finds the Nginx directory from the service (`AppDirectory`) and follows
-   the link. No version number is in the call.
+   the link. No version number is in the call. A service with another name than
+   `nginx` needs `-Service <name>`. The log directory is `-LogDir`; without it
+   the tool takes the one absolute log path in `conf\nginx.conf` (since version
+   2026-12-14.4, tested with PowerShell 7 on Linux only), else `logs\` of the
+   Nginx directory. Name it in the task.
 2. It checks: the log directory exists, Nginx runs, and the session has the
    **same account as the Nginx master process**. With another account and
    `-Apply` it stops before it renames anything.
@@ -336,6 +378,12 @@ in this order:
    when it is in the closed zip.
 5. It deletes rotated files and zips older than `-RetentionDays` (default
    180).
+6. It appends its output to `rotate_logs_nginx.txt` in the log directory, the
+   last 2000 lines are kept. Errors are in there as well. The ending is `.txt`,
+   so the file is not rotated itself.
+
+It needs `ihw_tools_lib.ps1` next to it, version 2026-12-14.2 or newer. Copy
+both files, or update the tools directory with `update_tools_from_git.ps1`.
 
 **Without `-Apply` it changes nothing.** It then shows what it would rotate
 and delete.
@@ -346,14 +394,19 @@ and delete.
 & C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply
 ```
 
+The plan in an administrator window ends with `FAIL this session runs as ...,
+Nginx as ...` when the service runs as `LocalSystem`. That is harmless: the task
+runs under the right account.
+
 Exit code 0 = done or nothing to do, 1 = warnings, 2 = failed.
 
-**What has been tested, and what not.** Tested with PowerShell 7 on Linux
-against sample files and a stand-in for the reopen signal: plan, rename,
-pack, retention, second run on the same day. The Windows parts (service
-parameters, account comparison, real `nginx -s reopen`) ran for the first time
-on 2026-12-14, see "The log of the tool" below. **Open:** retention and a
-large log file on Windows. Start on a new server without `-Apply`.
+**What has been tested.** On Windows Server 2022 with Nginx 1.30.9 as
+`LocalSystem` (**confirmed (live)** 2026-12-14): service parameters, link, account
+check, renaming, `nginx -s reopen`, zip, log file of the tool, run as a scheduled
+task under `SYSTEM`. With PowerShell 7 on Linux against sample files also the
+retention and a second run on the same day. **Open** are in section 6: a run
+started by the schedule itself, a large log file, the retention on Windows and a
+service under a named account.
 
 **Known limits:**
 
@@ -366,46 +419,65 @@ large log file on Windows. Start on a new server without `-Apply`.
 ### The job
 
 A scheduled task, weekly or daily, **under the account of the Nginx service**.
-The commands are standard PowerShell cmdlets. As a block they have **not**
-been run by us on Windows.
+These commands ran on 2026-12-14 (**confirmed (live)**), with the tool path
+written out instead of `$TOOL`.
 
-1. Run the tool once by hand without `-Apply` and read the plan.
-2. Register the task. Example for a service that runs as `LocalSystem`:
+1. **Look for an old task** with the second command at the start of this
+   section and switch it off. If its call names a version directory, it would
+   work on the old logs there:
 
    ```powershell
-   $A = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -Argument '-NoProfile -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1 -RetentionDays 180 -Apply' -WorkingDirectory C:\tools\fmw_tools\tools
+   Disable-ScheduledTask -TaskPath "<path>" -TaskName "<name>"
+   ```
+
+2. Run the tool once by hand without `-Apply` and read the plan.
+3. Register the task. Example for a service that runs as `LocalSystem`. A
+   host that still logs to the Nginx directory uses
+   `-LogDir C:\srv\nginx\logs`:
+
+   ```powershell
+   $TOOL = "C:\tools\fmw_tools\tools\rotate_logs_nginx.ps1"
+
+   $ARG = "-NoProfile -ExecutionPolicy Bypass -File $TOOL"
+
+   $ARG = "$ARG -Service nginx -LogDir C:\srv\logs\nginx -RetentionDays 180 -Apply"
+
+   $A = New-ScheduledTaskAction -Execute powershell.exe -Argument $ARG
+
+   $A | Format-List Execute, Arguments
 
    $T = New-ScheduledTaskTrigger -Weekly -DaysOfWeek Sunday -At 03:00
 
    $P = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
 
-   Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Principal $P
+   Register-ScheduledTask -TaskName "nginx log rotation" -Action $A -Trigger $T -Principal $P -Force
    ```
+
+   **`Arguments` must not be empty.** When a long line is cut while pasting, the
+   task starts an empty PowerShell that never ends (`LastTaskResult` stays
+   267009, **confirmed (live)** 2026-12-14). Then `Stop-ScheduledTask` and
+   register it again.
 
    For a service under a named account, create the task in the Task Scheduler
    console with "Run whether user is logged on or not". The dialog asks for
    the password, so it does not appear on a command line.
-3. Start it once and check:
+4. Start it once and check. The result 0 alone proves nothing, the zip does:
 
    ```powershell
    Start-ScheduledTask -TaskName "nginx log rotation"
 
-   Get-ScheduledTaskInfo -TaskName "nginx log rotation"
+   Get-ScheduledTaskInfo -TaskName "nginx log rotation" | Select-Object LastRunTime, LastTaskResult, NextRunTime
 
-   Get-ChildItem C:\srv\nginx\logs
+   Get-Content C:\srv\logs\nginx\rotate_logs_nginx.txt -Tail 15
+
+   Get-ChildItem C:\srv\logs\nginx
    ```
 
-   Expected: `LastTaskResult` 0, a new `nginx-logs-<stamp>.zip`, and small,
-   fresh `access.log` and `error.log`.
-
-**The log of the tool:** with `-Apply` every run appends its output to
-`rotate_logs_nginx.txt` in the log directory (since 2026-12-14.2, the last
-2000 lines are kept). The ending is `.txt`, so the file is not rotated itself.
-
-**Confirmed (live)** 2026-12-14, Windows Server 2022, Nginx 1.30.9 as
-LocalSystem: the scheduled task as SYSTEM rotated the access log, Nginx took the
-"reopen" signal, and the zip was written. The log was small, so a large one
-is still **open**.
+   Expected: `LastTaskResult` 0, in the log `OK   nginx -s reopen`,
+   `OK   packed ...` and `Result: 0 FAIL, 0 WARN`, in the directory a new
+   `nginx-logs-<stamp>.zip` and a fresh `access.log`. An empty log is not
+   rotated.
+5. Look again after the first scheduled date: `LastRunTime` must have moved.
 
 **The way back:** `Unregister-ScheduledTask -TaskName "nginx log rotation"`.
 Zips that were already written stay. A missing `access.log` after a failed
@@ -413,10 +485,12 @@ run is repaired as described under "The account trap".
 
 Further points:
 
-- **After an update** the new version directory starts with an empty `logs\`.
+- **After an update on a host that still logs to the version directory** the
+  new one starts with an empty `logs\`.
   The logs up to the switch stay in the old directory. The task follows the
   link and needs no change. Save the old `logs\` before the old directory is
-  deleted, because the tool only sees the directory behind the link.
+  deleted, because the tool only sees the directory behind the link. With the
+  logs in `C:\srv\logs\nginx` (section 1) this point does not exist.
 - **Retention deletes.** Zips older than `-RetentionDays` are gone. How long
   the logs have to be kept is a decision of the customer (audit, data
   protection: the access log holds client addresses).
@@ -440,11 +514,14 @@ that belong to this page:
 | Nginx patch facts | version, OpenSSL, date of the binary, who may write the directory | earlier versions |
 | Nginx feature directives | which directives are set that make an advisory relevant | 2026-12-07.2 |
 | Nginx service parameters | wrapper and its version, `Application`, `AppDirectory`, `AppParameters`, redirection of the console output, account, start mode, recovery, "points to a link". Values of environment variables are not printed. Since 2026-12-07.5 also who may write the wrapper program and its directory. | 2026-12-07.3 |
-| Nginx log files | size per log directory, live logs, rotated files, scheduled tasks with nginx in the action and whether they run under the service account. One summary line: `rotation;task`, `rotation;rotated files only` or `rotation;none`. Since 2026-12-07.7 also the error log of the last 14 days: lines per level (`errors;...`) and the ten most frequent messages as patterns (`errtop;...`), without client address, request and file names. Not yet run on Windows | 2026-12-07.3 |
+| Nginx log files | size per log directory, live logs, rotated files, scheduled tasks with nginx in the action and whether they run under the service account. One summary line: `rotation;task`, `rotation;rotated files only` or `rotation;none`. Since 2026-12-07.7 also the error log of the last 14 days: lines per level (`errors;...`) and the ten most frequent messages as patterns (`errtop;...`), without client address, request and file names. Since 2026-12-14.3 every task with its state and a hint when a task exists but nothing was ever rotated; `rotation;unknown` when the tasks are not readable | 2026-12-07.3 |
 
-The two blocks of 2026-12-07.3 and the addition of 2026-12-07.5 have been run
-with PowerShell 7 on Linux only, where the service block is empty. Their
-first run on Windows is **open**.
+The blocks ran on three of the four Windows hosts (**confirmed (live)**
+2026-12-07 and 2026-12-14). **A `rotation;none` of a version before 2026-12-14.3
+is not reliable:** the search stopped at the first scheduled task without a
+program call (Windows has many of them) and hid the error. On the fourth host it
+overlooked an existing task that way. The two hosts of 2026-12-07 have to be
+checked again.
 
 On Linux the bash collector `collect_fmw_env.sh` reports in the same block
 the logrotate configuration and whether a timer runs it
@@ -455,11 +532,12 @@ report per host. The scripts for that are not part of this repository. The
 report words these points as follows (WARN, HINT and INFO are the severities of the report, in
 this order):
 
-- HINT: the service starts from a versioned directory.
+- HINT: the service starts from a versioned directory, or does not use an existing link.
 - HINT: the service runs as `LocalSystem`.
 - HINT: no log rotation found. WARN instead when one live log file is larger
   than 1 GB.
 - WARN: a rotation task runs under another account than the service.
+- WARN: a rotation task exists, but nothing was ever rotated.
 - WARN: the wrapper program or the Nginx directory is writable for users who
   are not administrators.
 
@@ -487,9 +565,12 @@ All links were opened on 2026-12-07 and the quoted statements read there.
 
 | Point | What closes it |
 |---|---|
-| Size of the Nginx logs and rotation job on the three hosts | collector 2026-12-07.3 or the two commands in section 3 |
-| Recovery setting of the service on the three hosts | `sc.exe qfailure nginx` or collector 2026-12-07.3 |
+| Rotation task on the three hosts (old `rotation;none` not reliable) | collector 2026-12-14.3 or newer, or the two commands in section 3 |
+| First run of the rotation started by the schedule, not by hand | `LastRunTime` on the fourth host after Sunday 2026-12-20, 03:00 |
+| Rotation of a large log file, retention on Windows, task under a named account | the next weeks on the fourth host; a host with a named service account |
+| Why the old task ended with result 1 | `Get-ExecutionPolicy -List` on that host |
+| Recovery setting of the service on the hosts | `sc.exe qfailure <service>` or collector 2026-12-14.4 |
 | Who may write `nssm.exe` and its directory on the three hosts | collector 2026-12-07.5 or the two `icacls` commands in section 2 |
 | `Remove-Item -Recurse` on a link in Windows PowerShell 5.1 | test on a scratch directory, or a Microsoft source |
 | Rights an own service account needs at minimum | test with a new account on a test host |
-| The setup block and the task block as a whole | run them once on a Windows host |
+| The NSSM setup block as a whole | run it once on a Windows host |
