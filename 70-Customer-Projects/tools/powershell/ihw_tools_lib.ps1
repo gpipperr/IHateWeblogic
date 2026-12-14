@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-14.2"
+$IHWT_PS_LIB_VERSION = "2026-12-14.3"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -1059,8 +1059,8 @@ function ihwt-nginx-error-top {
 # account of the Nginx service ("nginx -s reopen" is refused for another account).
 #   logdir;<dir>;files=<n>;bytes=<sum>;largest=<name> <bytes>;rotated=<n>;newest_rotated=<date>
 #   file;<path>;<bytes>;<last write>                     the live *.log files
-#   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>
-#   rotation;<task|rotated files only|logrotate|none>;<detail>
+#   task;<name>;user=<u>;last_run=<t>;result=<code>;same_account=<yes|no|unknown>;state=<Ready|Disabled|...>
+#   rotation;<task|rotated files only|logrotate|none|unknown>;<detail>
 #   errors;<file>;days=<n>;scanned_bytes=<n>;lines=<n>;levels=<level>=<n>,...   (2026-12-07.7)
 #   errtop;<count>;<level>;<last seen>;<pattern>          the 10 most frequent patterns
 # real size of a file that another process holds open: the directory entry (Get-ChildItem) can
@@ -1106,19 +1106,23 @@ function ihwt-nginx-logs {
     if ($IHWT_ON_WINDOWS) {
         $acct = ""; foreach ($l in @($Svc)) { if ($l -like 'account;*') { $acct = $l.Substring(8); break } }
         $ua = ($acct -split '[\\@]')[$(if ($acct -match '@') { 0 } else { -1 })]
-        $tasks = @()
-        try { $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { (@($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' ') -match '(?i)nginx' }) } catch { }
+        # ihwt-task-cmd: a task with a COM handler has no Execute - under StrictMode the direct access
+        # threw, the catch hid it and the report said "no scheduled task" (seen 2026-12-14)
+        $tasks = @(); $terr = ""
+        try { $tasks = @(Get-ScheduledTask -ErrorAction Stop | Where-Object { "$($_.TaskName) $(ihwt-task-cmd $_)" -match '(?i)n(gin|gni)x' }) } catch { $terr = "$($_.Exception.Message)" -replace '[;\r\n]+', ' ' }
+        $noff = @($tasks | Where-Object { (ihwt-objprop $_ 'State') -eq 'Disabled' }).Count
         foreach ($t in $tasks) {
             $ti = $null; try { $ti = $t | Get-ScheduledTaskInfo -ErrorAction Stop } catch { }
             $tu = "$($t.Principal.UserId)"; $ut = ($tu -split '[\\@]')[$(if ($tu -match '@') { 0 } else { -1 })]
             $same = $(if (-not $acct -or -not $tu) { "unknown" } elseif ($ut -ieq $ua -or ($ut -match '(?i)^(SYSTEM|S-1-5-18)$' -and $acct -match '(?i)LocalSystem')) { "yes" } else { "no" })
-            $res.Add(("task;{0};user={1};last_run={2};result={3};same_account={4}" -f "$($t.TaskPath)$($t.TaskName)", $tu, $(if ($ti -and $ti.LastRunTime) { $ti.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { "-" }), $(if ($ti) { $ti.LastTaskResult } else { "-" }), $same))
+            $res.Add(("task;{0};user={1};last_run={2};result={3};same_account={4};state={5}" -f "$($t.TaskPath)$($t.TaskName)", $tu, $(if ($ti -and $ti.LastRunTime) { $ti.LastRunTime.ToString('yyyy-MM-dd HH:mm') } else { "-" }), $(if ($ti) { $ti.LastTaskResult } else { "-" }), $same, (ihwt-objprop $t 'State')))
         }
-        if ($tasks.Count) {
+        if ($terr) { $res.Add("rotation;unknown;scheduled tasks not readable: $terr") }
+        elseif ($tasks.Count -gt $noff) {
             $bad = @($res | Where-Object { $_ -like 'task;*same_account=no' }).Count
-            $res.Add("rotation;task;$($tasks.Count) scheduled task(s) with nginx in the action$(if ($bad) { " - $bad run under another account than the service ($acct): 'nginx -s reopen' is refused" })$(if ($newest) { ", newest rotated file $newest" })")
+            $res.Add("rotation;task;$($tasks.Count) scheduled task(s) with nginx in the action$(if ($bad) { " - $bad run under another account than the service ($acct): 'nginx -s reopen' is refused" })$(if ($newest) { ", newest rotated file $newest" } else { ", but no rotated file in the log directory - check the last result of the task" })")
         } elseif ($nrot) { $res.Add("rotation;rotated files only;$nrot rotated / packed file(s) in the log directory (newest $newest) but no scheduled task with nginx in the action - rotated by hand or by a task under another name") }
-        else { $res.Add("rotation;none;no scheduled task and no rotated file - the logs grow without limit (largest live log $biggest bytes)") }
+        else { $res.Add("rotation;none;no $(if ($noff) { 'active ' })scheduled task and no rotated file - the logs grow without limit (largest live log $biggest bytes)") }
     } else {
         $lr = @(Get-ChildItem -Path /etc/logrotate.d -File -ErrorAction SilentlyContinue | Where-Object { (Get-Content -LiteralPath $_.FullName -Raw -ErrorAction SilentlyContinue) -match '/nginx' } | Select-Object -First 1)
         if ($lr.Count) { $res.Add("rotation;logrotate;$($lr[0].FullName)$(if ($newest) { ", newest rotated file $newest" })") }

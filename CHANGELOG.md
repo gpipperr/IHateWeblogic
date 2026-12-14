@@ -19,6 +19,9 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   `--apply`. It carries nothing over.
   [01-root_setup_java.md](09-Install/docs/01-root_setup_java.md#own-changes-in-the-old-jdk)
 
+- **The Windows collector finds the log rotation task again** (`collect_fmw_env.ps1` / library 2026-12-14.3).
+  It stopped at the first scheduled task without a program call (COM handler), hid the error and reported
+  "no scheduled task". Reports of earlier Windows collections that say so are not reliable on this point.
 - **`rotate_logs_nginx.ps1` keeps its output** in `rotate_logs_nginx.txt` next to the logs (2026-12-14.3).
 - **`rotate_logs_nginx.ps1` 2026-12-14.1 and the collector read the real size of open log files.** On a
   Windows server the tool saw 0 bytes for logs that Nginx held open and would have rotated nothing.

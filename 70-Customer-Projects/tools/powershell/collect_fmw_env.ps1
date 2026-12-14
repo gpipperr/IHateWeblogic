@@ -123,7 +123,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-14.2"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-14.3"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -217,7 +217,7 @@ if ($IHWT_ON_WINDOWS) {
     ihwt-runps 10_os.txt "Windows Firewall profiles" { Get-NetFirewallProfile | Format-Table -AutoSize Name, Enabled, DefaultInboundAction, DefaultOutboundAction }
     ihwt-runps 10_os.txt "Network addresses" { Get-NetIPAddress | Where-Object { $_.AddressState -eq 'Preferred' } | Format-Table -AutoSize InterfaceAlias, AddressFamily, IPAddress, PrefixLength }
     ihwt-runps 10_os.txt "Listening ports" { $pn = @{}; Get-Process | ForEach-Object { $pn[$_.Id] = $_.ProcessName }; Get-NetTCPConnection -State Listen | Sort-Object LocalPort | Format-Table -AutoSize LocalAddress, LocalPort, OwningProcess, @{n='Process';e={$pn[[int]$_.OwningProcess]}} }
-    ihwt-runps 10_os.txt "Scheduled tasks (Oracle / WebLogic / Forms / Reports)" { Get-ScheduledTask | Where-Object { "$($_.TaskName) $(ihwt-task-cmd $_)" -match '(?i)oracle|weblogic|wls|fmw|forms|report|nodemanager' } | Format-Table -AutoSize TaskPath, TaskName, State, @{n='Action';e={ihwt-task-cmd $_}} }
+    ihwt-runps 10_os.txt "Scheduled tasks (Oracle / WebLogic / Forms / Reports)" { Get-ScheduledTask | Where-Object { "$($_.TaskName) $(ihwt-task-cmd $_)" -match '(?i)oracle|weblogic|wls|fmw|forms|report|nodemanager|nginx|ngnix|tomcat|ords|rotat' } | Format-Table -AutoSize TaskPath, TaskName, State, @{n='Action';e={ihwt-task-cmd $_}} }
     ihwt-runps 10_os.txt "Environment (system)" { [Environment]::GetEnvironmentVariables('Machine').GetEnumerator() | Sort-Object Name | Format-Table -AutoSize -Wrap Name, Value }
     $os = Get-CimInstance Win32_OperatingSystem -ErrorAction SilentlyContinue
     if ($os) {
