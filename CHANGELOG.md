@@ -19,6 +19,12 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   `--apply`. It carries nothing over.
   [01-root_setup_java.md](09-Install/docs/01-root_setup_java.md#own-changes-in-the-old-jdk)
 
+- **Database checks for APEX / ORDS upgrades in the customer tools:**
+  [tools/sql](70-Customer-Projects/tools/sql/README.md) with `apex_db_status.sql`, `apex_space_check.sql` and
+  `apex_acl_mail_check.sql` (read-only, in both ZIPs). Not yet run in this form.
+- **`update_tools_from_git.ps1` checks the certificate and downloads again** (2026-12-14.1): the switched-off
+  check ended in "An unexpected error occurred on a send" with Windows PowerShell 5.1. `-SkipCertCheck`
+  brings it back when the CA of the proxy is not in the Windows store. Not yet run on Windows.
 - **The Windows collector finds the log rotation task again** (`collect_fmw_env.ps1` / library 2026-12-14.3).
   It stopped at the first scheduled task without a program call (COM handler), hid the error and reported
   "no scheduled task". Reports of earlier Windows collections that say so are not reliable on this point.

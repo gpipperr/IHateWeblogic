@@ -542,6 +542,9 @@ WebLogic-deployed ORDS at a customer; verify
   (`instance.api.token` / `instance.api.header`) answers 401, which other paths the role
   `System Administrator` opens, whether the switch needs a restart, limits under load.
 
+- [ ] **First run of the SQL checks** (2026-12-14, [tools/sql](70-Customer-Projects/tools/sql/README.md)):
+  `apex_db_status.sql`, `apex_space_check.sql`, `apex_acl_mail_check.sql` once on the test database, and
+  `update_tools_from_git.ps1` 2026-12-14.1 (download with certificate check) on Windows PowerShell 5.1.
 - [ ] **Nginx on Windows – rest of the first run** (2026-12-14, Windows Server 2022: the collector blocks and
   `rotate_logs_nginx.ps1` as a task under SYSTEM work): still open are the task under a named account, a
   large log file, the retention and the collector rows `unused_link` / `link;` (2026-12-14.1). The open points

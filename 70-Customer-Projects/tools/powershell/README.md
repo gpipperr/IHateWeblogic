@@ -28,7 +28,7 @@ copy the whole folder / the Windows ZIP.
 | [rotate_logs_nginx.ps1](#rotate_logs_nginxps1) | rotate, zip and expire the **Nginx log files** on Windows (Nginx never rotates itself, Windows has no logrotate): follows the link of the Nginx directory, stops when the session is not the account of the Nginx master (`nginx -s reopen` is refused then), read-only without `-Apply` – to be run as a scheduled task | – (Linux: logrotate of the OS package) |
 | [fmw_patch_env.ps1](#fmw_patch_envps1) | detect and set the variables of the patch cookbooks (`ORACLE_HOME`, `DOMAIN_HOME`, `INV_PTR`, `JDK_LINK`, `PATCH_DIR`, `STAGE`, `BACKUP` …) | [fmw_patch_env.sh](../README.md#fmw_patch_envsh) |
 | [mos_patch_download.ps1](#mos_patch_downloadps1) + [GetMOSPatchRunner.java](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/GetMOSPatchRunner.java) | CSV-driven download from My Oracle Support with getMOSPatch, ZIP check (CRC) and SHA-256 | [mos_patch_download.sh](../README.md#mos_patch_downloadsh) |
-| [update_tools_from_git.ps1](#update_tools_from_gitps1) | update the tools of this directory from the repository: Windows ZIP (certificate check off, `-Zip` offline, `-Proxy`), installed → repository per file, `-Apply` replaces / unpacks with backup | [update_tools_from_git.sh](../README.md#update_tools_from_gitsh) |
+| [update_tools_from_git.ps1](#update_tools_from_gitps1) | update the tools of this directory from the repository: Windows ZIP (`-Zip` offline, `-Proxy`, `-SkipCertCheck`), installed → repository per file, `-Apply` replaces / unpacks with backup | [update_tools_from_git.sh](../README.md#update_tools_from_gitsh) |
 
 ## Starting a script (ExecutionPolicy)
 
@@ -64,10 +64,12 @@ Keeps the tools directory current – the twin of
 ```
 
 - Download of `ihw_customer_tools_windows.zip` + `.sha256` (branch `main`;
-  `-Url` / `IHW_TOOLS_URL` for a mirror) with the **certificate check off**
-  (PowerShell 7 `-SkipCertificateCheck`, 5.1 certificate callback + TLS 1.2) –
-  customer networks often intercept TLS. The SHA-256 proves a complete
-  transfer, not the origin.
+  `-Url` / `IHW_TOOLS_URL` for a mirror). The certificate is checked against the
+  Windows store (since 2026-12-14.1); the CA of a TLS interception is normally
+  there. `-SkipCertCheck` switches the check off, the SHA-256 then proves a
+  complete transfer, not the origin. Until 2026-11-30.1 the check was always off
+  and failed on Windows PowerShell 5.1 with "An unexpected error occurred on a
+  send" (seen 2026-12-14): use `-Zip` once to get the new version.
 - Compare per file of `VERSIONS.txt` (since 2026-11-19 with the `.ps1`
   versions – `make_customer_zip.sh` reads `$SCRIPT_VERSION = "…"` too):
   `changed`, `new`, `local newer` (kept – never a downgrade); files not in the

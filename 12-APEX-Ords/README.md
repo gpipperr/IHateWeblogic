@@ -477,6 +477,10 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<FQDN>/ords/apex
 
 ## 6. Upgrade (ORDS and APEX) – and the second version
 
+Checks in the database before and after (read-only, also for customer databases):
+[tools/sql](../70-Customer-Projects/tools/sql/README.md) – state, space for the
+second APEX schema, network ACL and mail of the new schema.
+
 The ORDS part is scripted:
 [`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh).
 Without `--apply` it only shows what it would do. What it does, in this order:

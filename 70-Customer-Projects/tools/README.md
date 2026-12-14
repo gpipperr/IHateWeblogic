@@ -15,8 +15,8 @@ customer host):
 
 | ZIP | Content | Link |
 |---|---|---|
-| [ihw_customer_tools_linux.zip](ihw_customer_tools_linux.zip) | `tools/*.sh` (all of `bash/` except the analysis, incl. [`ihw_tools_lib.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/bash/ihw_tools_lib.sh)), `tools/doc/` (this README, the road map, `patch_install.ini.template`), `tools/VERSIONS.txt` | `https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_linux.zip` |
-| [ihw_customer_tools_windows.zip](ihw_customer_tools_windows.zip) | `tools/*.ps1`, [`GetMOSPatchRunner.java`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/GetMOSPatchRunner.java), `tools/doc/README.md`, `tools/VERSIONS.txt` | `https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_windows.zip` |
+| [ihw_customer_tools_linux.zip](ihw_customer_tools_linux.zip) | `tools/*.sh` (all of `bash/` except the analysis, incl. [`ihw_tools_lib.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/bash/ihw_tools_lib.sh)), `tools/sql/`, `tools/doc/` (this README, the road map, `patch_install.ini.template`), `tools/VERSIONS.txt` | `https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_linux.zip` |
+| [ihw_customer_tools_windows.zip](ihw_customer_tools_windows.zip) | `tools/*.ps1`, [`GetMOSPatchRunner.java`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/powershell/GetMOSPatchRunner.java), `tools/sql/`, `tools/doc/README.md`, `tools/VERSIONS.txt` | `https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_windows.zip` |
 
 Each with a `.sha256` next to it (same link + `.sha256`). Unpacked with
 `unzip … -d $ORACLE_BASE` it gives `$ORACLE_BASE/tools/` – the layout of the
@@ -26,7 +26,7 @@ road map [Start_beim_Kunden_kochbuch_de.txt](https://github.com/gpipperr/IHateWe
 [make_customer_zip.sh](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/make_customer_zip.sh) – deterministic (fixed time
 stamps, sorted, no extra attributes), so they only change when a tool really
 changed. Before **every commit** that touches a packed file – `bash/`,
-`powershell/`, this README, the road map (`Start_beim_Kunden_kochbuch_de.txt`)
+`powershell/`, `sql/`, this README, the road map (`Start_beim_Kunden_kochbuch_de.txt`)
 or the `patch_install.ini` template; the full list prints
 `make_customer_zip.sh --sources`, and the pre-commit hook blocks a commit
 that changes one of them without a current ZIP:
@@ -68,6 +68,7 @@ runtime, never by a second copy of the script.
 | [bash/create_server_cert_from_pfx.sh](#create_server_cert_from_pfxsh) | split a customer PFX / PKCS#12 (e.g. wildcard certificate) into `server.key` / `server.cert` / `ca_chain.cert` for Apache / Nginx – without `--apply` only list the container (password, format, names / SAN, validity, key ↔ certificate, chain) |
 | [bash/ihw_tools_lib.sh](#ihw_tools_libsh) | shared helpers of these tools (masking, ini parsing, font classes, git guard, Markdown tables) – sourced, lies next to the tools |
 | [bash/check_disk_space.sh](#check_disk_spacesh) | read-only: where is the space of the local disks – usage tree, known space eaters with their clean command, deleted-but-open files, files > 500 MB; NFS / network mounts are never scanned |
+| [sql/apex_db_status.sql, apex_space_check.sql, apex_acl_mail_check.sql](sql/README.md) | read-only database checks for an APEX / ORDS upgrade (SQL\*Plus as SYS, Linux and Windows): state before / after, space for the second APEX schema, network ACL and mail |
 
 Cookbooks (`*_Kochbuch_de.txt`): **a blank line after every command**
 (customer request 2026-11-03).

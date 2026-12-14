@@ -10,6 +10,8 @@
 #                                               in tools/doc/
 #              ihw_customer_tools_windows.zip   tools/*.ps1 + *.java
 #                                               (powershell/) + README
+#              both                             tools/sql/*.sql (read-only
+#                                               database checks) + README
 #            each with VERSIONS.txt (version + sha256 of every file) and a
 #            .sha256 next to the ZIP.
 #            The ZIPs are deterministic (fixed time stamps, sorted, no extra
@@ -23,7 +25,7 @@
 #                                              ZIPs (repository-relative) –
 #                                              used by tools/hooks/pre-commit
 # Rule     : run before every commit that touches one of the source files
-#            (tools/bash, tools/powershell, tools/README.md, the start
+#            (tools/bash, tools/powershell, tools/sql, tools/README.md, the start
 #            cookbook, the patch_install.ini template – see --sources); the
 #            pre-commit hook checks it - a stale ZIP sends old tools / docs
 #            to the customer
@@ -51,12 +53,20 @@ WORK="$(mktemp -d)" || exit 2
 trap 'rm -rf "${WORK:?}"' EXIT
 STALE=0
 
+# the SQL checks are the same for both platforms: tools/sql/
+_files_sql() {
+    local f
+    for f in "$TOOLS"/sql/*; do
+        [ -f "$f" ] && printf '%s;tools/sql/%s;644\n' "$f" "$(basename "$f")"
+    done
+}
 # files per platform: "source;path in the ZIP;mode"
 _files_linux() {
     local f
     for f in "$TOOLS"/bash/*.sh; do
         printf '%s;tools/%s;755\n' "$f" "$(basename "$f")"
     done
+    _files_sql
     printf '%s;tools/doc/README.md;644\n' "$TOOLS/README.md"
     printf '%s;tools/doc/Start_beim_Kunden_kochbuch_de.txt;644\n' "$PROJ/Start_beim_Kunden_kochbuch_de.txt"
     printf '%s;tools/doc/patch_install.ini.template;644\n' "$PROJ/Reports14_linux_manual_install/patch_install.ini"
@@ -68,6 +78,7 @@ _files_windows() {
         case "$f" in *.md) printf '%s;tools/doc/%s;644\n' "$f" "$(basename "$f")" ;;
                      *)    printf '%s;tools/%s;644\n' "$f" "$(basename "$f")" ;; esac
     done
+    _files_sql
     printf '%s;tools/doc/Start_beim_Kunden_Windows_Kochbuch_de.txt;644\n' "$PROJ/Start_beim_Kunden_Windows_Kochbuch_de.txt"
 }
 

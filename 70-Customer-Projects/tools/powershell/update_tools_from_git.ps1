@@ -26,9 +26,10 @@
     local newer  the local version is newer (test host) - kept, no downgrade
   Files that are not in the ZIP (patch_env.ps1, own scripts) stay as they are.
 
-  Certificate check: OFF for the download - customer networks often intercept
-  TLS with their own CA. The SHA-256 proves a complete transfer, not the
-  origin. Proxy: the system proxy (Windows PowerShell 5.1) or -Proxy URL.
+  Certificate check: ON since 2026-12-14.1, against the Windows certificate
+  store (the CA of a TLS interception is normally there). -SkipCertCheck
+  switches it off; the SHA-256 then proves a complete transfer, not the origin.
+  Proxy: the system proxy (Windows PowerShell 5.1) or -Proxy URL.
 
   -Apply: every replaced file is saved to <tools>\backup\tools_<timestamp>\
   (the newest 3 backups are kept), then each file is written as a temp file
@@ -47,6 +48,9 @@
 .PARAMETER Proxy
   Proxy URL for the download (e.g. http://proxy:8080), with the credentials of
   the logged-on user.
+.PARAMETER SkipCertCheck
+  Download without a certificate check (only when the CA of the proxy is not in
+  the Windows store).
 .PARAMETER Version
   Print the version and exit.
 
@@ -63,11 +67,12 @@ param(
     [string] $Zip = "",
     [string] $Url = $(if ($env:IHW_TOOLS_URL) { $env:IHW_TOOLS_URL } else { "https://github.com/gpipperr/IHateWeblogic/raw/main/70-Customer-Projects/tools/ihw_customer_tools_windows.zip" }),
     [string] $Proxy = "",
+    [switch] $SkipCertCheck,
     [switch] $Version,
     [Alias("h")] [switch] $Help
 )
 
-$SCRIPT_VERSION = "2026-11-30.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-14.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 $ErrorActionPreference = 'Stop'
@@ -96,15 +101,26 @@ function Test-Newer {
     }
     return $false
 }
-# download without certificate check (PS 7: -SkipCertificateCheck, 5.1: callback)
+# Download. The certificate is checked against the Windows store (the CA of a TLS
+# interception is normally there, the browser works with it as well). -SkipCertCheck switches
+# the check off: PS 7 with -SkipCertificateCheck, 5.1 with a COMPILED callback - a script block
+# as callback runs on a thread without a runspace and ends in "The underlying connection was
+# closed: An unexpected error occurred on a send" (seen 2026-12-14).
 function Get-Download {
     param([string] $From, [string] $To)
     $a = @{ Uri = $From; OutFile = $To; UseBasicParsing = $true; TimeoutSec = 300 }
     if ($Proxy) { $a.Proxy = $Proxy; $a.ProxyUseDefaultCredentials = $true }
-    if ($PSVersionTable.PSVersion.Major -ge 6) { $a.SkipCertificateCheck = $true }
+    if ($PSVersionTable.PSVersion.Major -ge 6) { if ($SkipCertCheck) { $a.SkipCertificateCheck = $true } }
     else {
+        # no -Proxy: the proxy of the Windows settings, with the login of this user
+        if (-not $Proxy -and [Net.WebRequest]::DefaultWebProxy) { [Net.WebRequest]::DefaultWebProxy.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials }
         [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+        if ($SkipCertCheck) {
+            if (-not ('IhwNoCertCheck' -as [type])) {
+                Add-Type -TypeDefinition 'public static class IhwNoCertCheck { public static void On() { System.Net.ServicePointManager.ServerCertificateValidationCallback = delegate { return true; }; } }'
+            }
+            [IhwNoCertCheck]::On()
+        }
     }
     $pp = $ProgressPreference; $ProgressPreference = 'SilentlyContinue'
     try { Invoke-WebRequest @a } finally { $ProgressPreference = $pp }
@@ -129,9 +145,12 @@ function Invoke-IhwUpdate {
         Say "source          : $Zip (offline)"
     } else {
         Say "source          : $Url"
-        Say "                  (certificate check off - TLS interception in customer networks;"
-        Say "                   the SHA-256 proves a complete transfer, not the origin)"
-        try { Get-Download $Url $Z } catch { Err "download failed: $($_.Exception.Message) - proxy? -Proxy URL, or -Zip FILE"; $script:rc = 2; return }
+        if ($SkipCertCheck) {
+            Say "                  (certificate check off, -SkipCertCheck; the SHA-256 proves a"
+            Say "                   complete transfer, not the origin)"
+        }
+        try { Get-Download $Url $Z } catch { Err "download failed: $($_.Exception.Message)"
+            Say "proxy: -Proxy URL    certificate error: -SkipCertCheck    always works: load the ZIP in the browser, -Zip FILE"; $script:rc = 2; return }
         try { Get-Download "$Url.sha256" "$Z.sha256" } catch { Remove-Item -LiteralPath "$Z.sha256" -ErrorAction SilentlyContinue }
     }
 

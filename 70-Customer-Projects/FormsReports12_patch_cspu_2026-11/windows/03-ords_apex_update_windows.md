@@ -202,6 +202,9 @@ Tomcat.
 
 ## Check
 
+Database checks for before and after the upgrade are in
+[tools/sql](../../tools/sql/README.md). The customer ZIP puts them on the server.
+
 The run is done when all of these hold:
 
 | Check | Expected | Step |
