@@ -14,6 +14,10 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   finds them and carries over only the own entries; a whole old `cacerts` would bring back root
   certificates that Oracle has removed (emSign). Tested with JDK 21, JDK 8 still open.
   [FormsReports_change_java](70-Customer-Projects/FormsReports_change_java/README.md#own-changes-in-the-jdk-directory)
+- **`02b-root_os_java.sh --upgrade-jdk` warns about own changes in the old JDK** (own certificates,
+  `java.security` values, `java.policy` and other files below `conf/`), in the dry-run as well as with
+  `--apply`. It carries nothing over.
+  [01-root_setup_java.md](09-Install/docs/01-root_setup_java.md#own-changes-in-the-old-jdk)
 
 ## 2026-12-11
 

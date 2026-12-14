@@ -15,6 +15,8 @@
 #                             ($PATCH_STORAGE/patches/<JDK_PATCH_NR>/, downloaded by
 #                             04-oracle_pre_download.sh --mos) next to the old one if
 #                             it is newer, repoint JDK_HOME; missing → WARN, no download
+#                             WARN for own changes in the old JDK (cacerts,
+#                             java.security, conf/), nothing is carried over
 #            --help           Show usage
 # Requires : tar or dnf, alternatives
 # Runs as  : root or oracle with sudo
@@ -170,6 +172,120 @@ _jdk_repo_tar() {
     printf '%s' "$dir/$name"
 }
 
+# --- Own changes inside the old JDK directory --------------------------------
+# cacerts, java.security, java.policy and the other files below conf/ live IN
+# the JDK directory: the new JDK starts with the Oracle originals. Read-only,
+# the decision what to carry over stays with the admin.
+JDK_CARRY_DOC="70-Customer-Projects/FormsReports_change_java/Java_wechsel_Kochbuch_de.txt, STEP 3"
+
+# _jsec_values <java.security> – effective key=value lines (continuation lines
+# joined), without securerandom.source (section 5 of this script sets it)
+_jsec_values() {
+    grep -v '^[[:space:]]*#' "$1" \
+        | sed -e ':a' -e '/\\$/{N;s/\\\n[[:space:]]*//;ta' -e '}' \
+        | grep '=' | sed 's/[[:space:]]*=[[:space:]]*/=/' \
+        | grep -v '^securerandom\.source=' | LC_ALL=C sort -u
+}
+
+# _cacerts_own <keytool> <cacerts> – aliases of the entries that were imported
+# by hand (the entries of Oracle end with " [jdk]"). rc=1: store not readable
+_cacerts_own() {
+    local list
+    # "changeit" is the public default password of cacerts, not a secret
+    list="$(LC_ALL=C "$1" -J-Duser.language=en -list -keystore "$2" \
+        -storepass changeit 2>/dev/null </dev/null)" || return 1
+    # "<alias>, Dec 14, 2026, trustedCertEntry," – an alias may contain commas
+    printf '%s\n' "$list" \
+        | sed -nE 's/, [A-Z][a-z]{2} [0-9]{1,2}, [0-9]{4}, [A-Za-z]+Entry, ?$//p' | grep -v '\[jdk\]$' | LC_ALL=C sort -u
+    return 0
+}
+
+# _jdk_own_changes <old jdk> <new jdk> – WARN for every own change of the old
+# JDK that is missing in the new one. <new jdk> may be a partial directory
+# (conf/ and lib/security/ of the tarball, dry-run).
+_jdk_own_changes() {
+    local old="$1" new="$2" found=0 unread=0 f diffs own own_new
+
+    section "Own changes in the old JDK ($(basename "$old"))"
+    for f in "$old/conf/security/java.security" "$new/conf/security/java.security" \
+             "$old/lib/security/cacerts" "$new/lib/security/cacerts"; do
+        if [ ! -r "$f" ]; then
+            warn "Own changes not checked – file not readable: $f"
+            info "  By hand: $JDK_CARRY_DOC"
+            return 0
+        fi
+    done
+
+    # java.security: values of the old JDK that the new one does not have
+    diffs="$(LC_ALL=C comm -23 <(_jsec_values "$old/conf/security/java.security") \
+                               <(_jsec_values "$new/conf/security/java.security"))"
+    if [ -n "$diffs" ]; then
+        found=1
+        warn "java.security: $(printf '%s\n' "$diffs" | wc -l) value(s) of the old JDK differ from the new one (own value or changed by Oracle)"
+        printf '%s\n' "$diffs" | cut -c1-150 | sed 's/^/        /' | tee -a "${LOG_FILE:-/dev/null}"
+    else
+        ok "java.security: no own values (securerandom.source is set by this script)"
+    fi
+
+    # cacerts: certificates imported by hand
+    if [ -L "$old/lib/security/cacerts" ]; then
+        found=1
+        warn "cacerts of the old JDK is a link: $(readlink "$old/lib/security/cacerts") – the new JDK uses its own file"
+    elif ! own="$(_cacerts_own "$old/bin/keytool" "$old/lib/security/cacerts")"; then
+        unread=1
+        warn "cacerts of the old JDK not readable with the default password – check for own certificates by hand"
+    else
+        own_new="$(_cacerts_own "$old/bin/keytool" "$new/lib/security/cacerts")"
+        own="$(LC_ALL=C comm -23 <(printf '%s\n' "$own") <(printf '%s\n' "$own_new") | grep -v '^$')"
+        if [ -n "$own" ]; then
+            found=1
+            warn "cacerts: $(printf '%s\n' "$own" | wc -l) own certificate(s) missing in the new JDK"
+            printf '%s\n' "$own" | head -20 | sed 's/^/        /' | tee -a "${LOG_FILE:-/dev/null}"
+            [ "$(printf '%s\n' "$own" | wc -l)" -gt 20 ] && \
+                info "  first 20 shown – all entries without [jdk]: was the whole file replaced?"
+        else
+            ok "cacerts: no own certificates missing"
+        fi
+    fi
+
+    # java.policy, net.properties, own files ...: everything else below conf/
+    diffs="$(cd "$old/conf" && find . \( -type f -o -type l \) ! -name '*.bak*' ! -name '*.orig' \
+                ! -path ./security/java.security -print | LC_ALL=C sort \
+             | while IFS= read -r f; do
+                   cmp -s "$f" "$new/conf/$f" || printf 'conf/%s\n' "${f#./}"
+               done)"
+    if [ -n "$diffs" ]; then
+        found=1
+        warn "Files below conf/ that differ or are missing in the new JDK:"
+        printf '%s\n' "$diffs" | sed 's/^/        /' | tee -a "${LOG_FILE:-/dev/null}"
+    else
+        ok "java.policy and the other files below conf/: same as in the new JDK"
+    fi
+
+    if [ "$found" -eq 1 ] || [ "$unread" -eq 1 ]; then
+        info "  Nothing is carried over automatically. Before the servers start again:"
+        info "    $JDK_CARRY_DOC"
+        info "  Never copy the whole cacerts: it brings back root certificates Oracle has removed"
+    fi
+    return 0
+}
+
+# _jdk_preview_own_changes <zip> <tarball name> – dry-run: compare with the
+# configuration files of the tarball in the patch ZIP (temp directory only)
+_jdk_preview_own_changes() {
+    local zip="$1" name="$2" tmp new
+    tmp="$(mktemp -d)" || return 0
+    unzip -p "$zip" "$name" 2>/dev/null \
+        | tar xz -C "$tmp" --wildcards '*/conf/*' '*/lib/security/*' 2>/dev/null
+    new="$(find "$tmp" -mindepth 1 -maxdepth 1 -type d | head -1)"
+    if [ -n "$new" ]; then
+        _jdk_own_changes "$(readlink -f "$JDK_HOME")" "$new"
+    else
+        warn "Own changes not checked – cannot read the configuration files in $name"
+    fi
+    rm -rf "$tmp"
+}
+
 # _upgrade_jdk_repo <min_version> <current_version> – install the JDK of the
 # patch repository next to the current one if it is newer, repoint JDK_HOME.
 # The old directory stays as rollback (ln -sfn <old dir> JDK_HOME).
@@ -205,6 +321,7 @@ _upgrade_jdk_repo() {
     if [ "$APPLY_MODE" -ne 1 ]; then
         info "  Dry-run: would extract $name (SHA-256 check), install it next to the current"
         info "  JDK and repoint $JDK_HOME → $JDK_PARENT/jdk-$new_ver"
+        _jdk_preview_own_changes "$zip" "$name"
         return 0
     fi
 
@@ -227,6 +344,7 @@ _upgrade_jdk_repo() {
         info "  Existing domain: as oracle, check / fix pinned JDK paths, then restart:"
         info "    07-Maintenance/domain_jdk_path.sh --apply"
     fi
+    _jdk_own_changes "$old_target" "$(readlink -f "$JDK_HOME")"
     return 0
 }
 

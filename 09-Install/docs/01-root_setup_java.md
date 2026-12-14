@@ -22,7 +22,7 @@ write the JDK path)
 | Option | Effect |
 |---|---|
 | `--apply` | install JDK, create the `jdk-21` symlink, register `alternatives`, `jps`, SecureRandom fix |
-| `--upgrade-jdk` | install the JDK 21 of `JDK_PATCH_NR` from the patch repository next to the old one if newer, repoint `JDK_HOME` (needs `--apply`) |
+| `--upgrade-jdk` | install the JDK 21 of `JDK_PATCH_NR` from the patch repository next to the old one if newer, repoint `JDK_HOME` (needs `--apply`); WARN for own changes in the old JDK |
 | `--skip-oracle` | skip the Oracle JDK part (already installed) |
 | `--with-openjdk` | additionally install OpenJDK 21 via dnf (parallel, not for WebLogic) |
 
@@ -206,7 +206,36 @@ What `--upgrade-jdk` does:
    against `SHA256_VALUES` of the ZIP.
 5. Extracts next to the current JDK and repoints the `jdk-21` symlink. The old
    directory stays – rollback: `ln -sfn <old jdk dir> /u01/app/oracle/java/jdk-21`.
-6. The SecureRandom section of the same run fixes the new `java.security`.
+6. Compares the old JDK with the new one and prints a **WARN for every own
+   change** that the new JDK does not have (next section). The dry-run does the
+   same with the files inside the patch ZIP, so the list is there before the
+   maintenance window.
+7. The SecureRandom section of the same run fixes the new `java.security`.
+
+#### Own changes in the old JDK
+
+`cacerts`, `java.security` and `java.policy` live inside the JDK directory. The
+new JDK starts with the Oracle originals. The script reports the differences
+and carries nothing over:
+
+| Checked | WARN when |
+|---|---|
+| `conf/security/java.security` | an effective value of the old JDK is not in the new one. `securerandom.source` is left out, step 7 sets it |
+| `lib/security/cacerts` | a certificate was imported by hand (the alias does not end with `[jdk]`) and is missing in the new JDK, the file is a link, or it has its own password |
+| all other files below `conf/` (`java.policy`, `net.properties`, own files) | the file differs or is missing in the new JDK. `*.bak*` and `*.orig` are left out |
+
+A value in the `java.security` list is not always an own one: after a jump over
+several updates it can also be a default that Oracle has changed, for example
+`jdk.security.caDistrustPolicies` between 21.0.10 and 21.0.13.1. A value that
+was deleted or commented out in the old file is not reported.
+
+Carry the own entries over before the servers start again:
+[Java_wechsel_Kochbuch_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/FormsReports_change_java/Java_wechsel_Kochbuch_de.txt),
+STEP 3. Why not as whole files:
+[FormsReports_change_java](../../70-Customer-Projects/FormsReports_change_java/README.md#own-changes-in-the-jdk-directory).
+
+Tested 2026-12-14 with copies of JDK 21.0.12.1 and 21.0.13.0.2 against
+21.0.13.1, dry-run and `--apply`.
 
 **First installation (bootstrap):** `02b-` runs in phase 0, before `04-` –
 and getMOSPatch itself needs a Java. A fresh host therefore still gets its

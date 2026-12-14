@@ -83,7 +83,8 @@ With the IHateWeblogic library,
 does steps 6.1 to 6.4 (without parameters it only lists, `--apply` with
 backup); the JDK update itself is done by
 [09-Install/02b-root_os_java.sh](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/02b-root_os_java.sh) `--upgrade-jdk`.
-That script sets only the SecureRandom value in the new JDK. Other own changes
-are still carried over by hand with step 3.
+That script sets the SecureRandom value in the new JDK and prints a WARN for
+every other own change it finds in the old one, already in the dry-run. Carry
+these over by hand with step 3.
 Background: [08-oracle_setup_domain.md §3b](../../09-Install/docs/08-oracle_setup_domain.md),
 [01-root_setup_java.md](../../09-Install/docs/01-root_setup_java.md).
