@@ -123,7 +123,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.7"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-14.1"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 

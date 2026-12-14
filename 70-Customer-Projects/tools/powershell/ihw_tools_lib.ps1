@@ -20,7 +20,7 @@
 # License  : Apache 2.0
 #==============================================================================
 
-$IHWT_PS_LIB_VERSION = "2026-12-07.7"
+$IHWT_PS_LIB_VERSION = "2026-12-14.1"
 $IHWT_ON_WINDOWS = ([Environment]::OSVersion.Platform -eq 'Win32NT')
 $IHWT_ENC_OPTS = "-aes-256-cbc -pbkdf2 -iter 200000 -md sha256"
 $IHWT_WT_HEAD = "type;conf;listen;server_name;tls;protocols;path;target;access;cert"
@@ -902,6 +902,9 @@ function ihwt-nginx-service {
             else { $ptl = "no (real directory $dir)" }
         }
         $res.Add("points_to_link;$ptl")
+        # a link to the same directory that the service does not use (2026-12-14.1)
+        $li = (ihwt-link-info $dir) -split ';', 2
+        $res.Add("unused_link;$(if ($li[0] -eq 'unused') { $li[1] } elseif ($li[0] -eq 'unknown') { 'unknown' } else { 'none' })")
         $qf = (ihwt-exec "sc.exe" @("qfailure", $s.Name) -TimeoutSec 15).Out
         $acts = @([regex]::Matches("$qf", '(?im)^\s*(?:FAILURE_ACTIONS|FEHLERAKTIONEN)?\s*:?\s*(RESTART|NEUSTART|REBOOT|RUN PROCESS)[^\r\n]*') | ForEach-Object { $_.Value.Trim() -replace '^[A-Z_]+\s*:\s*', '' })
         $res.Add("recovery;$(if ($acts.Count) { $acts -join ' | ' } else { 'none (service is not restarted by Windows)' })")
@@ -1726,6 +1729,30 @@ function ihwt-realpath {
         } catch { }
     }
     try { return [IO.Path]::GetFullPath($P).TrimEnd('\', '/') } catch { return $P }
+}
+
+# ihwt-link-info DIR - is DIR (the directory a service starts from) a link, or is there a link
+# next to it that points to DIR and that the service does not use? "<state>;<detail>":
+#   yes;<link> -> <target>      the service starts from a link
+#   unused;<link> -> <target>   the service starts from the real directory, the link is beside it
+#   no;<dir>                    real directory, no link found
+#   unknown;<dir>               not readable
+# Seen 2026-12-14: NSSM started the versioned Nginx directory although C:\srv\nginx pointed to
+# it - the collection only said "no link". Reads the parent directory of DIR only.
+function ihwt-link-info {
+    param([string] $Dir)
+    if (-not $Dir) { return "unknown;-" }
+    $d = $Dir.Trim().TrimEnd('\', '/')
+    try {
+        $it = Get-Item -LiteralPath $d -Force -ErrorAction Stop
+        if ($it.PSObject.Properties['LinkType'] -and $it.LinkType -and $it.LinkType -ne 'HardLink') { return "yes;$d -> $(@($it.Target)[0])" }
+        $real = ihwt-realpath $d
+        $hit = @(Get-ChildItem -LiteralPath (Split-Path -Parent $d) -Directory -Force -ErrorAction Stop |
+            Where-Object { $_.PSObject.Properties['LinkType'] -and $_.LinkType -and (ihwt-realpath $_.FullName) -eq $real } |
+            Sort-Object Name | ForEach-Object { "$($_.FullName) -> $real" })
+        if ($hit.Count) { return "unused;$($hit -join ', ')" }
+        return "no;$d"
+    } catch { return "unknown;$d" }
 }
 
 # ihwt-java4shell OH DH PROCS - Java4Shell (CVE-2026-114938, Base64 intrinsic of

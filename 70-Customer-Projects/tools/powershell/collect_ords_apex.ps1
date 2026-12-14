@@ -84,7 +84,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-07.1"   # bump on every change - shown in 00_summary.txt
+$SCRIPT_VERSION = "2026-12-14.1"   # bump on every change - shown in 00_summary.txt
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -160,6 +160,9 @@ if ($RUNI.Count) {
 }
 $swn = @($I | Where-Object { $_.Mode -like 'software*' })
 ihwt-fact "ORDS software dirs" ("{0} ({1} not used by an instance)" -f $swn.Count, @($swn | Where-Object { $_.Mode -eq 'software' }).Count)
+# does the Tomcat / ORDS home of the instance go through a link? (next update = switch the link)
+$LNK = @($RUNI | Where-Object { $_.Mode -match '^(tomcat|standalone)' -and $_.Home -and $_.Home -ne '-' } | ForEach-Object { "link;$($_.Id);$(ihwt-link-info $_.Home)" })
+if ($LNK.Count) { ihwt-append 10_instances.txt ("### Home of the instance and links: link;id;yes|unused|no|unknown;detail`n{0}`n### rc=0`n" -f ($LNK -join "`n")) }
 $svcs = @{}
 if ($IHWT_ON_WINDOWS) { foreach ($s in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) { $svcs[$s.Name] = $s } }
 $byPid = @{}; foreach ($p in $procs) { $byPid["$($p.ProcessId)"] = $p }

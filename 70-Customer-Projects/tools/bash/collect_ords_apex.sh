@@ -44,7 +44,7 @@
 
 set -u
 umask 077
-VERSION="2026-12-07.1"   # bump on every change – shown in 00_summary.txt
+VERSION="2026-12-14.1"   # bump on every change – shown in 00_summary.txt
 
 _IHWT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=ihw_tools_lib.sh
@@ -129,6 +129,9 @@ mapfile -t INST < <(ihwt_ords_find)
   printf '%s\n' "${INST[@]}"; printf '### rc=0\n\n'; } >> "$OUT/10_instances.txt"
 # instances = everything except unpacked software
 mapfile -t RUNI < <(printf '%s\n' "${INST[@]}" | awk -F';' '$3 !~ /^software/ && NF > 5')
+# does the Tomcat / ORDS home of the instance go through a link? (next update = switch the link)
+LNK="$(printf '%s\n' "${RUNI[@]}" | awk -F';' '$3 ~ /^(tomcat|standalone)/ && $4 != "" && $4 != "-" {print $2 ";" $4}' | while IFS=';' read -r id home; do printf 'link;%s;%s\n' "$id" "$(ihwt_link_info "$home")"; done)"
+[ -n "$LNK" ] && printf '### Home of the instance and links: link;id;yes|unused|no|unknown;detail\n%s\n### rc=0\n\n' "$LNK" >> "$OUT/10_instances.txt"
 fact "ORDS installations" "$( [ ${#RUNI[@]} -eq 0 ] && printf 'none' || printf '%s\n' "${RUNI[@]}" | awk -F';' '{c[$3]++} END {for (m in c) s=s (s==""?"":", ") c[m] " " m; print NR " (" s ")"}')"
 fact "ORDS software dirs" "$(printf '%s\n' "${INST[@]}" | awk -F';' '$3 ~ /^software/ {n++; if ($3=="software") u++} END {printf "%d (%d not used by an instance)", n, u}')"
 if [ ${#INST[@]} -eq 0 ]; then

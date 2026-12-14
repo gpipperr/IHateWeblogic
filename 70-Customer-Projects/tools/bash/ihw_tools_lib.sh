@@ -16,8 +16,22 @@
 # License  : Apache 2.0
 # =============================================================================
 
-IHWT_LIB_VERSION="2026-12-11.1"
+IHWT_LIB_VERSION="2026-12-14.1"
 ihwt_lib_version() { printf '%s' "$IHWT_LIB_VERSION"; }
+
+# ihwt_link_info DIR - is DIR (the directory a service starts from) a link, or is there a link
+# next to it that points to DIR and that the service does not use? Same lines as ihwt-link-info (ps1):
+#   yes;<link> -> <target> | unused;<link> -> <target> | no;<dir> | unknown;<dir>
+ihwt_link_info() {
+    local d="${1%/}" real l hit=""
+    [ -d "$d" ] || { printf 'unknown;%s\n' "${d:--}"; return 0; }
+    if [ -L "$d" ]; then printf 'yes;%s -> %s\n' "$d" "$(readlink "$d")"; return 0; fi
+    real="$(readlink -f "$d")"
+    for l in "$(dirname "$d")"/*; do
+        [ -L "$l" ] && [ "$(readlink -f "$l")" = "$real" ] && hit="${hit:+$hit, }$l -> $real"
+    done
+    if [ -n "$hit" ]; then printf 'unused;%s\n' "$hit"; else printf 'no;%s\n' "$d"; fi
+}
 
 # -----------------------------------------------------------------------------
 # ihwt_fr_home_ok <dir> - 0 when <dir> is a Forms & Reports Oracle Home

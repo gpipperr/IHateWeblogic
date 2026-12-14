@@ -19,6 +19,12 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   `--apply`. It carries nothing over.
   [01-root_setup_java.md](09-Install/docs/01-root_setup_java.md#own-changes-in-the-old-jdk)
 
+- **Collectors report links that a service does not use** (`collect_fmw_env.ps1`, `collect_ords_apex.ps1` / `.sh`,
+  libraries 2026-12-14.1): an Nginx service can start from the versioned directory although `C:\srv\nginx`
+  points to it, then a switched link changes nothing. The Tomcat / ORDS home is now checked for a link as
+  well. Windows part tested with PowerShell on Linux, not yet on a Windows server.
+  [tools/README.md](70-Customer-Projects/tools/README.md)
+
 ## 2026-12-11
 
 - **Customer tools find the Forms & Reports home by themselves** (`collect_fmw_env.sh` /
