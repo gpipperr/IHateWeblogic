@@ -8,6 +8,13 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-14
+
+- **JDK change: own changes in `cacerts`, `java.security` and `java.policy`.** The Java cookbook now
+  finds them and carries over only the own entries; a whole old `cacerts` would bring back root
+  certificates that Oracle has removed (emSign). Tested with JDK 21, JDK 8 still open.
+  [FormsReports_change_java](70-Customer-Projects/FormsReports_change_java/README.md#own-changes-in-the-jdk-directory)
+
 ## 2026-12-11
 
 - **Customer tools find the Forms & Reports home by themselves** (`collect_fmw_env.sh` /

@@ -6,6 +6,9 @@
   Umgebung   : Oracle Linux 8 / 9, Oracle FMW Forms & Reports mit WebLogic,
                Server-JDK = Oracle JDK (12.2.1.4: JDK 8, 14.1.2: JDK 21)
   Erstellt   : 2026-11-17, getestet auf dem 14.1.2-Testsystem (JDK 21)
+  Geaendert  : 2026-12-14, STEP 3 neu: eigene Anpassungen an java.security,
+               java.policy und cacerts erkennen und per Befehl uebernehmen
+               (getestet mit Kopien von JDK 21.0.13.0.2 -> 21.0.13.1)
   Grundlage  : IHateWeblogic/07-Maintenance/domain_jdk_path.sh
                  (dieselbe Umstellung automatisch, --apply)
                IHateWeblogic/70-Customer-Projects/tools/bash/java_check_fmw.sh
@@ -28,7 +31,8 @@ ZIELZUSTAND
 ------------------------------------------------------------------------------
   Komponente                         Ziel                            Schritt
   JDK-Verzeichnis                    /oracle/java/jdk-21.0.x         STEP 2
-  java.security / cacerts            wie im alten JDK                STEP 3
+  java.security / java.policy /      Oracle-Stand + eigene Werte     STEP 3
+  cacerts
   Link                               /oracle/java/jdk-21 -> jdk-...  STEP 5
   Domain, oui/, bin/                 JAVA_HOME = Link                STEP 6
   laufende Server / Node Manager     .../jdk-21/bin/java             STEP 7
@@ -184,11 +188,24 @@ STEP 2: Neues JDK auspacken  (als Eigentuemer von $JAVA_BASE, oft root;
   # Erwartet: lesbar fuer oracle (drwxr-xr-x).
 
 ==============================================================================
-STEP 3: Einstellungen aus dem alten JDK uebernehmen  (wie STEP 2)
+STEP 3: Eigene Anpassungen aus dem alten JDK uebernehmen  (wie STEP 2)
 ==============================================================================
 
-  # java.security und cacerts liegen IM JDK-Verzeichnis. Das neue JDK
-  # bringt die Oracle-Standardwerte mit - eigene Aenderungen fehlen dort.
+  # java.security, java.policy und cacerts liegen IM JDK-Verzeichnis. Das
+  # neue JDK bringt die Oracle-Dateien mit - eigene Aenderungen fehlen dort.
+  #
+  # WICHTIG: cacerts und java.security NICHT als ganze Datei kopieren.
+  #   cacerts       Oracle entfernt Wurzeln, denen nicht mehr vertraut wird
+  #                 (21.0.13.1: emSign / eMudhra, CVE-2026-114820). Die alte
+  #                 Datei holt sie zurueck -> nur EIGENE Zertifikate importieren.
+  #   java.security Oracle ergaenzt die Datei mit den Updates -> nur EIGENE
+  #                 Werte uebernehmen.
+  #   java.policy   wird von Oracle kaum geaendert -> kopieren, aber nur, wenn
+  #                 sie angepasst ist (3.4).
+  #
+  # Gilt fuer ein Update in derselben Java-Version (21.0.x -> 21.0.y). Beim
+  # Sprung auf eine andere Version (8 -> 21) die Liste aus 3.2 nur lesen und
+  # die Werte einzeln von Hand eintragen.
 
   NEWJDK=$(cat $LOGDIR/02_neues_jdk.txt)
 
@@ -197,61 +214,195 @@ STEP 3: Einstellungen aus dem alten JDK uebernehmen  (wie STEP 2)
   OLDJDK=$(readlink -f $ALT)
 
   echo "OLDJDK=$OLDJDK NEWJDK=$NEWJDK"
+  # Erwartet: zwei VERSCHIEDENE Verzeichnisse.
+  # Beide gleich -> STOP: der Link zeigt schon auf das neue JDK. OLDJDK von
+  # Hand auf das alte Verzeichnis setzen.
+
+  CONF=conf
+
+  SECDIR=conf/security
+
+  CADIR=lib/security
+  # JDK 8 (12.2.1.4) stattdessen alle drei so setzen:
+  #   CONF=jre/lib   SECDIR=jre/lib/security   CADIR=jre/lib/security
+  # PRUEFEN: die Befehle in STEP 3 sind mit JDK 21 getestet, mit JDK 8 noch
+  # nicht.
+
+  ls $OLDJDK/$SECDIR/java.security $OLDJDK/$SECDIR/java.policy $OLDJDK/$CADIR/cacerts
+  # Erwartet: die drei Dateien. "No such file" -> CONF / SECDIR / CADIR.
 
   ---------------------------------------------------
-  3.1 SecureRandom (schneller Start von WebLogic)
+  3.1 Uebersicht: was wurde angepasst?
   ---------------------------------------------------
 
-  SEC=conf/security/java.security
-  # JDK 8 (12.2.1.4): SEC=jre/lib/security/java.security
+  find $OLDJDK -type f -newer $OLDJDK/release | tee $LOGDIR/03_geaenderte_dateien.txt
+  # Alle Dateien, die nach der Auslieferung geaendert wurden.
+  # KNOWN AND HARMLESS (JDK 21, stehen immer da): README, lib/src.zip,
+  #   lib/server/classes.jsa, lib/server/classes_nocoops.jsa
+  # Nur ein Hinweis: mit "cp -p" ersetzte Dateien fehlen hier. Darum 3.2
+  # bis 3.4 immer ausfuehren.
 
-  echo "SEC=$SEC"
+  diff -rq $OLDJDK/$CONF $NEWJDK/$CONF | tee $LOGDIR/03_conf_unterschiede.txt
+  # java.security und cacerts duerfen hier immer stehen (Oracle-Update).
+  # java.policy "differ" -> 3.4.  "Only in <altes JDK>" = eigene Datei,
+  # z.B. krb5.conf -> 3.4.
 
-  grep -n '^securerandom.source=' $OLDJDK/$SEC
-  # Erwartet: 156:securerandom.source=file:/dev/./urandom
-  # (JDK 8: andere Zeilennummer, gleicher Text)
-
-  grep -n '^securerandom.source=' $NEWJDK/$SEC
-  # file:/dev/./urandom  -> schon gesetzt (z.B. durch 02b-root_os_java.sh),
-  #                         nichts zu tun, weiter mit 3.2
-  # file:/dev/random     -> Oracle-Standard eines frisch ausgepackten JDK,
-  #                         die naechsten Befehle ausfuehren
-
-  cp -p $NEWJDK/$SEC $NEWJDK/$SEC.orig
-
-  vi $NEWJDK/$SEC
-  # Zeile securerandom.source=file:/dev/random aendern in:
-
-securerandom.source=file:/dev/./urandom
-
-  grep -n '^securerandom.source=' $NEWJDK/$SEC
-  # Erwartet: 156:securerandom.source=file:/dev/./urandom
+  ls -l $OLDJDK/$CADIR/cacerts
+  # Erwartet: eine normale Datei (Zeile beginnt mit "-").
+  # Link (beginnt mit "l", z.B. auf /etc/pki/ca-trust/extracted/java/cacerts)
+  # -> 3.3 auslassen und im neuen JDK denselben Link anlegen:
+  #   mv $NEWJDK/$CADIR/cacerts $NEWJDK/$CADIR/cacerts.orig
+  #   ln -s <ziel des alten Links> $NEWJDK/$CADIR/cacerts
 
   ---------------------------------------------------
-  3.2 Eigene CA-Zertifikate in cacerts?
+  3.2 java.security: eigene Werte
   ---------------------------------------------------
 
-  $OLDJDK/bin/keytool -list -cacerts -storepass changeit | grep trustedCertEntry | cut -d, -f1 | sort > $LOGDIR/03_cacerts_alt.txt
+  # Hilfsfunktion: nur wirksame Werte, ohne Kommentare, umgebrochene Zeilen
+  # zusammengefuegt. Als EIN Block eingeben:
 
-  $NEWJDK/bin/keytool -list -cacerts -storepass changeit | grep trustedCertEntry | cut -d, -f1 | sort > $LOGDIR/03_cacerts_neu.txt
+  jsec() {
+    grep -v '^[[:space:]]*#' "$1" \
+      | sed -e ':a' -e '/\\$/{N;s/\\\n[[:space:]]*//;ta' -e '}' \
+      | grep '=' | sed 's/[[:space:]]*=[[:space:]]*/=/' | sort
+  }
 
-  # JDK 8 kennt "-cacerts" nicht: dort statt "-cacerts" immer
-  # "-keystore $OLDJDK/jre/lib/security/cacerts" bzw.
-  # "-keystore $NEWJDK/jre/lib/security/cacerts" schreiben.
+  jsec $OLDJDK/$SECDIR/java.security > $LOGDIR/03_jsec_alt.txt
 
-  comm -23 $LOGDIR/03_cacerts_alt.txt $LOGDIR/03_cacerts_neu.txt
-  # Erwartet: keine Ausgabe -> nichts zu tun.
-  # Zeilen mit "[jdk]" (z.B. "luxtrustglobalrootca [jdk]") = Standard-CAs,
-  # die Oracle im neuen JDK entfernt hat -> ignorieren (KNOWN AND HARMLESS).
-  # Aliasnamen OHNE "[jdk]" (z.B. "firmen-root-ca") -> eigene CAs: je Alias
-  # aus dem alten JDK exportieren und ins neue importieren:
+  jsec $NEWJDK/$SECDIR/java.security > $LOGDIR/03_jsec_neu.txt
 
-  $OLDJDK/bin/keytool -exportcert -cacerts -storepass changeit -alias <ALIAS> -file $WORK/<ALIAS>.cer
+  wc -l $LOGDIR/03_jsec_alt.txt $LOGDIR/03_jsec_neu.txt
+  # Erwartet: JDK 21 je ca. 50 Zeilen. 0 -> Funktion noch einmal eingeben.
 
-  $NEWJDK/bin/keytool -importcert -cacerts -storepass changeit -noprompt -alias <ALIAS> -file $WORK/<ALIAS>.cer
-  # Erwartet: Certificate was added to keystore
-  # Anderes cacerts-Kennwort als "changeit"? -> -storepass weglassen,
-  # keytool fragt dann danach.
+  comm -23 $LOGDIR/03_jsec_alt.txt $LOGDIR/03_jsec_neu.txt | tee $LOGDIR/03_jsec_eigen.txt
+  # = Werte, die im ALTEN JDK anders sind.
+  # keine Ausgabe -> nichts zu tun, weiter mit 3.3.
+  # Umgebung mit der IHateWeblogic-Bibliothek: securerandom.source=
+  # file:/dev/./urandom (schneller Start von WebLogic) steht hier, wenn das
+  # neue JDK von Hand ausgepackt wurde.
+
+  comm -13 $LOGDIR/03_jsec_alt.txt $LOGDIR/03_jsec_neu.txt
+  # = die Werte von Oracle im NEUEN JDK, zum Vergleich.
+  # Ein Schluessel nur hier ist neu von Oracle (21.0.13.1:
+  # sun.security.krb5.acceptor.checkTransitedPolicy=true) oder wurde im
+  # alten JDK geloescht / auskommentiert. Das zweite uebernimmt der Befehl
+  # unten nicht -> von Hand.
+
+  # Jede Zeile in 03_jsec_eigen.txt ansehen:
+  #   securerandom.source, eigene Provider, Keystores  -> uebernehmen
+  #   jdk.tls.disabledAlgorithms, jdk.certpath.disabledAlgorithms,
+  #   jdk.jar.disabledAlgorithms -> mit dem Oracle-Wert vergleichen. Fehlt im
+  #     alten Wert ein Verfahren, wurde es bewusst erlaubt (z.B. TLSv1.1
+  #     fuer einen alten Server) ODER Oracle hat es neu gesperrt. Nur
+  #     uebernehmen, wenn das noch gebraucht wird.
+  # Zeile NICHT uebernehmen -> mit  vi $LOGDIR/03_jsec_eigen.txt  loeschen.
+  # Feste Pfade auf das alte JDK dort auf $JDK_LINK aendern.
+
+  grep -c "Java-Wechsel: eigene Werte" $NEWJDK/$SECDIR/java.security
+  # Erwartet: 0. Groesser 0 -> schon uebernommen, weiter mit 3.3.
+
+  cp -p $NEWJDK/$SECDIR/java.security $NEWJDK/$SECDIR/java.security.orig
+
+  printf '\n# Java-Wechsel: eigene Werte aus dem alten JDK\n' >> $NEWJDK/$SECDIR/java.security
+
+  cat $LOGDIR/03_jsec_eigen.txt >> $NEWJDK/$SECDIR/java.security
+  # Am Ende der Datei: bei doppelten Schluesseln gilt der letzte.
+
+  diff $NEWJDK/$SECDIR/java.security.orig $NEWJDK/$SECDIR/java.security
+  # Erwartet: nur Zeilen mit ">" - der Kommentar und die eigenen Werte.
+
+  ---------------------------------------------------
+  3.3 cacerts: eigene Zertifikate
+  ---------------------------------------------------
+
+  # Die Eintraege von Oracle heissen "<name> [jdk]". Alles OHNE "[jdk]"
+  # wurde von Hand importiert.
+
+  $OLDJDK/bin/keytool -J-Duser.language=en -list -keystore $OLDJDK/$CADIR/cacerts -storepass changeit > $LOGDIR/03_cacerts_alt.txt
+  # "changeit" ist das bekannte Standard-Kennwort von cacerts.
+  # KNOWN AND HARMLESS: "Warning: use -cacerts option to access cacerts
+  # keystore" - so geschrieben passt der Befehl auch fuer JDK 8.
+
+  grep -c "Entry," $LOGDIR/03_cacerts_alt.txt
+  # Erwartet: rund 100 + eigene. 0 -> Datei mit cat ansehen; "password was
+  # incorrect" = eigenes Kennwort -> -storepass weglassen, keytool fragt.
+
+  grep "Entry," $LOGDIR/03_cacerts_alt.txt | grep -v "\[jdk\]" | tee $LOGDIR/03_cacerts_eigen_liste.txt
+  # = eigene Zertifikate, z.B. "firmen-root-ca".
+  # keine Ausgabe -> nichts zu tun, weiter mit 3.4.
+  # FAST ALLE Eintraege ohne "[jdk]"? -> die Datei wurde komplett ersetzt
+  # (z.B. aus dem Betriebssystem): STOP, erst klaeren, woher sie kommt.
+
+  cut -d, -f1 $LOGDIR/03_cacerts_eigen_liste.txt > $LOGDIR/03_cacerts_eigen.txt
+
+  while read -r A; do
+    echo "== $A"
+    $OLDJDK/bin/keytool -J-Duser.language=en -list -v -keystore $OLDJDK/$CADIR/cacerts -storepass changeit -alias "$A" < /dev/null | grep -E "^Owner|^Valid"
+  done < $LOGDIR/03_cacerts_eigen.txt
+  # Inhaber und Gueltigkeit ansehen. Abgelaufen oder nicht mehr gebraucht?
+  # -> Namen aus $LOGDIR/03_cacerts_eigen.txt loeschen (vi).
+
+  cp -p $NEWJDK/$CADIR/cacerts $NEWJDK/$CADIR/cacerts.orig
+
+  while read -r A; do
+    echo "== $A"
+    $NEWJDK/bin/keytool -importkeystore -srckeystore $OLDJDK/$CADIR/cacerts -destkeystore $NEWJDK/$CADIR/cacerts -srcstorepass changeit -deststorepass changeit -srcalias "$A" -noprompt < /dev/null
+  done < $LOGDIR/03_cacerts_eigen.txt
+  # Erwartet: je Name "Importing keystore ..." ohne Fehler.
+
+  ---------------------------------------------------
+  3.4 java.policy und weitere Dateien
+  ---------------------------------------------------
+
+  diff $OLDJDK/$SECDIR/java.policy $NEWJDK/$SECDIR/java.policy | tee $LOGDIR/03_java_policy_diff.txt
+  # keine Ausgabe      -> nicht angepasst, NICHTS kopieren.
+  # nur Zeilen mit "<" -> eigene Eintraege ("grant ..."), die naechsten
+  #                       Befehle ausfuehren.
+  # auch Zeilen mit ">" -> Oracle hat die Datei geaendert, oder im alten JDK
+  #                       wurde etwas geloescht: nicht kopieren, die eigenen
+  #                       Bloecke mit vi in die neue Datei eintragen.
+
+  cp -p $NEWJDK/$SECDIR/java.policy $NEWJDK/$SECDIR/java.policy.orig
+
+  cp -p $OLDJDK/$SECDIR/java.policy $NEWJDK/$SECDIR/java.policy
+
+  grep -n "$OLDJDK" $NEWJDK/$SECDIR/java.policy
+  # Erwartet: keine Ausgabe. Treffer -> den Pfad auf $JDK_LINK aendern (vi).
+
+  # Weitere Dateien aus 3.1 (krb5.conf, net.properties ...) einzeln mit diff
+  # ansehen und genauso kopieren. Sicherungen (*.bak, *.orig) nicht.
+
+  # Die Policy der WebLogic-Server ist eine ANDERE Datei
+  # ($ORACLE_HOME/wlserver/server/lib/weblogic.policy) und vom JDK-Wechsel
+  # nicht betroffen.
+
+  ---------------------------------------------------
+  3.5 Kontrolle: gilt alles im neuen JDK?
+  ---------------------------------------------------
+
+  vi $WORK/JsecWert.java
+  # Diese drei Zeilen eintragen:
+
+public class JsecWert { public static void main(String[] a) {
+for (String k : a) System.out.println(k + "=" + java.security.Security.getProperty(k));
+} }
+
+  $NEWJDK/bin/javac -d $WORK $WORK/JsecWert.java
+
+  cut -d= -f1 $LOGDIR/03_jsec_eigen.txt | xargs $NEWJDK/bin/java -cp $WORK JsecWert securerandom.source
+  # Erwartet: dieselben Werte wie in $LOGDIR/03_jsec_eigen.txt.
+
+  $NEWJDK/bin/keytool -J-Duser.language=en -list -keystore $NEWJDK/$CADIR/cacerts -storepass changeit > $LOGDIR/03_cacerts_neu.txt
+
+  grep "Entry," $LOGDIR/03_cacerts_neu.txt | grep -v "\[jdk\]"
+  # Erwartet: alle Namen aus $LOGDIR/03_cacerts_eigen.txt.
+
+  grep -c -i "emsign" $LOGDIR/03_cacerts_neu.txt
+  # Erwartet (ab 21.0.13.1): 0. Groesser 0 -> die alte cacerts wurde als
+  # ganze Datei kopiert: cacerts.orig zurueck, 3.3 wiederholen.
+
+  # Die *.orig-Dateien bleiben liegen. Beim NAECHSTEN JDK-Wechsel zeigt
+  # "diff java.security.orig java.security" sofort die eigenen Werte.
 
 ==============================================================================
 STEP 4: Umgebung stoppen  (als oracle)
@@ -464,6 +615,7 @@ ROLLBACK
   Dateien aus STEP 6 zurueck  cd /
                               tar -xzf $BACKUP/06_jdk_dateien_vorher.tar.gz
   Danach                      Umgebung starten, STEP 7 pruefen
+  Nur STEP 3 (neues JDK)      cp -p <datei>.orig <datei>
 
   01_link_vorher.txt leer (es gab vorher keinen Link)? -> nur die Dateien
   zurueckspielen; sie zeigen dann wieder direkt auf das alte JDK.
@@ -494,12 +646,12 @@ BEKANNTE PROBLEME
 
   Problem : WebLogic startet sehr langsam (Minuten bis "RUNNING").
   Ursache : SecureRandom-Einstellung fehlt im neuen JDK.
-  Loesung : STEP 3.1.
+  Loesung : STEP 3.2 (securerandom.source=file:/dev/./urandom).
 
   Problem : HTTPS-/LDAPS-Verbindungen aus WebLogic oder Reports schlagen
             nach dem Wechsel fehl ("PKIX path building failed").
   Ursache : eigene CA fehlt in cacerts des neuen JDK.
-  Loesung : STEP 3.2.
+  Loesung : STEP 3.3.
 
   Problem : OPatch / wlst.sh melden "JAVA_HOME ... not found".
   Ursache : altes JDK geloescht, aber .globalEnv.properties zeigt noch dorthin.
