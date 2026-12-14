@@ -91,6 +91,9 @@ in both runs they were, without an OHS instance and without an OAM agent.
 | EM answered "Service is not fully initialized yet" because of a foreign `log4j-1.2.17.jar` in `DOMAIN_HOME\lib`; the error existed before the patch run | **confirmed (live, run A)**; cause per MOS Doc ID 2874016.1, **documented** |
 | `startComponent.cmd` for the Reports server found no Node Manager: listener plain (`SecureListener=false`), domain machine configured as SSL; WLST `nmConnect(..., nmType='plain')` worked | **confirmed (live, run A)** |
 | Forms QPR 39888613 and Reports QPR 39600813 have no Windows build; Windows uses Forms 38744525 and Reports 38787322 | **documented** (MOS KB933265) |
+| Forms QPR 38744525 replaces `frmsal.jar` and `frmall.jar` on the server (host of run A: `frmsal.jar` 326895 to 328279 bytes). An own copy with the version in its name (`frmsal12.2.1.19.jar`) stayed old | **confirmed (live, run A)**, read from the inventory and the file list |
+| 38744525 contains all 28 fixes of 38474455 (October 2025) and one more: bug 37464441, FSAL certificate check through a proxy | **confirmed (live, run A)**, bug lists of both inventories compared 2026-12-14 |
+| A PC that keeps its old local `frmsal.jar` can fail with "signer information does not match". `fsalcheck=true` did not catch the old file | **confirmed (live)** on a Linux customer 2026-11-02, not on Windows |
 | Whether run A applied 38787322 afterwards | **open**: the cookbook was handed over 2026-12-03, no log of the apply came back to us |
 
 ## Windows differs from Linux
@@ -156,6 +159,11 @@ system up, 4 to 12 inside the window.
 8. **DB client, PERL, QPRs.** Roll back 35522383 / 35037811 (34976606),
    DB client 39425385 (skipped when it is already there, as in run A),
    PERL 39951739, Forms 38744525 if missing, Reports 38787322.
+   **Before 38744525:** find out whether users start Forms with the standalone
+   launcher (FSAL) and how `frmsal.jar` gets to their PCs. The patch replaces
+   this file on the server, and a PC with the old one may not start Forms any
+   more. Not clear, then leave the patch out and do it later together with the
+   distribution of the new file (warning in step 8.4).
 9. **OHS and WebGate**, only for components in the home: OHS 40176880,
    then roll back 35702029 and apply WebGate 39114058.
 10. **Start and smoke test**: Node Manager, AdminServer, managed servers,
@@ -230,6 +238,7 @@ SPB directory, the ZIPs and the backup stay until the run is accepted.
 | Log files look "spaced out" | `Tee-Object` writes UTF-16 | read with Notepad or `Get-Content` |
 | EM "Service is not fully initialized yet" | foreign log4j 1.x jar in `DOMAIN_HOME\lib` (run A), MOS Doc ID 2874016.1 | find out who put it there, stop all servers, move it aside (not delete), start; log4j 1.2.17 is also a security finding |
 | `startComponent.cmd` / `stopComponent.cmd` find no Node Manager | Node Manager listens plain, domain machine says SSL (run A) | WLST `nmConnect(..., nmType='plain')`, `nmStart` / `nmKill`; or set the machine type to Plain when the Node Manager listens on localhost only |
+| Forms does not start on the PC (FSAL), SecurityException "signer information does not match" | old local `frmsal.jar` with the new `frmall.jar` of the Forms QPR | replace the local `frmsal*.jar` with the one of the server |
 | REP-50001 right after the start | Reports server still initializing | wait a minute, check again |
 | Download FAIL for 39888613 / 39600813 / 38098858 / 38832179 | no Windows file; `-All` selects them | download without `-All`, optional rows with `-Only` |
 
@@ -238,8 +247,10 @@ SPB directory, the ZIPs and the backup stay until the run is accepted.
 - The robocopy clean-up of `stage\` (12.2) has not run in this form yet.
 - `spbat.bat -phase rollback` and the `napply` fallback (appendix 6.A) never
   ran on Windows.
-- Forms QPR 38744525 was already installed on both hosts; the apply step
-  (8.4) is unrun.
+- Forms QPR 38744525 was already installed on both hosts. On the host of run A
+  it had been applied on 2026-08-26 over 38474455 without an error; step 8.4 in
+  this cookbook is unrun.
+- What exactly `fsalcheck=true` does with an old `frmsal.jar` on the PC.
 - The component search in `lsinventory -details` and the test for
   `ReportsServerComponent` in the domain (1.3) did not run in this form; the
   `CheckApplicable` prereq stays the deciding test.

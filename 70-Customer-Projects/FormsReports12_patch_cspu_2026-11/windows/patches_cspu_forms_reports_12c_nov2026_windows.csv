@@ -34,7 +34,7 @@ patch;platform;file_regexp;required;step;description
 39726402;2000P;p39726402_122140_Generic\.zip;yes;7;LibOVD Bundle Patch 12.2.1.4 (before the first start with a JDK >= 8u331)
 39425385;233P;p39425385_.*_MSWIN-x86-64\.zip;yes;8;DB Client 19.31 Update for FMW - roll back 35037811 / 35522383 (and 34976606) first - skip if already installed
 39951739;233P;p39951739_.*_MSWIN-x86-64\.zip;yes;8;PERL Security Patch Update for FMW 12.2.1.4.0 (needs DB client >= 19.29)
-38744525;233P;p38744525_.*_MSWIN-x86-64\.zip;optional;8;Forms QPR for Windows (previous stable QPR, MOS KB933265) - only if not installed yet (load with -Only 38744525)
+38744525;233P;p38744525_.*_MSWIN-x86-64\.zip;optional;8;Forms QPR for Windows (previous stable QPR, MOS KB933265) - only if not installed yet (load with -Only 38744525) - replaces frmsal.jar: clarify the FSAL clients first (cookbook 05 step 8.4)
 38787322;233P;p38787322_.*_MSWIN-x86-64\.zip;yes;8;Reports QPR for Windows (previous stable QPR, MOS KB933265) - always when Reports is in the home inventory, also for a Forms-only domain
 39888613;233P;p39888613_.*_MSWIN-x86-64\.zip;no;8;Oracle Forms QPR 12.2.1.19 - NO Windows file (MOS KB933265) - Windows uses 38744525
 39600813;233P;p39600813_.*_MSWIN-x86-64\.zip;no;8;Oracle Reports Developer QPR 12.2.1.19 - NO Windows file (MOS KB933265) - Windows uses 38787322

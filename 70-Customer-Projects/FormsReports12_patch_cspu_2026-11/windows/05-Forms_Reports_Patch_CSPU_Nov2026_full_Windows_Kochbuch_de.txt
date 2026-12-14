@@ -386,7 +386,9 @@ SCHRITT 1: Ist-Stand und Entscheidungen  (als Administrator, System laeuft)
   Select-String -Path $env:LOGDIR\01_lspatches_before.txt -Pattern "^(38744525|38787322|39425385|34809489);"
   # Entscheidung je Nummer:
   #   38744525 (Forms-QPR Windows) da   -> 8.4 entfaellt (Lauf A und B)
-  #   38744525 fehlt                    -> 8.4 einspielen (CSV: -Only)
+  #   38744525 fehlt                    -> 8.4 einspielen (CSV: -Only),
+  #                                        aber ERST die Warnung in 8.4
+  #                                        lesen (Forms-Clients, FSAL)
   #   38787322 (Reports-QPR Windows) da -> 8.5 entfaellt
   #   39425385 (DB Client 19.31) da     -> 8.1 / 8.2 entfallen (Lauf A)
   #   34809489 (ADF-Konfliktfix) da     -> 7.1 prueft, ob er bleibt
@@ -1259,7 +1261,28 @@ SCHRITT 8: DB Client, PERL, Forms-QPR, Reports-QPR  (als Administrator)
 
   # Nur wenn 1.2 "38744525 fehlt" zeigte. In beiden Laeufen schon drin
   # -> dann weiter mit 8.5.
-  # PRUEFEN: das Einspielen ist auf keinem der beiden Server gelaufen.
+  #
+  # WARNUNG - Clients mit dem Standalone Launcher (FSAL):
+  # Der Patch tauscht frmsal.jar und frmall.jar auf dem Server aus (Server
+  # von Lauf A: frmsal.jar 326895 -> 328279 Byte). Behaelt ein PC seine
+  # alte lokale frmsal.jar, kann Forms dort nicht mehr starten:
+  #   SecurityException: class "oracle.forms.engine.Main"'s signer
+  #   information does not match ...
+  # So bei einem Linux-Kunden am 2026-11-02 passiert. fsalcheck=true hat
+  # die alte Datei dort NICHT abgefangen. Deshalb VOR dem Einspielen:
+  #   1. Starten Anwender ueber FSAL? Abschnitte mit baseSAAfile= in
+  #      formsweb.cfg, und welche davon im access.log vorkommen.
+  #   2. Wie kommt frmsal.jar auf die PCs? Laedt das Startprogramm sie neu,
+  #      oder nur, wenn sie fehlt?
+  #   3. Liegt auf dem Server eine eigene Kopie mit Version im Namen (z.B.
+  #      frmsal12.2.1.19.jar)? Der Patch erneuert sie nicht (Lauf A).
+  # Ungeklaert -> 8.4 auslassen und mit der Verteilung der neuen Datei
+  # nachholen. Was der Patch bringt, zeigt der Vergleich mit der schon
+  # installierten Forms-QPR: gegenueber 38474455 (Oktober 2025) ist es EIN
+  # Bug mehr (37464441, FSAL-Zertifikatspruefung ueber einen Proxy).
+  #
+  # Eingespielt wurde er auf dem Server von Lauf A schon am 2026-08-26, ueber
+  # 38474455, ohne Fehler. PRUEFEN: nicht in diesem Ablauf gelaufen.
   # Forms vor Reports wie auf Linux (README 3.4a, KB873815 dort wegen
   # des Relinks; auf Windows ohne Relink - die Reihenfolge schadet nicht).
 
@@ -1271,8 +1294,15 @@ SCHRITT 8: DB Client, PERL, Forms-QPR, Reports-QPR  (als Administrator)
   & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\08_4_prereq.txt
   # Erwartet: passed
 
+  Get-FileHash "$env:ORACLE_HOME\forms\java\frmsal.jar", "$env:ORACLE_HOME\forms\java\frmall.jar" | Select-Object Hash, Path
+  # Vorher festhalten.
+
   & $OPATCH apply -silent 2>&1 | Tee-Object -FilePath $env:LOGDIR\08_4_forms.txt
   # Erwartet: "Patch 38744525 successfully applied."
+
+  Get-FileHash "$env:ORACLE_HOME\forms\java\frmsal.jar", "$env:ORACLE_HOME\forms\java\frmall.jar" | Select-Object Hash, Path
+  # Erwartet: beide Werte neu. Diese frmsal.jar muss auf die PCs, bevor
+  # die Anwender wieder starten.
 
   ----------------------------------------------------------------------------
   8.5 Reports - Ersatz-QPR fuer Windows  (38787322, MOS KB933265)
@@ -1505,7 +1535,8 @@ SCHRITT 10: Starten und pruefen  (als Administrator)
   ----------------------------------------------------------------------------
 
   # - Forms ueber die gewohnte Adresse (nginx, https): anmelden, eine
-  #   Maske oeffnen, eine Abfrage ausfuehren.
+  #   Maske oeffnen, eine Abfrage ausfuehren. Nach 8.4 von einem echten
+  #   PC aus, mit der Startart der Anwender (FSAL).
   # - Variante FR: einen Test-Report als PDF erzeugen (wie im Alltag);
   #   wenn genutzt: E-Mail-Verteilung, Umlaute im DESNAME.
   # - WebLogic-Konsole und EM: anmelden.
@@ -1829,6 +1860,14 @@ BEKANNTE PROBLEME
            stellen - vertretbar, wenn der Node Manager nur auf localhost
            lauscht. Nach einem Neustart des Servers startete in Lauf A
            der Node Manager den Reports-Server selbst.
+
+  Problem: Forms startet am PC nicht (FSAL): SecurityException "class
+           oracle.forms.engine.Main's signer information does not match
+           signer information of other classes in the same package"
+  Ursache: alte lokale frmsal.jar mit dem neuen frmall.jar der Forms-QPR,
+           beide enthalten oracle.forms.engine (8.4)
+  Loesung: lokale frmsal*.jar am PC durch die des Servers ersetzen. Kein
+           Neusignieren noetig (Linux-Kunde, 2026-11-02).
 
   Problem: getserverinfo direkt nach dem Start: REP-50001 "The server is
            initializing"

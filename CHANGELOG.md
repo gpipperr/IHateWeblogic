@@ -28,6 +28,9 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 - **Nginx minimum 1.30.9 / 1.31.11** (release of 2026-12-09, six CVEs):
   [nginx_architecture.md](80-FMW-Architecture/nginx_architecture.md#5-security), version file and the rule list
   of the customer patch analysis. A host on 1.30.8 is now reported.
+- **Forms QPR and the standalone launcher (FSAL): warning in the Windows patch cookbook.** Forms patch 38744525
+  replaces `frmsal.jar` on the server; a PC with the old file may not start Forms any more.
+  [Windows step 05](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/05-forms_reports_patch_full_windows.md#known-problems)
 - **ORDS / APEX cookbooks: findings of a third Windows run** (ORDS 25.3.1 to 26.3.2, APEX 24.2 to 26.2.2):
   invalid objects of application schemas, network ACL and mail test (new step 12.5), only the newest install
   log, SHA-256 of ORDS 26.3.2, flashback needs the Enterprise Edition.
