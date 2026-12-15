@@ -82,6 +82,13 @@ FORMS_CLIENT_ICON=/srv/patch_storage/icon/IHateWeblogic.ico
 FORMS_CLIENT_RUNTIME=jlink
 # CA for the bundled runtime's truststore; empty = public CA
 FORMS_CLIENT_TRUST_CA=
+# JVM options for the FSAL start (manifest start.javaOptions, before -jar), e.g.
+# -Djava.net.useSystemProxies=true behind a proxy; only -D / -X, never a password
+# (80-FMW-Architecture/forms_fsal.md)
+FORMS_CLIENT_JAVA_OPTIONS=
+# minimum client Java, written by 14- as fsalJavaVersion into [FORMS_CLIENT_CONFIG],
+# e.g. 21.0.13*; empty = Oracle default (java_version=1.8+, nothing enforced)
+FORMS_FSAL_JAVA_VERSION=
 
 # --- OS hardening (09-Install/01-root_os_baseline.sh, sections 8 + 9) --------
 # SSH_ALLOW_USERS: sshd AllowUsers (empty = check only, no sshd change).
