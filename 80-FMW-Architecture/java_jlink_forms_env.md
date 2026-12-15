@@ -406,7 +406,8 @@ imported during the build – the trust is part of the artefact. Advantages:
 no user prompt, no per-user `formstruststore`
 (`C:\Users\<user>\Oracle\forms\formstruststore`, FSAL default, **documented**),
 no `-autoImportCert` (which would silently trust whatever certificate a
-manipulated connection presents).
+manipulated connection presents). The FSAL trust variants side by side:
+[forms_fsal.md §4](forms_fsal.md#4-tls-trust--four-variants).
 
 ---
 
@@ -428,7 +429,8 @@ meant for Forms only and served only to Forms users of the server.
   Open: JACOB / WebUtil (`frmwebutil.jar`, native DLLs) with the reduced
   module list.
 - `Windows-ROOT` as trust store type (`jdk.crypto.mscapi`) as an
-  alternative to the bundled `cacerts` – not tested.
+  alternative to the bundled `cacerts` – not tested (variant D of
+  [forms_fsal.md §4](forms_fsal.md#4-tls-trust--four-variants)).
 - `fsalJavaVersion` in `formsweb.cfg` against the runtime version
   ([40-forms_client_distribution.md](../09-Install/docs/40-forms_client_distribution.md) §3.1).
 - ~~JMOD files in future Oracle JDK releases (JEP 493)~~ – 25 and 27 still

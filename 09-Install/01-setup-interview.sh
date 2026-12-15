@@ -636,6 +636,13 @@ case "${INSTALL_COMPONENTS:-FORMS_AND_REPORTS}" in
             info "CA certificate for the client truststore - empty = public CA (already trusted)"
             _ask FORMS_CLIENT_TRUST_CA "Client truststore CA (.crt)"     "$_ca_def" "" "optional"
             unset _ca_def
+            # FSAL start options and minimum Java (80-FMW-Architecture/forms_fsal.md)
+            info "JVM options for the FSAL start, e.g. -Djava.net.useSystemProxies=true behind a proxy"
+            info "  (only -D / -X, space separated, never a password - the manifest is public)"
+            _ask FORMS_CLIENT_JAVA_OPTIONS "FSAL Java options" "" "" "optional"
+            info "Minimum client Java enforced by the server (fsalJavaVersion in [${FORMS_CLIENT_CONFIG:-standaloneapp}]),"
+            info "  e.g. 21.0.13* = the bundled runtime or newer in the Java 21 family; empty = Oracle default 1.8+"
+            _ask FORMS_FSAL_JAVA_VERSION "fsalJavaVersion (min. Java)" "" "" "optional"
         fi
         ;;
     *)
@@ -928,7 +935,8 @@ _show "FORMS_WEBUTIL_JACOB"  "${FORMS_WEBUTIL_JACOB:-false}"
 _show "FORMS_CLIENT_DIST"    "$FORMS_CLIENT_DIST"
 if [ "$FORMS_CLIENT_DIST" = "true" ]; then
     for _k in FORMS_CLIENT_DIR FORMS_CLIENT_URL_PATH FORMS_CLIENT_BASE_URL FORMS_CLIENT_CONFIG \
-              FORMS_CLIENT_FORM FORMS_CLIENT_APP_NAME FORMS_CLIENT_ICON FORMS_CLIENT_RUNTIME FORMS_CLIENT_TRUST_CA; do
+              FORMS_CLIENT_FORM FORMS_CLIENT_APP_NAME FORMS_CLIENT_ICON FORMS_CLIENT_RUNTIME FORMS_CLIENT_TRUST_CA \
+              FORMS_CLIENT_JAVA_OPTIONS FORMS_FSAL_JAVA_VERSION; do
         _show "$_k" "${!_k:-(empty)}"
     done
     unset _k
@@ -1122,6 +1130,12 @@ FORMS_CLIENT_ICON="${FORMS_CLIENT_ICON:-}"
 FORMS_CLIENT_RUNTIME="${FORMS_CLIENT_RUNTIME:-}"
 # empty = public CA (already in the runtime's cacerts)
 FORMS_CLIENT_TRUST_CA="${FORMS_CLIENT_TRUST_CA:-}"
+# JVM options for the FSAL start (manifest start.javaOptions, before -jar), e.g.
+# -Djava.net.useSystemProxies=true; only -D / -X, never a password
+FORMS_CLIENT_JAVA_OPTIONS="${FORMS_CLIENT_JAVA_OPTIONS:-}"
+# minimum client Java, written by 14- as fsalJavaVersion into [FORMS_CLIENT_CONFIG];
+# empty = Oracle default (java_version=1.8+, nothing enforced)
+FORMS_FSAL_JAVA_VERSION="${FORMS_FSAL_JAVA_VERSION:-}"
 
 # --- ulimits (oracle OS user) -------------------------------------------------
 # Sized from EXPECTED_SESSIONS; only the 100-500 tier (81920/81920) is a
@@ -1309,6 +1323,8 @@ FORMS_CLIENT_APP_NAME="${FORMS_CLIENT_APP_NAME:-}"
 FORMS_CLIENT_ICON="${FORMS_CLIENT_ICON:-}"
 FORMS_CLIENT_RUNTIME="${FORMS_CLIENT_RUNTIME:-}"
 FORMS_CLIENT_TRUST_CA="${FORMS_CLIENT_TRUST_CA:-}"
+FORMS_CLIENT_JAVA_OPTIONS="${FORMS_CLIENT_JAVA_OPTIONS:-}"
+FORMS_FSAL_JAVA_VERSION="${FORMS_FSAL_JAVA_VERSION:-}"
 EXPECTED_SESSIONS="${EXPECTED_SESSIONS}"
 ULIMIT_NOFILE="${ULIMIT_NOFILE}"
 ULIMIT_NPROC="${ULIMIT_NPROC}"

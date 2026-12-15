@@ -475,11 +475,15 @@ How to start a form in 14.1.2 (browsers have no Java plugin any more):
 
 | Client | URL / command | Section |
 |---|---|---|
-| Java Web Start | `https://<host>/forms/frmservlet?config=webstart&form=<module>` → `.jnlp` (`javaws` / OpenWebStart) | `[webstart]` |
-| Standalone Launcher (FSAL) | `java -jar frmsal.jar -url "https://<host>/forms/frmservlet?config=standaloneapp&form=<module>" -t 30000` – `frmsal.jar` from `https://<host>/forms/html/fsal.htm` | `[standaloneapp]` |
-| Browser + Java plugin (legacy) | `https://<host>/forms/frmservlet?form=<module>` | `[default]` |
+| Java Web Start | `https://<host>/forms/frmservlet?config=webstart&form=<module>` → `.jnlp` – needs Java 8 `javaws` or OpenWebStart; 14.1.2 deletes the JNLP file after use (`deleteJNLP=true` in `[webutil_webstart]`) | `[webstart]` |
+| Standalone Launcher (FSAL) – the preferred client | `java -jar frmsal.jar -url "https://<host>/forms/frmservlet?config=standaloneapp&form=<module>" -t 30000` – `frmsal.jar` from `https://<host>/forms/html/fsal.htm`, Java 17+. With an own or company CA add `-cert_truststore java` and put the CA into that Java's `cacerts` – otherwise FSAL asks every user to import the certificate ([forms_fsal.md §4](../../80-FMW-Architecture/forms_fsal.md#4-tls-trust--four-variants)); the client bundle of [40-forms_client_distribution.md](40-forms_client_distribution.md) does that | `[standaloneapp]` |
+| Browser + Java plugin | **not supported in 14.1.2** – Java Plug-in desupported, embedded applet "no longer recommended" (release notes); Oracle's template: "(no longer supported)" | `[default]` |
 
 With WebUtil: `config=webutil_webstart` / `config=webutil_standaloneapp`.
+FSAL loads the WebUtil jars only from a section with
+`baseSAAfile=webutilsaa.txt` (as `[webutil_standaloneapp]`) – `WebUtilArchive`
+in `[default]` alone is not enough (checked by `40-`). Everything about FSAL
+(12c / 14c, trust stores, proxy, errors): [forms_fsal.md](../../80-FMW-Architecture/forms_fsal.md).
 
 Key parameters:
 
@@ -491,6 +495,10 @@ Key parameters:
 | `codebase=` | `/forms/java` (do not change) |
 | `prestartRuntimes` / `prestartInit` / `prestartMin` / `prestartIncrement` | Runtime pooling = pre-started **Forms runtime (`frmweb`) processes** – only in the section `FORMS_PRESTART_SECTION`, never in `[default]` (see below) |
 | `WebUtilArchive=` | `##WEBUTIL_ARCHIVE##` – set by the script: `frmwebutil.jar`, plus `jacob.jar` when `FORMS_WEBUTIL_JACOB=true` and the jar is signed (Step 1) |
+| `fsalcheck` | Oracle default `true` in `[default]` and the FSAL sections: the client's `frmsal.jar` is compared with the server's by checksum; `false` also switches off the self-update – Oracle: not recommended (template comment) |
+| `fsalEnableAutoUpdate` | 14.1.2: FSAL updates `frmsal.jar` itself within the same major release (patch updates), default on; `FALSE` keeps the check without the update (template comment, release notes) |
+| `fsalUpdateDialogText` | own text (up to 100 characters) for the update dialog, empty in `[standaloneapp]` |
+| `java_version` / `fsalJavaVersion` | Oracle default `java_version=1.8+`, `fsalJavaVersion=%java_version%` in `[default]` – the server enforces **no** Java 17 for FSAL. `FORMS_FSAL_JAVA_VERSION` (empty = unchanged) makes the script set `fsalJavaVersion` in the section `FORMS_CLIENT_CONFIG` only; `java_version` stays, it also steers Java Web Start (Java 8) (since 2026-12-15) |
 
 > `formsweb.cfg` is **not** reloaded automatically after changes.
 > Restart WLS_FORMS to pick up changes.

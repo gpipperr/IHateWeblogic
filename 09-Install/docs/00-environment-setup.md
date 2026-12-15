@@ -198,6 +198,8 @@ background: [forms_runtime_architecture.md](../../80-FMW-Architecture/forms_runt
 | `FORMS_CLIENT_CONFIG` / `FORMS_CLIENT_FORM` | `standaloneapp` / empty | `formsweb.cfg` section / start form |
 | `FORMS_CLIENT_APP_NAME` / `FORMS_CLIENT_ICON` | `Oracle Forms` / – | desktop shortcut |
 | `FORMS_CLIENT_TRUST_CA` | local CA if present | CA certificate put into the client `cacerts` |
+| `FORMS_CLIENT_JAVA_OPTIONS` | empty | JVM options for the FSAL start (e.g. proxy), only `-D` / `-X` |
+| `FORMS_FSAL_JAVA_VERSION` | empty | `fsalJavaVersion` of the start section (minimum client Java), set by `14-` |
 
 ### Block 6 – Database (RCU)
 *Install parameters – set by the interview; also auto-detected from `jps-config.xml`*

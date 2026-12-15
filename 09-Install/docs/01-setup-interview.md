@@ -186,6 +186,8 @@ built by [`40-oracle_forms_client_bundle.sh`](https://github.com/gpipperr/IHateW
 | `FORMS_CLIENT_ICON` | `$PATCH_STORAGE/icon/IHateWeblogic.ico` (project logo, copied there by `04-` from `forms_templates/`) | shortcut icon: `.ico`, or `.png` up to 256 × 256 (wrapped into an ICO by `40-`); a local path or an `http(s)` URL – a URL is downloaded by `04-` into `$PATCH_STORAGE/icon/`; empty = Windows default icon |
 | `FORMS_CLIENT_RUNTIME` | `jlink` | menu: `jlink` (slim runtime) / `jdk` (full JDK) |
 | `FORMS_CLIENT_TRUST_CA` | `$SSL_CA_DIR/ca/ca.crt` if present, else empty | CA for the bundled runtime's truststore; empty = public CA |
+| `FORMS_CLIENT_JAVA_OPTIONS` | empty | JVM options for the FSAL start (manifest `start.javaOptions`, before `-jar`), e.g. `-Djava.net.useSystemProxies=true` behind a proxy; only `-D` / `-X`, never a password – `40-` refuses it |
+| `FORMS_FSAL_JAVA_VERSION` | empty | minimum client Java, written by `14-` as `fsalJavaVersion` into `[FORMS_CLIENT_CONFIG]`, e.g. `21.0.13*`; empty = Oracle default (`1.8+`, nothing enforced) – [forms_fsal.md](../../80-FMW-Architecture/forms_fsal.md#2-12c-and-14c-side-by-side) |
 
 The client JDK patch / platform are software versions →
 `download/patches_fmw.csv` (role `client_jdk` = `CLIENT_JDK_PATCH_NR`, `CLIENT_JDK_PLATFORM`).

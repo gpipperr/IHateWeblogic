@@ -944,6 +944,20 @@ else
         else
             info "  runtime pooling off (FORMS_PRESTART_SECTION empty)"
         fi
+        # Minimum Java of the FSAL clients - Oracle's file keeps java_version=1.8+ /
+        # fsalJavaVersion=%java_version% in [default] even in 14.1.2, so the server
+        # enforces nothing. Set only in the FSAL start section: java_version in
+        # [default] also steers Java Web Start (Java 8). forms_fsal.md
+        if [ -n "${FORMS_FSAL_JAVA_VERSION:-}" ]; then
+            _fsal_sec="${FORMS_CLIENT_CONFIG:-standaloneapp}"
+            if grep -q "^\[${_fsal_sec}\]" "$_fw_tmp"; then
+                frm_cfg_set "$_fw_tmp" "$_fsal_sec" fsalJavaVersion "$FORMS_FSAL_JAVA_VERSION"
+                info "$(printf "  FSAL Java minimum: [%s] fsalJavaVersion=%s (FORMS_FSAL_JAVA_VERSION)" "$_fsal_sec" "$FORMS_FSAL_JAVA_VERSION")"
+            else
+                warn "FORMS_FSAL_JAVA_VERSION: section [$_fsal_sec] (FORMS_CLIENT_CONFIG) not in formsweb.cfg – fsalJavaVersion not set"
+            fi
+            unset _fsal_sec
+        fi
         printf "  %-30s %s\n" "formsweb.cfg (base)" "$FORMSWEB_BASE" | tee -a "${LOG_FILE:-/dev/null}"
         info "$(printf "  sections kept from Oracle's file: %s" "$(grep -o '^\[[^]]*\]' "$_fw_tmp" | tr -d '[]' | xargs)")"
         # WebLogic / EM rewrite the deployed file (own header line, trailing

@@ -46,6 +46,7 @@ with the Forms Standalone Launcher (FSAL).
 | user scope, no administrator, at most a "power user" | machine-wide installation, MSI, registry outside HKCU |
 | bundle built from the patch repository + Oracle Home of the server | own Java builds, third-party JREs |
 | test host and customer sites | Forms 12.2.1.19 (FSAL there also runs with Java 8 – own variant if needed) |
+| | Forms audio: needs JavaFX, which the `jlink` runtime does not contain ([forms_fsal.md §2](../../80-FMW-Architecture/forms_fsal.md#2-12c-and-14c-side-by-side)) |
 
 Benefit beyond security: one defined client state per server – the same
 Java, the same `frmsal.jar`, the same trust – which makes client tests
@@ -134,6 +135,8 @@ Reports-only installation has no Forms client and asks none of them.
 | `FORMS_CLIENT_JLINK_HOME` | `JDK_HOME` | JDK whose `jlink` / `jdeps` build the runtime – must be the **same feature release** as the client JDK (`jlink` 21 cannot read JDK 25 `jmods`); `40-` stops with a FAIL otherwise. Client JDK 25: `/u01/app/oracle/java/jdk-25` ([java_jlink_forms_env.md §4.3](../../80-FMW-Architecture/java_jlink_forms_env.md#43-java-25--windows-build-and-a-real-forms-session--confirmed-live)) |
 | `FORMS_CLIENT_JLINK_LOCALES` | `de,en` | locales kept in the jlink runtime (`--include-locales`); `*` = all – add the languages of the users' Windows locales ([java_jlink_forms_env.md §3.1](../../80-FMW-Architecture/java_jlink_forms_env.md#31-size-of-the-download--what-still-helps)) |
 | `FORMS_CLIENT_TRUST_CA` | `${SSL_CA_DIR}/ca/ca.crt` if it exists, else empty | CA for the truststore of the bundled runtime; empty = public CA |
+| `FORMS_CLIENT_JAVA_OPTIONS` | empty | JVM options for the FSAL start, written as `start.javaOptions` into the manifest and placed **before** `-jar` by the setup script (1.0.3+); for clients behind a proxy e.g. `-Djava.net.useSystemProxies=true` ([forms_fsal.md §6](../../80-FMW-Architecture/forms_fsal.md#6-start-cache-and-proxy)). Space separated, only `-D` / `-X`, no values with blanks; `40-` stops with a FAIL on anything else and on any option with `password` in it – the manifest is public (since 2026-12-15) |
+| `FORMS_FSAL_JAVA_VERSION` | empty | minimum client Java enforced by the server: [`14-oracle_setup_forms.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/14-oracle_setup_forms.sh) writes it as `fsalJavaVersion` into the section `FORMS_CLIENT_CONFIG`; empty = Oracle default `1.8+` (nothing enforced, see 3.1) (since 2026-12-15) |
 
 Code signing of the setup script uses the existing `FORMS_SIGN_*`
 keystore (also asked when `FORMS_CLIENT_DIST=true`, not only for JACOB).
@@ -215,6 +218,11 @@ Not in the interview (software versions, one source):
   later in the Java 17 family" (**documented**, Web Configuration
   Parameters). Setting e.g. `21.0.13*` rejects clients with an older Java
   (whether the four-part `21.0.13.1*` is accepted: **assumption**).
+  Oracle's 14.1.2 template still sets `java_version=1.8+` and
+  `fsalJavaVersion=%java_version%` in `[default]` (**confirmed (code)**), so
+  without our value nothing is enforced. `FORMS_FSAL_JAVA_VERSION` sets it in
+  the FSAL start section only – `java_version` in `[default]` also steers
+  Java Web Start, which needs Java 8 (since 2026-12-15).
 
 ### 3.2 `manifest.json` – the one small file checked on every start
 
@@ -245,6 +253,8 @@ by `40-` (**confirmed (live)** 2026-10-22, hashes shortened):
 }
 ```
 
+With `FORMS_CLIENT_JAVA_OPTIONS` set, `start` also carries
+`"javaOptions": ["-Djava.net.useSystemProxies=true"]` (since 2026-12-15).
 `source` is the change-check fingerprint of `40-` (no server paths – the
 manifest is public). Nginx serves it with `Cache-Control: no-cache` and an
 ETag (HTTP 304 **confirmed (live)**); the PowerShell script itself fetches
@@ -415,10 +425,19 @@ response, default 60000), `-showDetails 1|2|99` (diagnosis), `-clearcache`,
 `-cert_truststore forms|java`, `-autoImportCert`. No `userid=` in the URL –
 the Forms logon dialog asks.
 
+With `start.javaOptions` in the manifest the script puts these JVM options
+in front of `-jar` (1.0.3). All FSAL arguments, the trust variants and the
+error messages: [forms_fsal.md](../../80-FMW-Architecture/forms_fsal.md).
+
 FSAL updates `frmsal.jar` itself when it does not match the server
 ("`fsalEnableAutoUpdate` … Auto update is only supported for patch updates",
 default `TRUE`, **documented**) – our own update of `frmsal.jar` from the
 bundle keeps the file under our control; both lead to the server's version.
+The self-update is new in 14.1.2 and shows an update dialog
+(`fsalUpdateDialogText`) – it happens only when the server was patched and
+`40- --apply` was not run yet. Where FSAL writes the new jar, and that our
+script does not notice it (it compares `state.json` with the manifest, not the
+file), is **open** (test 12).
 
 ### 5.5 TLS trust
 
@@ -426,7 +445,9 @@ FSAL needs the CA of the server certificate in "the Java TrustStore that is
 being used by FSAL" (**documented**). By default FSAL keeps its own store
 `C:\Users\<user>\Oracle\forms\formstruststore` and asks the user to import
 an unknown certificate (Certificate Importer); `-autoImportCert` imports
-without asking.
+without asking. All four trust variants (importer, `-autoImportCert`, Java
+trust store, Windows store) with 12c / 14c and Oracle's own assessment:
+[forms_fsal.md §4](../../80-FMW-Architecture/forms_fsal.md#4-tls-trust--four-variants).
 
 Design: the bundle script imports the CA chain into the `cacerts` of the
 **bundled runtime** on the server, and the client starts FSAL with
@@ -568,7 +589,9 @@ Notes:
 | 8 | Downloaded `.ps1` (MOTW) vs. PowerShell-loaded file under `RemoteSigned` | confirms 5.1 |
 | 9 | JACOB: pre-seeded DLL, WebUtil OLE call (Excel) with unsigned / signed `jacob.jar` | WebUtil skips its download (assumption 5.6), OLE works |
 | 10 | TLS with own root CA, `-cert_truststore java` | no Certificate Importer prompt |
-| 11 | `fsalJavaVersion` with an older runtime | start refused with Oracle's message |
+| 11 | `fsalJavaVersion` with an older runtime (`FORMS_FSAL_JAVA_VERSION`) | start refused with Oracle's message |
+| 12 | Forms patch on the server, `40- --apply` **not** run (14c self-update) | FSAL update dialog; where the new jar lands; next start after `40- --apply` clean |
+| 13 | Client behind a proxy, `FORMS_CLIENT_JAVA_OPTIONS=-Djava.net.useSystemProxies=true` | bundle download and Forms session through the proxy |
 
 ---
 
@@ -584,7 +607,7 @@ Notes:
 | [`09-Install/nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template) + [`04-root_nginx.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-root_nginx.sh) + doc 04 | `location <FORMS_CLIENT_URL_PATH>/` (default `/formsWeb/`) – **done 2026-10-22**, deployed on the test host (200 / 304 / MIME checked) |
 | `environment.conf` / [`01-setup-interview.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/01-setup-interview.sh) | `FORMS_CLIENT_*` (§3.0) – **done 2026-10-22** |
 | [`09-Install/03-root_user_oracle.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/03-root_user_oracle.sh) | creates `FORMS_CLIENT_DIR` (only Forms + `FORMS_CLIENT_DIST=true`) – **done 2026-10-22** |
-| [`14-oracle_setup_forms.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/14-oracle_setup_forms.sh) | optional `fsalJavaVersion` in `[standaloneapp]` – **open** (§12) |
+| [`14-oracle_setup_forms.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/14-oracle_setup_forms.sh) | optional `fsalJavaVersion` in the start section (`FORMS_FSAL_JAVA_VERSION`) – **done 2026-12-15** |
 | `07-Maintenance/README.md` | "after every Java / Forms patch: `40- --apply`" – **done 2026-10-22** |
 
 ---
@@ -654,6 +677,7 @@ Behaviour (§5.3), as implemented:
   shortcut name or the icon (`start.icon`, SHA-256 checked, stored in
   `icons\`) changed on the server; a renamed shortcut replaces the old one;
 - 1.0.2 (2026-10-23): non-ASCII profile paths (see §5.2), own icon.
+- 1.0.3 (2026-12-15): JVM options `start.javaOptions` before `-jar` (proxy).
 
 Nginx serves `.ps1` as `text/plain` and `.cmd` as `application/octet-stream`
 (the browser saves the bootstrap instead of showing it).
@@ -670,7 +694,9 @@ Not yet included: see §12.
 | 2 | Cross-built runtime on Windows | **done 2026-10-23** (`javaw.exe` start, TLS with the bundled `cacerts`) |
 | 3 | Module list sufficient for WebUtil / JACOB / German locale | test 9 + a form with dates / numbers |
 | 4 | Authenticode signature of [`FormsWeb-Setup.ps1`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/client_templates/FormsWeb-Setup.ps1) | `osslsigncode` with the `FORMS_SIGN_*` keystore in `40-` (only needed under `AllSigned`) |
-| 5 | `fsalJavaVersion` in `[standaloneapp]` | [`14-oracle_setup_forms.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/14-oracle_setup_forms.sh) option, value from the bundled runtime |
+| 5 | `fsalJavaVersion` in the start section | option `FORMS_FSAL_JAVA_VERSION` in `14-` **done 2026-12-15**; open: test 11, value format with four parts |
+| 8 | 14c self-update of `frmsal.jar` vs. our installer | test 12; then decide: keep `fsalEnableAutoUpdate` (default) or rely on `40-` only |
+| 9 | Proxy start options | test 13 |
 | 6 | Licence of the jlink runtime (1557737.1) | confirm with Oracle / the customer |
 | 7 | Client JDK of the cycle | the Windows client JDK is 21.0.13.0.2 (CPU October 2026); the CSPU November 2026 replaces 21.0.13.0.2 – after the new client JDK download: `40- --apply` |
 

@@ -8,6 +8,23 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-15
+
+- **New page: the Forms Standalone Launcher (FSAL), 12c and 14c side by side.** Version table, why
+  `frmsal.jar` belongs to its server, the four ways FSAL trusts a TLS certificate (`-autoImportCert`
+  only for tests, `Windows-ROOT` not documented by Oracle and not tested), proxy, cache, error messages.
+  Sources: Oracle's FSAL brief 12.2.1.19, *Working with Oracle Forms* 14.1.2, release notes 14.1.2.
+  [forms_fsal.md](80-FMW-Architecture/forms_fsal.md)
+- **Forms client bundle: Java options for the FSAL start** (`FORMS_CLIENT_JAVA_OPTIONS`, manifest
+  `start.javaOptions`, `FormsWeb-Setup.ps1` 1.0.3) – clients behind a proxy need
+  `-Djava.net.useSystemProxies=true`; until now only the download used the proxy. Read-only run of
+  `40-` on the test host checked, Windows client test open.
+  [40-forms_client_distribution.md](09-Install/docs/40-forms_client_distribution.md#30-parameters-environmentconf-asked-by-01-setup-interviewsh)
+- **`14-oracle_setup_forms.sh` sets `fsalJavaVersion`** in the FSAL start section when
+  `FORMS_FSAL_JAVA_VERSION` is set. Oracle's 14.1.2 template still says `1.8+`, so the server enforced
+  no Java 17. Doc 14 also marks the browser applet as not supported in 14.1.2 and lists the FSAL keys.
+  [14-forms-detail-settings.md](09-Install/docs/14-forms-detail-settings.md)
+
 ## 2026-12-14
 
 - **JDK change: own changes in `cacerts`, `java.security` and `java.policy`.** The Java cookbook now

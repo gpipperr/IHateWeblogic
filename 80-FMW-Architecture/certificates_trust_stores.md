@@ -300,7 +300,8 @@ single master for public roots, customer roots and interception CAs – plus a
 anchors present / old JDK root list", re-links after a JDK update (hook in
 `02b-` / `80-`) and imports where a link is not wanted. The Windows client
 runtime keeps the import of `40-`; alternative to evaluate: FSAL with
-`-Djavax.net.ssl.trustStoreType=Windows-ROOT` (= Windows store, GPO-managed).
+`-Djavax.net.ssl.trustStoreType=Windows-ROOT` (= Windows store, GPO-managed;
+not in Oracle's FSAL documentation – [forms_fsal.md §4](forms_fsal.md#4-tls-trust--four-variants)).
 Blocklists (`blocked.certs`, `disabledAlgorithms`) stay JDK-specific – a link
 changes only the trusted roots.
 

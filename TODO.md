@@ -281,6 +281,13 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 ## Scripts
 
+- [ ] **FSAL client – tests and a freshness check** (2026-12-15, [forms_fsal.md §9](80-FMW-Architecture/forms_fsal.md#9-open-points)):
+  Windows client tests 12 (14c self-update of `frmsal.jar` after a Forms patch without `40- --apply`) and 13
+  (proxy via `FORMS_CLIENT_JAVA_OPTIONS`) of [40-forms_client_distribution.md §8](09-Install/docs/40-forms_client_distribution.md#8-test-plan-windows-client);
+  `Windows-ROOT` with `-cert_truststore forms` / `java`; `fsalJavaVersion` with a four-part value.
+  Check in `90-oracle_validate.sh` (or `06-FormsDiag/forms_settings.sh`): SHA-256 of the bundle's `frmsal-*.jar`
+  = `$ORACLE_HOME/forms/java/frmsal.jar`, else WARN "run 40- --apply after the Forms patch".
+
 - [ ] **Later: database scanner `dbqa` (database quality analyser)** (idea 2026-12-15, not started).
   Own folder `70-Customer-Projects/tools/dbqa/` beside `tools/sql`, read-only, for Linux and Windows,
   goes into the customer ZIPs. Writes one report on the database behind a Forms / Reports / ORDS

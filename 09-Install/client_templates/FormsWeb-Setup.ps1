@@ -29,7 +29,7 @@ param(
     [int]$Restarted = 0
 )
 
-$FormsWebSetupVersion = '1.0.2'
+$FormsWebSetupVersion = '1.0.3'
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference    = 'SilentlyContinue'   # progress bar slows downloads in PS 5.1
@@ -291,7 +291,11 @@ function Start-Forms($mf, $st) {
     # relative jar name + working directory: the Java launcher converts its
     # arguments to the ANSI code page - a profile path with characters
     # outside it would arrive as '?' ("Unable to access jarfile")
-    $al = @('-jar', $st.current.fsal.file, '-url', ('"' + $mf.start.url + '"')) + @($mf.start.fsalArgs)
+    # start.javaOptions (manifest, since 1.0.3): JVM options such as
+    # -Djava.net.useSystemProxies=true - they must stand BEFORE -jar
+    $jo = @()
+    if ($mf.start.javaOptions) { $jo = @($mf.start.javaOptions) }
+    $al = $jo + @('-jar', $st.current.fsal.file, '-url', ('"' + $mf.start.url + '"')) + @($mf.start.fsalArgs)
     Write-Log ('Start ' + $mf.start.url + ' with Java ' + $st.current.java.version)
     Start-Process -FilePath $javaw -ArgumentList $al -WorkingDirectory $fsalDir
 }

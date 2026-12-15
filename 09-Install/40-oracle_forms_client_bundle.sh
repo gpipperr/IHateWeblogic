@@ -109,6 +109,12 @@ JLINK_LOCALES="${FORMS_CLIENT_JLINK_LOCALES:-de,en}"
 # modules uncompressed (zip-0), the download ZIP compresses them better than
 # jimage zip-6 does (45.6 -> 28.2 MB with de,en, measured 2026-11-24)
 JLINK_OPTS_ID="v2|zip-0|locales=${JLINK_LOCALES}|no-lib"
+# JVM options for the FSAL start on the client (manifest start.javaOptions, placed
+# before -jar by FormsWeb-Setup.ps1 1.0.3+), e.g. "-Djava.net.useSystemProxies=true"
+# for clients behind a proxy (Oracle FSAL brief 12.2.1.19, "Running Through a Proxy
+# Server"). Space separated, only -D / -X options, no values with blanks, never a
+# password (the manifest is public) - see 80-FMW-Architecture/forms_fsal.md
+JAVA_OPTS="${FORMS_CLIENT_JAVA_OPTIONS:-}"
 CA_ALIAS="ihw-forms-ca"
 MANIFEST="$CLIENT_DIR/manifest.json"
 MANIFEST_PREV="$CLIENT_DIR/manifest.prev.json"
@@ -560,14 +566,28 @@ if $JACOB_ON; then
 fi
 [ -f "$SETUP_PS1" ] && { $_setup_changed && info "Setup script : copy" || ok "Setup script : up to date"; }
 
-# start parameters (URL with config= / form=, shortcut name) – compare with "start"
+# start parameters (URL with config= / form=, shortcut name, JVM options) – compare with "start"
 START_URL="${BASE_URL}/forms/frmservlet?config=${FORMS_CLIENT_CONFIG:-standaloneapp}"
 [ -n "${FORMS_CLIENT_FORM:-}" ] && START_URL="${START_URL}&form=${FORMS_CLIENT_FORM}"
+# JVM options: only -D / -X, never a password (manifest + shortcut are readable)
+JAVA_OPTS="$(printf '%s' "$JAVA_OPTS" | xargs)"
+for _o in $JAVA_OPTS; do
+    case "$_o" in
+        *[Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd]*)
+            fail "FORMS_CLIENT_JAVA_OPTIONS: no password options ($_o) - the manifest is public"
+            print_summary; exit 2 ;;
+        -D?*|-X?*) ;;
+        *)  fail "FORMS_CLIENT_JAVA_OPTIONS: only -D / -X options allowed, got: $_o"
+            print_summary; exit 2 ;;
+    esac
+done
+unset _o
+[ -n "$JAVA_OPTS" ] && ok "$(printf "%-22s %s" "Java options:" "$JAVA_OPTS (FORMS_CLIENT_JAVA_OPTIONS)")"
 NEED_START=false
-_cur_start="$(python3 -I -c 'import json,sys; st=json.load(open(sys.argv[1])).get("start",{}); print(st.get("url","")+"|"+st.get("shortcutName",""))' "$MANIFEST" 2>/dev/null)"
-if [ "$_cur_start" != "${START_URL}|${FORMS_CLIENT_APP_NAME:-Oracle Forms}" ]; then
+_cur_start="$(python3 -I -c 'import json,sys; st=json.load(open(sys.argv[1])).get("start",{}); print(st.get("url","")+"|"+st.get("shortcutName","")+"|"+" ".join(st.get("javaOptions",[])))' "$MANIFEST" 2>/dev/null)"
+if [ "$_cur_start" != "${START_URL}|${FORMS_CLIENT_APP_NAME:-Oracle Forms}|${JAVA_OPTS}" ]; then
     NEED_START=true
-    info "Start parameters: ${START_URL} / \"${FORMS_CLIENT_APP_NAME:-Oracle Forms}\""
+    info "Start parameters: ${START_URL} / \"${FORMS_CLIENT_APP_NAME:-Oracle Forms}\"${JAVA_OPTS:+ / $JAVA_OPTS}"
 fi
 unset _cur_start
 
@@ -715,7 +735,7 @@ fi
 section "manifest.json"
 
 _tmp_mf="$CLIENT_DIR/.manifest.json.tmp"
-if ! python3 -I - "$CLIENT_DIR" "$_tmp_mf" <<PYEOF
+if ! IHW_JAVA_OPTS="$JAVA_OPTS" python3 -I - "$CLIENT_DIR" "$_tmp_mf" <<PYEOF
 import hashlib, json, os, sys, datetime
 d, out = sys.argv[1], sys.argv[2]
 def comp(f, version, source):
@@ -737,6 +757,8 @@ m = {
         "shortcutName": "${FORMS_CLIENT_APP_NAME:-Oracle Forms}",
     },
 }
+if os.environ.get("IHW_JAVA_OPTS", "").split():
+    m["start"]["javaOptions"] = os.environ["IHW_JAVA_OPTS"].split()
 if "${ICON_FILE}":
     m["start"]["icon"] = comp("${ICON_FILE}", "", "")
     for k in ("version", "source"):
