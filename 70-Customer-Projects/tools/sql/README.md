@@ -69,3 +69,6 @@ the three files in this form, the space check has not run at all yet.
 Installation and upgrade with the library:
 [12-APEX-Ords](../../../12-APEX-Ords/README.md). Windows cookbook:
 [03-ords_apex_update_windows.md](../../FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md).
+Linux cookbook for an ORDS update + APEX patch from the application server
+(German / English, uses `apex_db_status.sql` and `apex_acl_mail_check.sql`):
+[OrdsApex_Patch_cspu_202611](../../OrdsApex_Patch_cspu_202611/README.md).

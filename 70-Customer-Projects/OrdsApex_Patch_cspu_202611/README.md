@@ -1,7 +1,7 @@
 ---
 nav_title: "ORDS / APEX – CSPU Nov 2026"
 title: "ORDS 26.3.1 update and APEX 26.2 patch (26.2.1 or newer) from the application server"
-description: "German cookbook: update a standalone ORDS 26.x (Jetty, systemd) to 26.3.1 and apply the APEX 26.2 Patch Set Bundle 40040466 from the application server, step by step."
+description: "Cookbook in German and English: update a standalone ORDS 26.x (Jetty, systemd) to 26.3.1 or newer and apply the APEX 26.2 Patch Set Bundle 40040466 from the application server, step by step."
 permalink: /70-Customer-Projects/OrdsApex_Patch_cspu_202611/
 ---
 
@@ -17,10 +17,18 @@ Patch Set Bundle 40040466** (→ 26.2.1 or newer – Oracle re-issues it under t
 and SHA-256 of both. A release upgrade from APEX 24.2 is not covered here, see
 [12-APEX-Ords §6](../../12-APEX-Ords/README.md#6-upgrade-ords-and-apex--and-the-second-version).
 
-The cookbook (in German) is the short, manual way for an existing
-installation. It does not use the IHateWeblogic scripts:
+The cookbook is the short, manual way for an existing installation. It does
+not use the IHateWeblogic scripts. The German file is the master, the English
+one is a translation of the same procedure (2026-12-15):
 
-- [ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt)
+- German: [ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt)
+- English: [ORDS_APEX_Patch_Cookbook_CSPU_Nov2026_en.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Cookbook_CSPU_Nov2026_en.txt)
+
+Optional, if the customer tools are on the server: the read-only SQL checks of
+[tools/sql](../tools/sql/README.md) – `apex_db_status.sql` before (1.8) and
+after (9.4) the patch for a comparison, `apex_acl_mail_check.sql` when the mail
+test of step 10 fails. `apex_space_check.sql` is only needed before a release
+upgrade with `apexins.sql`, not for this patch.
 
 ## Starting point
 
@@ -49,11 +57,22 @@ installation. It does not use the IHateWeblogic scripts:
    `@catpatch.sql`.
 10. Start ORDS and test APEX (About → the version of the patch ZIP), count the
     invalid objects of all schemas, test the connection to the mail server.
-11. Clean up after acceptance.
+11. Clean up after acceptance, and let the DBA drop the restore point (it
+    holds flashback logs in the FRA).
 
 The ORDS schema upgrade and the APEX patch cannot be undone in the database.
 The only way back is a database backup or restore point, taken before the
 window.
+
+Known problem added 2026-12-15: App Builder or the workspace sign-in does not
+start while `f?p=` applications run, ORDS logs ORA-00604 / ORA-00942 in the
+handler lookup – seen once at a customer, a flush of the shared pool fixed it,
+the cause is not proven (both cookbooks, section "Known problems").
+
+State 2026-12-15: the CSPU December 2026 was published on 2026-12-15 (US time).
+Whether it names a newer ORDS or a new issue of the APEX bundle is not checked
+yet – `ords-latest.zip` and patch 40040466 can change without a new name, so
+compare size and SHA-256 at the download (step 2.3).
 
 ## Related
 

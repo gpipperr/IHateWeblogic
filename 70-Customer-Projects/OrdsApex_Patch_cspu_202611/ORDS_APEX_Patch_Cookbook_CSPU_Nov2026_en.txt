@@ -1,0 +1,1106 @@
+==========================================================================
+  ORDS update + APEX patch - CSPU November 2026
+  ORDS 26.x  -> 26.3.1.303.1615   (ords-latest.zip, state 2026-11-26)
+  APEX 26.2  -> 26.2.1 or newer   (Patch Set Bundle 40040466 - Oracle
+                                   re-issues it under the SAME number,
+                                   download 2026-11-30: 26.2.2)
+==========================================================================
+
+  Audience   : administrator of the application server (oracle +
+               root/sudo)
+  Environment: ORDS standalone (Jetty) as a systemd service on the
+               application server, Apache/Nginx in front, APEX in a PDB.
+               Everything is done FROM THE APPLICATION SERVER (SQL*Plus
+               there, no login on the database server needed).
+  Created    : 2026-11-26 (German original); English translation
+               2026-12-15. The German cookbook
+               ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt is the master,
+               both describe the same procedure.
+  Addendum   : 2026-12-14: ords-latest.zip is 26.3.2 by now
+               (26.3.2.329.1616, schema 26.3.2.r3291616). Wherever
+               26.3.1.303.1615 or 26.3.1.r3031615 is expected below, this
+               value applies instead. Procedure unchanged. New: invalid
+               objects counted over ALL schemas (1.7, 9.3) and a test of
+               the mail server (STEP 10).
+               2026-12-15: drop the restore point after acceptance
+               (STEP 11), new known problem "App Builder does not start,
+               ORA-00604 / ORA-00942", optional the SQL checks of the
+               customer tools (tools/sql: 1.8, 9.4, STEP 10).
+  Scope      : APEX 26.2.x only. APEX 24.2 or older needs the release
+               upgrade with apexins.sql first (new schema, languages,
+               network ACL): IHateWeblogic/12-APEX-Ords/README.md
+               section 6.
+  Sources    : - README.txt in patch 40040466 (APEX 26.2.1, Oct 26 2026),
+                 section "(III) Patch Installation Instructions"
+               - Oracle CPU431 (CSPU Nov 2026, Database Products):
+                 ORDS 24.2.0-26.3.0 affected (up to CVSS 9.8) -> ORDS
+                 26.3.1, APEX 26.2.0 affected (CVE-2026-114849/-114850)
+                 -> 26.2.1 (minimum; every newer issue of the bundle
+                 contains the fixes)
+               - IHateWeblogic/12-APEX-Ords/README.md section 6 (upgrade)
+               - IHateWeblogic/80-FMW-Architecture/ords_architecture.md
+               - test run on the test host 2026-11-18 (ORDS 26.3.0 ->
+                 26.3.1 in 7 s, catpatch 24 s)
+  Important  : - ORDS has NO patches: an ORDS update is always new software
+                 next to the old one + an upgrade of the schema
+                 ORDS_METADATA.
+               - The ORDS schema upgrade and the APEX patch are ONE-WAY
+                 steps in the database. The only way back is a database
+                 backup.
+                 -> BEFORE the window: restore point / RMAN backup of the
+                    PDB by the DBA, VM snapshot of the application server.
+               - Order: ORDS first, then APEX (ORDS must be >= APEX).
+
+==========================================================================
+
+TARGET STATE
+------------
+
+  Component           Target                     Step
+  ------------------  -------------------------  ----
+  ORDS software       26.3.1.303.1615            4 - 5
+  ORDS_METADATA       26.3.1.r3031615            6
+  APEX (database)     APEX_NEW_VER (>= 26.2.1)   9
+  APEX images (/i/)   apex_version.js =          8
+                      APEX_NEW_VER
+  APEX_NEW_VER = version of the ZIP downloaded today, read in 8.1
+  (state 2026-11-26: 26.2.1, state 2026-11-30: 26.2.2).
+
+PREREQUISITES
+-------------
+
+  - Database backup / restore point of the PDB (DBA), VM snapshot.
+    GUARANTEE FLASHBACK DATABASE exists in Enterprise Edition only,
+    with ARCHIVELOG and space in the FRA. Standard Edition -> RMAN backup.
+    Drop it soon after acceptance, it holds flashback logs (STEP 11).
+  - SYS password of the database (only asked hidden).
+  - SQL*Plus on the application server (FMW home via setfmw or Instant
+    Client) - checked in STEP 0.
+  - root or sudo for systemctl and the unit file.
+  - Space: about 1.5 GB under $WORK (ZIPs 0.3 GB, backup of the images
+    about 0.4 GB), new ORDS software 0.2 GB under $ORACLE_PRODUCT_HOME.
+  - Maintenance window about 30 minutes, APEX is down twice for a short
+    time (STEP 5-7 and STEP 8-10).
+
+Paths of the example environment (as seen at the customer, adapt in
+STEP 0 if needed):
+
+  Product directory    /oracle/product                  $ORACLE_PRODUCT_HOME
+  ORDS software        /oracle/product/ords-<version>   one level below
+                                                        /oracle/product, one
+                                                        folder per release
+  ORDS config          /oracle/product/ords/config      (--config ... serve)
+  ORDS link            /oracle/product/ords/ords        -> /oracle/product/ords-<version>,
+                                                        the unit starts
+                                                        through it (from
+                                                        the process)
+  APEX images (/i/)    /oracle/product/apex_26.2/apex/images
+                       (Apache: Alias "/i/" ... in ssl.conf)
+  Java of ORDS         from the running process (/proc/<pid>/exe)
+
+  Layout before / after:
+
+    /oracle/product/                         $ORACLE_PRODUCT_HOME
+      ords-26.3.0/                           old software  ($OLD_REAL)
+      ords-26.3.1.303.1615/                  new software  ($NEW_HOME)
+      ords/
+        config/                              $ORDS_CONFIG  (stays)
+        ords                                 $OLD_HOME = the link
+          before  -> /oracle/product/ords-26.3.0
+          after   -> /oracle/product/ords-26.3.1.303.1615  (STEP 5)
+
+What lands where:
+
+  /oracle/install/ords_apex_cspu_nov2026/    $WORK  <- STEP 0
+    ords_apex_env.sh                         variables for every terminal
+                                             <- STEP 0 / 1
+    zip/                                     $ZIPDIR <- STEP 2
+      ords-latest.zip                        OTN, no login
+      p40040466_262_Generic.zip              MOS, login (APEX download page)
+    40040466/                                unpacked APEX patch
+                                             <- STEP 8 (catpatch.sql,
+                                                images/, README.txt)
+    logs/                                    $LOGDIR, all output
+    backup/                                  $BACKUP <- STEP 3
+      ords_config_vorher.tgz                 complete ORDS config
+      <unit>.service.vorher                  copy of the systemd unit
+      apex_images_vorher.tgz                 /i/ directory before the patch
+  /oracle/product/ords-26.3.1.303.1615/      $NEW_HOME <- STEP 4 (new)
+  /oracle/product/ords-26.3.0/               $OLD_REAL stays
+                                             (way back, clean-up only
+                                             after acceptance)
+  /oracle/product/ords/ords                  $OLD_HOME = link, points to
+                                             the new software ($NEW_HOME)
+                                             after STEP 5 (case C)
+  If /oracle/product/ords/ords is NOT a link but a directory, the path
+  in the unit (case A) or in /etc/ords.conf (case B) is changed to
+  $NEW_HOME.
+
+  The file names of the backups keep the German word "vorher" (= before)
+  so that both language versions write the same files.
+
+Source files:
+
+  File                          Content                     Step
+  ----------------------------  --------------------------  ----
+  ords-latest.zip               ORDS 26.3.1.303.1615,       2, 4
+                                200 MB (199963705 bytes),
+                                SHA-256 9f39890c26c3c2c3da1d
+                                54687827574578536fcf970083
+                                3329c0a604d2ac5f4d
+                                issue 26.3.2.329.1616
+                                (2026-12-14): 199924548 bytes,
+                                SHA-256 f111ff0351b22d583361
+                                f852b76553b088d04bcd4bf222
+                                27584478e371ac49c1
+  p40040466_262_Generic.zip     APEX 26.2 Patch Set Bundle  2, 8
+                                (re-issued under the same
+                                number - size and SHA-256
+                                differ per issue, value on
+                                the MOS page)
+                                issue 26.2.2 (2026-11-30),
+                                MOS: "PSE BUNDLE FOR APEX 26.2
+                                (PSES ON TOP OF 26.2.0)":
+                                10.8 MB, SHA-256
+                                58c531c9b50cfebf8f58f52579
+                                bd8c583cc7226f793c4f41a7be
+                                15c0fb54d208
+                                issue 26.2.1 (2026-11-26):
+                                4.5 MB, SHA-256
+                                620fa757d89d37af0a753f1062
+                                a7d17e95c86e43921c15d1329b
+                                78156699100a
+                                ONLY "_262_" = for APEX 26.2
+
+Rules for the whole run:
+
+  - Every step names the user. New terminal or su -> first STEP 0.3
+    (load the variables).
+  - Every output with tee to $LOGDIR - that is the evidence.
+  - At "STOP" do not continue, save the output, report.
+
+
+=====================================================
+STEP 0: Set the variables  (as oracle, system running)
+=====================================================
+
+  ---------------------------------------------------
+  0.1 Create the work directory
+  ---------------------------------------------------
+
+  export WORK=/oracle/install/ords_apex_cspu_nov2026
+
+  mkdir -p $WORK/zip $WORK/logs $WORK/backup
+
+  ls -ld $WORK/zip $WORK/logs $WORK/backup
+  # Expected: three directories, owner oracle.
+
+  ---------------------------------------------------
+  0.2 Write the variable file (once)
+  ---------------------------------------------------
+
+  vi $WORK/ords_apex_env.sh
+
+  # In vi:  i  (insert), then type or paste these lines.
+  # Paths of the example environment - if yours differ, adapt them HERE:
+
+export WORK=/oracle/install/ords_apex_cspu_nov2026
+export ZIPDIR=$WORK/zip
+export LOGDIR=$WORK/logs
+export BACKUP=$WORK/backup
+export ORACLE_PRODUCT_HOME=/oracle/product
+export ORDS_CONFIG=$ORACLE_PRODUCT_HOME/ords/config
+export APEX_IMAGES=$ORACLE_PRODUCT_HOME/apex_26.2/apex/images
+export APEX_PATCH=40040466
+export NLS_LANG=American_America.AL32UTF8
+export TOOLS_SQL=/oracle/tools/sql
+
+  # TOOLS_SQL = folder sql/ of the IHateWeblogic customer tools (Linux
+  # ZIP: $ORACLE_BASE/tools/sql). No tools on the server: leave the line
+  # out, then 1.8, 9.4 and the addition in STEP 10 are skipped.
+  # Then  Esc  and  :wq  (save and quit).
+  # The lines start at the very left, without blanks in front.
+
+  ---------------------------------------------------
+  0.3 Load the variables (in EVERY new terminal)
+  ---------------------------------------------------
+
+  . /oracle/install/ords_apex_cspu_nov2026/ords_apex_env.sh
+
+  echo "ORACLE_PRODUCT_HOME=$ORACLE_PRODUCT_HOME ORDS_CONFIG=$ORDS_CONFIG APEX_IMAGES=$APEX_IMAGES"
+  # Expected: all three paths. EMPTY? -> 0.2 is missing.
+
+  ls -d $ORACLE_PRODUCT_HOME/ords*
+  # Expected e.g.: /oracle/product/ords  /oracle/product/ords-26.3.0
+
+  ls $ORDS_CONFIG
+  # Expected: databases  global
+
+  ls $APEX_IMAGES/apex_version.txt $APEX_IMAGES/apex_version.js
+  # Expected: both files. "No such file" -> /i/ points elsewhere,
+  # see 1.4 and then correct APEX_IMAGES in 0.2.
+
+  ---------------------------------------------------
+  0.4 SQL*Plus available?
+  ---------------------------------------------------
+
+  sqlplus -v
+  # Expected: "SQL*Plus: Release ..." (19.x, 23.x or 12.2.x of the FMW home)
+  # "command not found" -> setfmw (our tools) or Instant Client into
+  # the PATH, then once more.
+
+
+=====================================================
+STEP 1: Record the current state  (as oracle, system running)
+=====================================================
+
+  ---------------------------------------------------
+  1.1 Running ORDS process
+  ---------------------------------------------------
+
+  ORDS_PID=$(pgrep -u oracle -f "java.*ords.war.*serve")
+
+  echo "ORDS_PID=$ORDS_PID"
+  # Expected: ONE number. Empty -> ORDS is not running, clarify first.
+  # Two numbers -> several ORDS instances, only one per run!
+
+  tr '\0' ' ' < /proc/$ORDS_PID/cmdline | tee $LOGDIR/01_ords_prozess.txt
+  # Expected e.g.: /usr/lib/jvm/jre-21-openjdk/bin/java
+  #   -Doracle.dbtools.cmdline.home=/oracle/product/ords/ords ...
+  #   -jar /oracle/product/ords/ords/ords.war --config /oracle/product/ords/config serve
+  # Check: is the path after --config the same as $ORDS_CONFIG?
+
+  ---------------------------------------------------
+  1.2 Derive the old ORDS software and Java from the process
+  ---------------------------------------------------
+
+  OLD_WAR=$(tr '\0' '\n' < /proc/$ORDS_PID/cmdline | grep "ords.war$")
+
+  OLD_HOME=$(dirname "$OLD_WAR")
+
+  ORDS_JAVA=$(readlink -f /proc/$ORDS_PID/exe)
+
+  echo "OLD_HOME=$OLD_HOME  ORDS_JAVA=$ORDS_JAVA"
+  # Expected e.g.: OLD_HOME=/oracle/product/ords/ords
+  #                ORDS_JAVA=/usr/lib/jvm/java-21-openjdk-.../bin/java
+  # OLD_HOME empty -> the process starts ords without "-jar ...ords.war":
+  # set the path by hand from the output of 1.1 (cmdline.home=...).
+
+  "$ORDS_JAVA" -version
+  # Expected: 17 or 21 (ORDS 26.x needs Java 17 or 21).
+
+  ls -ld $OLD_HOME
+  # Expected: line starts with "d" (directory) -> normal case.
+  # If it starts with "l" and shows "-> ...", OLD_HOME is a LINK, e.g.
+  #   lrwxrwxrwx ... /oracle/product/ords/ords -> /oracle/product/ords-26.3.0
+  # Then STEP 5 is ALWAYS case C (only repoint the link).
+
+  echo "export OLD_HOME=$OLD_HOME" >> $WORK/ords_apex_env.sh
+
+  echo "export OLD_REAL=$(readlink -f $OLD_HOME)" >> $WORK/ords_apex_env.sh
+  # OLD_REAL = real directory of the old software. Without a link the
+  # same as OLD_HOME. Needed for the way back and the clean-up (STEP 11).
+
+  echo "export JAVA_HOME=${ORDS_JAVA%/bin/java}" >> $WORK/ords_apex_env.sh
+
+  . $WORK/ords_apex_env.sh
+
+  echo "OLD_REAL=$OLD_REAL JAVA_HOME=$JAVA_HOME"
+  # Expected: /oracle/product/ords-26.3.0  and the Java directory without
+  # /bin/java. If OLD_REAL is NOT directly below $ORACLE_PRODUCT_HOME
+  # (e.g. /oracle/product/ords/ords-26.3.0) -> no matter, the NEW software
+  # still goes to $ORACLE_PRODUCT_HOME (STEP 4).
+
+  ---------------------------------------------------
+  1.3 Which systemd service starts ORDS?
+  ---------------------------------------------------
+
+  systemctl status $ORDS_PID | head -3
+  # Expected e.g.:
+  #   * ords.service - Oracle REST Data Services
+  #     Loaded: loaded (/etc/systemd/system/ords.service; enabled; ...)
+  # The name before ".service" is ORDS_UNIT, the path after "loaded (" is
+  # the unit file.
+
+  echo "export ORDS_UNIT=ords" >> $WORK/ords_apex_env.sh
+  # Replace "ords" by the name from the output above if it differs
+  # (e.g. ords@ords_1).
+
+  . $WORK/ords_apex_env.sh
+
+  systemctl cat $ORDS_UNIT | tee $LOGDIR/01_ords_unit.txt
+  # Shows the unit file AND all drop-ins (lines "# /etc/systemd/...").
+  # Note: in which file is the path $OLD_HOME?
+
+  grep -n "$OLD_HOME" $LOGDIR/01_ords_unit.txt
+  # OLD_HOME is a link (1.2)            -> STEP 5 case C, unit and
+  #   /etc/ords.conf stay unchanged. Rest of 1.3 for information only.
+  # Hit in ExecStart / Environment      -> STEP 5 case A (unit file)
+  # no hit, ExecStart calls ords.sh     -> the path is in /etc/ords.conf
+  #   (ORDS_BASE=...), STEP 5 case B:
+
+  grep -n "ORDS_BASE" /etc/ords.conf
+  # Needed for case B only. "No such file" in case A is normal.
+
+  ---------------------------------------------------
+  1.4 Where does /i/ point (web server)?
+  ---------------------------------------------------
+
+  grep -rn '"/i/"\|/i/ ' /etc/httpd/conf.d/ /etc/nginx/ 2>/dev/null
+  # Expected e.g.:
+  #   ssl.conf: Alias "/i/" "/oracle/product/apex_26.2/apex/images/"
+  # The directory must equal $APEX_IMAGES. Otherwise correct 0.2.
+
+  grep gApexVersion $APEX_IMAGES/apex_version.js | tee $LOGDIR/01_images_vorher.txt
+  # Expected: var gApexVersion = "26.2.0";
+  # Note: apex_version.txt stays "26.2" after the patch - the patch
+  # level is only in apex_version.js and in the database.
+
+  ---------------------------------------------------
+  1.5 ORDS version and configuration
+  ---------------------------------------------------
+
+  $OLD_HOME/bin/ords --config $ORDS_CONFIG --version | tee $LOGDIR/01_ords_version.txt
+  # Expected e.g.: Oracle REST Data Services 26.3.0.r2721811
+  # Already the version of the new ZIP (4.1) -> ORDS is current, skip STEP 4-7.
+
+  $OLD_HOME/bin/ords --config $ORDS_CONFIG config list > $LOGDIR/01_ords_config_list.txt
+
+  grep -E "db\.|standalone\.http\.port|feature\." $LOGDIR/01_ords_config_list.txt
+  # Expected e.g.:
+  #   db.connectionType   basic   (or tns / customurl)
+  #   db.hostname         <dbhost>
+  #   db.port             1521
+  #   db.servicename      <pdb_service>
+  #   db.username         ORDS_PUBLIC_USER
+  #   standalone.http.port 8080
+  # standalone.http.port missing -> default 8080.
+
+  ls $ORDS_CONFIG/databases
+  # Expected: default
+  # Several pools (e.g. default + apex2)? -> report, then the cookbook
+  # applies per pool (STEP 6 with --db-pool <name>).
+
+  ---------------------------------------------------
+  1.6 Database connection for SQL*Plus
+  ---------------------------------------------------
+
+  # From the output of 1.5 run ONE of the two lines:
+  #   db.connectionType basic:
+  #     echo "export DB_CONNECT=//<db.hostname>:<db.port>/<db.servicename>" >> $WORK/ords_apex_env.sh
+  #   db.connectionType tns:
+  #     echo "export TNS_ADMIN=<db.tnsDirectory>" >> $WORK/ords_apex_env.sh
+  #     echo "export DB_CONNECT=<db.tnsAliasName>" >> $WORK/ords_apex_env.sh
+
+  . $WORK/ords_apex_env.sh
+
+  echo "DB_CONNECT=$DB_CONNECT"
+  # Expected e.g.: //dbhost.example.com:1521/pdb1_service
+
+  ---------------------------------------------------
+  1.7 State in the database (as SYS in the PDB)
+  ---------------------------------------------------
+
+  cd $LOGDIR
+
+  sqlplus sys@$DB_CONNECT as sysdba
+  # Asks for the SYS password (hidden).
+
+  # --- type in SQL*Plus ---
+
+      spool 01_db_vorher.txt
+
+      show con_name
+      -- Expected: the PDB name (e.g. PDB1), NOT CDB$ROOT.
+      -- CDB$ROOT -> wrong service, STOP: check DB_CONNECT.
+
+      select comp_id, version, status, schema from dba_registry where comp_id = 'APEX';
+      -- Expected: APEX  26.2.0  VALID  APEX_260200
+      -- 26.2.1 or higher -> APEX is patched already. Equal to the
+      -- version of the new ZIP (8.1) -> skip STEP 8-10.
+
+      select version_no from apex_release;
+      -- Expected: 26.2.0
+
+      select version from ords_metadata.ords_version;
+      -- Expected e.g.: 26.3.0.r2721811
+
+      select owner, count(*) from dba_objects where status = 'INVALID' group by owner order by owner;
+      -- Expected: no row or only a few. Note the number per schema,
+      -- also for the application schemas. It is compared in 9.3.
+
+      spool off
+
+      exit
+
+  # --- end of SQL*Plus ---
+
+  ---------------------------------------------------
+  1.8 Detailed state with apex_db_status.sql  (optional, read-only)
+  ---------------------------------------------------
+
+  # Script of the customer tools (70-Customer-Projects/tools/sql):
+  # versions, languages, tablespaces, invalid objects, accounts, proxy
+  # grants, sessions - changes nothing. Runs again in 9.4 for the
+  # comparison. apex_space_check.sql is not needed for THIS patch (only
+  # before a release upgrade with apexins.sql).
+
+  ls $TOOLS_SQL/apex_db_status.sql
+  # Expected: the path. "No such file" -> skip 1.8.
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_db_status.sql $LOGDIR/01_apex_status_vorher.txt
+  # Asks for the SYS password, runs through and stays in SQL*Plus.
+  # An ORA-00942 in one section does not stop the others.
+  # Then type:  exit
+
+  ls -l $LOGDIR/01_apex_status_vorher.txt
+  # Expected: the file, a few KB.
+
+
+=====================================================
+STEP 2: Downloads  (workstation or server, system running)
+=====================================================
+
+  ---------------------------------------------------
+  2.1 ORDS latest (OTN, no login)
+  ---------------------------------------------------
+
+  # Page: https://www.oracle.com/database/sqldeveloper/technologies/db-actions/download/
+  # Direct link (if the server may access the internet):
+
+  cd $ZIPDIR
+
+  curl -L -o ords-latest.zip https://download.oracle.com/otn_software/java/ords/ords-latest.zip
+
+  # No internet on the server -> download on the PC and copy to $ZIPDIR.
+
+  ---------------------------------------------------
+  2.2 APEX Patch Set Bundle (MOS, login needed)
+  ---------------------------------------------------
+
+  # 1. https://www.oracle.com/tools/downloads/apex-downloads/
+  #    -> section "Oracle APEX 26.2" -> link "Patch Set Bundle"
+  #       (leads to My Oracle Support, patch 40040466).
+  # 2. Sign in with the support login, platform "Generic", download
+  #    p40040466_262_Generic.zip.
+  # 3. Oracle re-issues the bundle under the SAME patch number (40040466);
+  #    the version is known only after unpacking (8.1, e.g. 26.2.2).
+  #    Every issue contains the fixes of the previous one. Only if Oracle
+  #    names a NEW number for 26.2 after all: set APEX_PATCH in 0.2 to
+  #    that number.
+  # 4. Copy the ZIP to $ZIPDIR (WinSCP or similar).
+
+  ---------------------------------------------------
+  2.3 Check the files
+  ---------------------------------------------------
+
+  cd $ZIPDIR
+
+  ls -l
+  # Expected:
+  #   ords-latest.zip                  199963705 (26.3.1) or
+  #                                    199924548 (26.3.2)
+  #   p40040466_262_Generic.zip        about 10.8 MB (issue 26.2.2;
+  #                                    26.2.1 was about 4.5 MB)
+
+  sha256sum ords-latest.zip p${APEX_PATCH}_262_Generic.zip | tee $LOGDIR/02_sha256.txt
+  # Expected (state 2026-11-26):
+  #   9f39890c26c3c2c3da1d54687827574578536fcf9700833329c0a604d2ac5f4d  ords-latest.zip  (26.3.1)
+  #   f111ff0351b22d583361f852b76553b088d04bcd4bf22227584478e371ac49c1  ords-latest.zip  (26.3.2, 2026-12-14)
+  #   58c531c9b50cfebf8f58f52579bd8c583cc7226f793c4f41a7be15c0fb54d208  p40040466_262_Generic.zip  (issue 26.2.2, 2026-11-30)
+  #   620fa757d89d37af0a753f1062a7d17e95c86e43921c15d1329b78156699100a  p40040466_262_Generic.zip  (issue 26.2.1, 2026-11-26)
+  # MOS shows the value in UPPER CASE, sha256sum in lower case - same.
+  # ORDS different? -> Oracle has a newer ords-latest by now - fine,
+  # the version is shown in 4.1.
+  # APEX different? -> compare with the SHA-256 on the MOS page of the
+  # patch (link "Read Me" / download dialog). Equal -> newer issue,
+  # fine. Not equal -> download again.
+
+
+=====================================================
+STEP 3: Backup  (as oracle, system running)
+=====================================================
+
+  cd $ORDS_CONFIG/..
+
+  tar czf $BACKUP/ords_config_vorher.tgz $(basename $ORDS_CONFIG)
+
+  tar tzf $BACKUP/ords_config_vorher.tgz | head
+  # Expected: config/  config/databases/  config/global/ ...
+  # The config contains the wallet (cwallet.sso) with the pool password -
+  # the backup stays on the server (mode 600):
+
+  chmod 600 $BACKUP/ords_config_vorher.tgz
+
+  cp -p $(systemctl show -p FragmentPath --value $ORDS_UNIT) $BACKUP/$ORDS_UNIT.service.vorher
+
+  ls -l $BACKUP
+  # Expected: ords_config_vorher.tgz and <unit>.service.vorher
+
+  cd $APEX_IMAGES
+
+  tar czf $BACKUP/apex_images_vorher.tgz .
+  # Takes about 1 minute (about 600 MB images -> about 300-400 MB archive).
+
+  ls -lh $BACKUP/apex_images_vorher.tgz
+  # Expected: a few hundred MB.
+
+  ls $OLD_HOME/lib/ext 2>/dev/null
+  # Expected: no output or only Oracle files.
+  # Own JARs (plugins, JDBC drivers)? -> note them, copy them in 4.3.
+
+
+=====================================================
+STEP 4: Unpack the new ORDS software  (as oracle, system running)
+=====================================================
+
+  ---------------------------------------------------
+  4.1 Read the version from the ZIP
+  ---------------------------------------------------
+
+  unzip -l $ZIPDIR/ords-latest.zip | grep -o "ords-plugin-api-[0-9.]*[0-9]" > $LOGDIR/04_ords_zip_version.txt
+
+  NEW_VER=$(sed "s/ords-plugin-api-//" $LOGDIR/04_ords_zip_version.txt)
+
+  echo "NEW_VER=$NEW_VER"
+  # Expected: NEW_VER=26.3.1.303.1615 or newer (2026-12-14:
+
+  # 26.3.2.329.1616)
+
+  echo "export NEW_HOME=$ORACLE_PRODUCT_HOME/ords-$NEW_VER" >> $WORK/ords_apex_env.sh
+
+  . $WORK/ords_apex_env.sh
+
+  echo "NEW_HOME=$NEW_HOME"
+  # Expected: /oracle/product/ords-26.3.1.303.1615
+  # (next to the old software, NOT below /oracle/product/ords/)
+
+  ---------------------------------------------------
+  4.2 Unpack
+  ---------------------------------------------------
+
+  mkdir $NEW_HOME
+  # "File exists" -> already unpacked (second attempt), skip 4.2.
+
+  unzip -q $ZIPDIR/ords-latest.zip -d $NEW_HOME
+
+  ls $NEW_HOME
+  # Expected: bin docs examples icons lib linux-support ... ords.war scripts
+
+  $NEW_HOME/bin/ords --config $ORDS_CONFIG --version
+  # Expected: Oracle REST Data Services 26.3.1.r3031615
+  # The old ORDS keeps running - --version only reads.
+
+  ---------------------------------------------------
+  4.3 Take own JARs along (only if STEP 3 showed own files)
+  ---------------------------------------------------
+
+  # cp -p $OLD_HOME/lib/ext/<own.jar> $NEW_HOME/lib/ext/
+
+
+=====================================================
+STEP 5: Stop ORDS and change the path in the service  (as root)
+=====================================================
+
+  ---------------------------------------------------
+  5.1 Variables as root
+  ---------------------------------------------------
+
+  sudo -i
+
+  . /oracle/install/ords_apex_cspu_nov2026/ords_apex_env.sh
+
+  echo "ORDS_UNIT=$ORDS_UNIT OLD_HOME=$OLD_HOME NEW_HOME=$NEW_HOME"
+  # Expected: all three filled. EMPTY -> STEP 1.2 / 1.3 / 4.1.
+
+  ---------------------------------------------------
+  5.2 Stop ORDS  (from here on APEX is not reachable)
+  ---------------------------------------------------
+
+  systemctl stop $ORDS_UNIT
+
+  systemctl is-active $ORDS_UNIT
+  # Expected: inactive
+
+  pgrep -f "java.*ords.war.*serve"
+  # Expected: no output. Still a number -> wait 30 s, once more.
+
+  ---------------------------------------------------
+  5.3 Case A: the path is in the unit file / a drop-in
+  ---------------------------------------------------
+
+  # OLD_HOME is a link (1.2)? -> skip 5.3 and 5.4, continue with 5.5.
+
+  UNIT_FILE=$(grep -l "$OLD_HOME" /etc/systemd/system/$ORDS_UNIT.service /etc/systemd/system/$ORDS_UNIT.service.d/*.conf 2>/dev/null)
+
+  echo "UNIT_FILE=$UNIT_FILE"
+  # Expected: the file from 1.3, e.g. /etc/systemd/system/ords.service
+  # Empty -> case B (5.4).
+
+  echo ":%s#$OLD_HOME/#$NEW_HOME/#g"
+  # Expected e.g.:
+  #   :%s#/oracle/product/ords/ords/#/oracle/product/ords-26.3.1.303.1615/#g
+  # Copy this line - it is the vi command.
+
+  vi $UNIT_FILE
+
+  # In vi: paste the copied line (starts with ":"), Enter.
+  # vi reports "N substitutions on N lines". Then  :wq
+  # If the file has only ".../ords/ords" WITHOUT "/" at the end (e.g.
+  # -Doracle.dbtools.cmdline.home=/oracle/product/ords/ords), change
+  # that place to $NEW_HOME by hand.
+
+  grep -n "ords" $UNIT_FILE
+  # Expected: ExecStart / Environment point to ords-26.3.1.303.1615,
+  # --config STILL points to the old config ($ORDS_CONFIG).
+
+  systemctl daemon-reload
+
+  ---------------------------------------------------
+  5.4 Case B: the path is in /etc/ords.conf (Oracle ords.sh)
+  ---------------------------------------------------
+
+  cp -p /etc/ords.conf $BACKUP/ords.conf.vorher
+
+  vi /etc/ords.conf
+
+  # In vi: find the line ORDS_BASE=... ( /ORDS_BASE ), set the value to
+  # the path of $NEW_HOME, then  :wq
+
+  grep -n "ORDS_BASE" /etc/ords.conf
+  # Expected: ORDS_BASE=/oracle/product/ords-26.3.1.303.1615
+
+  ---------------------------------------------------
+  5.5 Case C: OLD_HOME is a link (1.2)
+  ---------------------------------------------------
+
+  # Unit file and /etc/ords.conf stay as they are - they point to the
+  # link. Only the link gets a new target.
+
+  ls -l $OLD_HOME
+  # Expected e.g.:
+  #   lrwxrwxrwx ... /oracle/product/ords/ords -> /oracle/product/ords-26.3.0
+  # Line does NOT start with "l" -> no link, back to 5.3.
+
+  echo "OLD_REAL=$OLD_REAL"
+  # Expected: the old target from the line above. Empty -> STEP 1.2.
+
+  ln -sfn $NEW_HOME $OLD_HOME
+
+  chown -h --reference=$NEW_HOME $OLD_HOME
+  # The link belongs to oracle again (like the software), not to root.
+
+  ls -l $OLD_HOME
+  # Expected: ... /oracle/product/ords/ords -> /oracle/product/ords-26.3.1.303.1615
+
+  ls $OLD_HOME/ords.war
+  # Expected: the path is shown. "No such file" -> STOP,
+  # way back ORDS (link back).
+
+  exit
+  # back to oracle
+
+
+=====================================================
+STEP 6: Upgrade the ORDS schema  (as oracle, ORDS stopped)
+=====================================================
+
+  . /oracle/install/ords_apex_cspu_nov2026/ords_apex_env.sh
+
+  cd $LOGDIR
+
+  $NEW_HOME/bin/ords --config $ORDS_CONFIG install --db-only --admin-user "SYS AS SYSDBA" --log-folder $LOGDIR 2>&1 | tee $LOGDIR/06_ords_install.txt
+  # Uses the existing database connection of the config (pool "default").
+  # Asks only for the SYS password:
+  #   Enter the database password for SYS AS SYSDBA:
+  # Expected (test run, about 10 s):
+  #   Oracle REST Data Services - Non-Interactive Install
+  #   Connecting to database user: ORDS_PUBLIC_USER url: jdbc:oracle:thin:@...
+  #   INFO  Upgrading Oracle REST Data Services schema 26.3.0.r2721811
+  #         to version 26.3.1.r3031615 in <PDB>
+  #   INFO  Completed upgrade for Oracle REST Data Services version
+  #         26.3.1.r3031615. Elapsed time: 00:00:07.192
+  # Several pools -> additionally  --db-pool <name>  (once per pool).
+  # Error (ORA-01017, ORA-12514, "Exception") -> STOP, save the output.
+  # Up to here the database is NOT changed.
+
+
+=====================================================
+STEP 7: Start ORDS and test APEX  (as root, then browser)
+=====================================================
+
+  sudo systemctl start $ORDS_UNIT
+
+  sudo systemctl status $ORDS_UNIT | head -5
+  # Expected: Active: active (running)
+
+  pgrep -u oracle -f "java.*ords.war.*serve" | head -1 > $LOGDIR/07_ords_pid.txt
+
+  ls -l /proc/$(cat $LOGDIR/07_ords_pid.txt)/fd | grep -o "ords-[0-9.]*[0-9]/ords.war"
+  # Shows the file the process really has open (links already
+  # resolved, valid for case A, B and C).
+  # Expected: ords-26.3.1.303.1615/ords.war
+  # Still the old version -> STEP 5 did not take effect
+  # (daemon-reload forgotten? case C: check the link, ls -l $OLD_HOME).
+
+  curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/ords/apex
+  # Port from 1.5 (standalone.http.port), default 8080.
+  # Expected: 302  (redirect to the sign-in page)
+  # 000 -> ORDS is still starting (up to 60 s), once more. After that:
+  #   journalctl -u $ORDS_UNIT -n 50
+
+  # Browser: https://<server>/ords/apex
+  #   - the sign-in page comes, sign-in to a workspace works.
+  #   - open one real application briefly.
+  # STOP on errors -> known problems, otherwise way back ORDS.
+
+  $NEW_HOME/bin/ords --config $ORDS_CONFIG --version | tee $LOGDIR/07_ords_version_nachher.txt
+  # Expected: Oracle REST Data Services 26.3.1.r3031615
+
+  # ORDS is done. From here the APEX patch.
+
+
+=====================================================
+STEP 8: Unpack the APEX patch, stop ORDS, copy the images
+        (as oracle; ORDS stop as root)
+=====================================================
+
+  ---------------------------------------------------
+  8.1 Unpack
+  ---------------------------------------------------
+
+  . /oracle/install/ords_apex_cspu_nov2026/ords_apex_env.sh
+
+  cd $WORK
+
+  unzip -q $ZIPDIR/p${APEX_PATCH}_262_Generic.zip
+
+  ls $WORK/$APEX_PATCH
+  # Expected: README.txt  catpatch.sql  catpatch_appcon.sql
+  #           catpatch_con.sql  images  (and more .sql)
+
+  grep gApexVersion $WORK/$APEX_PATCH/images/apex_version.js
+  # Expected: var gApexVersion = "26.2.1";  or higher (download
+  # 2026-11-30: "26.2.2"). Lower than 26.2.1 or no "26.2." -> STOP,
+  # wrong ZIP.
+
+  echo "export APEX_NEW_VER=$(sed -n 's/.*gApexVersion *= *"\([0-9.]*\)".*/\1/p' $WORK/$APEX_PATCH/images/apex_version.js)" >> $WORK/ords_apex_env.sh
+
+  . $WORK/ords_apex_env.sh
+
+  echo "APEX_NEW_VER=$APEX_NEW_VER"
+  # Expected: the same version as above, e.g. 26.2.2. All further
+  # checks expect this value.
+
+  ---------------------------------------------------
+  8.2 Where does /i/ point - check once more
+  ---------------------------------------------------
+
+  grep -rn '"/i/"\|/i/ ' /etc/httpd/conf.d/ /etc/nginx/ 2>/dev/null
+
+  echo "APEX_IMAGES=$APEX_IMAGES"
+  # Expected: both point to the same directory
+  #   /oracle/product/apex_26.2/apex/images
+  # Different -> STOP, otherwise the images land in the wrong folder.
+
+  ---------------------------------------------------
+  8.3 Stop ORDS  (README step 3: nobody may access APEX during the
+      patch)
+  ---------------------------------------------------
+
+  sudo systemctl stop $ORDS_UNIT
+
+  sudo systemctl is-active $ORDS_UNIT
+  # Expected: inactive
+
+  ---------------------------------------------------
+  8.4 Copy the images over the /i/ directory  (README step 7)
+  ---------------------------------------------------
+
+  cp -rf $WORK/$APEX_PATCH/images/. $APEX_IMAGES/
+
+  grep gApexVersion $APEX_IMAGES/apex_version.js | tee $LOGDIR/08_images_nachher.txt
+  # Expected: var gApexVersion = "<$APEX_NEW_VER>";  (e.g. "26.2.2")
+  # Backup of the old images: $BACKUP/apex_images_vorher.tgz (STEP 3)
+
+
+=====================================================
+STEP 9: APEX patch in the database  (as oracle, ORDS stopped)
+=====================================================
+
+  ---------------------------------------------------
+  9.1 Into the patch directory, check NLS_LANG
+  ---------------------------------------------------
+
+  cd $WORK/$APEX_PATCH
+
+  echo "NLS_LANG=$NLS_LANG"
+  # Expected: NLS_LANG=American_America.AL32UTF8   (README step 5)
+  # Empty -> export NLS_LANG=American_America.AL32UTF8
+
+  ---------------------------------------------------
+  9.2 Connect as SYS to the PDB and run catpatch.sql
+  ---------------------------------------------------
+
+  sqlplus sys@$DB_CONNECT as sysdba
+
+  # --- type in SQL*Plus ---
+
+      show con_name
+      -- Expected: the PDB name from 1.7, NOT CDB$ROOT.
+
+      select version, status from dba_registry where comp_id = 'APEX';
+      -- Expected: 26.2.0  VALID
+
+      @catpatch.sql
+      -- APEX in the PDB = catpatch.sql (README step 6). catpatch_con.sql
+      -- only if APEX is installed in CDB$ROOT - not here.
+      -- Runs about 1 minute, writes catpatch.log into this directory.
+      -- Expected at the end e.g.:
+      --   . Oracle APEX 26.2.%
+      --   . Patch Set Exception 40040466
+      --   ...
+      --   Complete Patch 40040466: ...
+      -- KNOWN AND HARMLESS: SQL*Plus then ends by itself, possibly with
+      --   "ORA-20001: Stop further processing. This error can be ignored."
+      -- "ORA-20001: You can only use this script to patch release 26.2.%"
+      --   -> wrong database / wrong APEX version, STOP.
+
+  # --- end of SQL*Plus (SQL*Plus exits by itself) ---
+
+  cp -p $WORK/$APEX_PATCH/catpatch.log $LOGDIR/09_catpatch.log
+
+  grep -n "ORA-\|PLS-\|SP2-" $LOGDIR/09_catpatch.log
+  # Expected: no line, or only the harmless "ORA-20001: Stop further
+  # processing". Other errors -> STOP, save the log, report.
+
+  ---------------------------------------------------
+  9.3 Check the result in the database
+  ---------------------------------------------------
+
+  cd $LOGDIR
+
+  sqlplus sys@$DB_CONNECT as sysdba
+
+  # --- type in SQL*Plus ---
+
+      spool 09_db_nachher.txt
+
+      select version, status from dba_registry where comp_id = 'APEX';
+      -- Expected: <APEX_NEW_VER>  VALID   (e.g. 26.2.2)
+
+      select version_no from apex_release;
+      -- Expected: <APEX_NEW_VER>
+
+      select patch_number, patch_version, installed_on from apex_260200.apex_patches;
+      -- Expected: 40040466  <last digit of APEX_NEW_VER>  <today>
+      --           (26.2.1 -> 1, 26.2.2 -> 2)
+
+      select version from ords_metadata.ords_version;
+      -- Expected: 26.3.1.r3031615
+
+      select owner, count(*) from dba_objects where status = 'INVALID' group by owner order by owner;
+      -- Expected: per schema not more than in 1.7. More, also in an
+      -- application schema -> recompile and count again:
+      --   exec sys.utl_recomp.recomp_serial('<SCHEMA>')
+      -- Something stays invalid -> clarify BEFORE the release:
+      --   select name, type, line, text from dba_errors
+      --    where owner = '<SCHEMA>' and attribute = 'ERROR';
+
+      spool off
+
+      exit
+
+  # --- end of SQL*Plus ---
+
+  ---------------------------------------------------
+  9.4 Detailed state after  (optional, only if 1.8 ran)
+  ---------------------------------------------------
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_db_status.sql $LOGDIR/09_apex_status_nachher.txt
+  # Then type:  exit
+
+  diff $LOGDIR/01_apex_status_vorher.txt $LOGDIR/09_apex_status_nachher.txt
+  # Expected differences: APEX version, patch 40040466, ORDS version,
+  # timestamps. More invalid objects -> as in 9.3.
+
+
+=====================================================
+STEP 10: Start ORDS, test APEX  (as root, then browser)
+=====================================================
+
+  sudo systemctl start $ORDS_UNIT
+
+  sudo systemctl status $ORDS_UNIT | head -5
+  # Expected: Active: active (running)
+
+  curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/ords/apex
+  # Expected: 302   (000 -> wait up to 60 s, once more)
+
+  curl -sk https://localhost/i/apex_version.js
+  # Through the web server. Expected: var gApexVersion = "<APEX_NEW_VER>";
+
+  # Browser (clear the cache or Ctrl+F5):
+  #   - https://<server>/ords/apex -> sign in to the workspace
+  #   - in App Builder: Help (?) -> "About" -> "Version: <APEX_NEW_VER>"
+  #   - open a real application, a page with a report / grid
+  #     (no broken icons, no JavaScript errors)
+  #   - workspace INTERNAL -> manage instance -> sign-in works
+
+  sudo systemctl is-enabled $ORDS_UNIT
+  # Expected: enabled  (starts again after a reboot)
+
+  # Does APEX send mail? Then test the connection to the mail server. The
+  # patch keeps the schema APEX_260200 and with it the network ACL, the
+  # test is only the confirmation. As SYS, sends nothing:
+
+  sqlplus sys@$DB_CONNECT as sysdba
+
+  # --- type in SQL*Plus ---
+
+      begin
+        apex_instance_admin.validate_email_config;
+      end;
+      /
+      -- Expected: PL/SQL procedure successfully completed.
+      -- ORA-24247 -> network ACL missing. ORA-29278 / ORA-29279 ->
+      -- mail server or firewall. ORA-29024 -> certificate / wallet.
+
+      exit
+
+  # --- end of SQL*Plus ---
+
+  # On an error (optional, customer tools): which network rights and
+  # which wallet apply - sends nothing, shows no password:
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_acl_mail_check.sql $LOGDIR/10_apex_acl_mail.txt
+  # Then type:  exit
+
+
+=====================================================
+STEP 11: Clean up  (as oracle, only AFTER acceptance)
+=====================================================
+
+  # Only after some days without problems:
+
+  ls -ld $ORACLE_PRODUCT_HOME/ords* $OLD_HOME $OLD_REAL
+  # Expected: ords (config + link), ords-26.3.0 (old) and
+  # ords-26.3.1.303.1615 (new).
+  # Case C: ords/ords is the link to the NEW software, the old one is
+  # under $OLD_REAL.
+
+  readlink -f $OLD_HOME
+  # Case C: Expected .../ords-26.3.1.303.1615. NEVER delete the link
+  # $OLD_HOME - ORDS starts through it.
+
+  # Delete the old software - show the path first, then delete:
+  echo "${OLD_REAL:?}"
+  # Expected: the old directory (without a link the same as $OLD_HOME,
+  # with a link e.g. /oracle/product/ords-26.3.0). NEVER $NEW_HOME.
+
+  # rm -rf "${OLD_REAL:?}"
+
+  # rm -rf "${WORK:?}/${APEX_PATCH:?}"
+  # The backups under $BACKUP and the logs under $LOGDIR stay
+  # (evidence). The config backup contains the wallet: keep mode 600
+  # or delete it after acceptance.
+
+  # Drop the restore point (DBA, after acceptance): it holds flashback
+  # logs in the FRA until it is full. Name from the preparation, run it
+  # where it was created (CDB or PDB):
+  #   select name, guarantee_flashback_database, time from v$restore_point;
+  #   drop restore point <name>;
+
+
+==========================================================================
+WAY BACK
+==========================================================================
+
+  What                      How
+  ------------------------  ----------------------------------------------
+  ORDS software             only as long as STEP 6 has NOT run:
+  (before STEP 6)           sudo systemctl stop $ORDS_UNIT
+                            sudo cp -p $BACKUP/$ORDS_UNIT.service.vorher <UNIT_FILE>
+
+                            (case B: $BACKUP/ords.conf.vorher -> /etc/ords.conf)
+                            (case C: sudo ln -sfn $OLD_REAL $OLD_HOME
+                             instead of the unit, no daemon-reload)
+                            sudo systemctl daemon-reload
+
+                            sudo systemctl start $ORDS_UNIT
+
+  ORDS after STEP 6         ORDS_METADATA is 26.3.1 already - the old ORDS
+                            no longer fits it safely. Way back = database
+                            restore (restore point) + unit back (above).
+  ORDS config               cd $ORDS_CONFIG/..  and
+                            tar xzf $BACKUP/ords_config_vorher.tgz
+
+  APEX images               cd $APEX_IMAGES  and
+                            tar xzf $BACKUP/apex_images_vorher.tgz
+
+  APEX database             A Patch Set Bundle can NOT be uninstalled -
+                            way back = database restore (restore point /
+                            RMAN) + images back.
+
+
+==========================================================================
+KNOWN PROBLEMS
+==========================================================================
+
+  Problem : "ords: command not found" / "Unable to locate a Java Runtime"
+  Cause   : JAVA_HOME missing in the terminal.
+  Solution: STEP 0.3 (load the variables) - JAVA_HOME is in
+            ords_apex_env.sh since 1.2.
+
+  Problem : STEP 6 asks for a tablespace, proxy user or features.
+  Cause   : ORDS finds no existing installation (wrong config or wrong
+            pool).
+  Solution: Ctrl+C, install NOTHING. Check --config and the pool (1.5).
+
+  Problem : ORA-01017 in STEP 6 or 9.
+  Cause   : wrong SYS password, or SYS may not log in remotely (password
+            file / REMOTE_LOGIN_PASSWORDFILE).
+  Solution: clarify with the DBA; test: sqlplus sys@$DB_CONNECT as sysdba
+
+  Problem : show con_name shows CDB$ROOT.
+  Cause   : DB_CONNECT points to the CDB service.
+  Solution: use the service of the PDB (the same as in the ORDS pool, 1.5).
+
+  Problem : Apache/Nginx reports 502/503 after the start.
+  Cause   : ORDS needs up to 60 s for the first start.
+  Solution: wait; otherwise  journalctl -u $ORDS_UNIT -n 50
+
+  Problem : APEX shows the old version or broken icons.
+  Cause   : browser cache, or the images are not in the /i/ directory of
+            the web server.
+  Solution: Ctrl+F5; check STEP 8.2 / 8.4 (apex_version.js = $APEX_NEW_VER
+            via https://<server>/i/apex_version.js).
+
+  Problem : apex_version.txt still shows "26.2" after the patch.
+  Cause   : the patch does not rewrite this file.
+  Solution: no error - the evidence is apex_version.js and dba_registry.
+
+  Problem : App Builder / workspace sign-in does not start, applications
+            via f?p= run. The ORDS log shows ORA-00604 and ORA-00942 on a
+            query of ORDS_METADATA.user_ords_* (session
+            APEX_PUBLIC_ROUTER). With SQL trace in the pool session it
+            works.
+  Cause   : probably a stale cursor in the shared pool (seen once at a
+            customer, 2026-12-08, cause not proven).
+  Solution: with the DBA, at a quiet time: first save the cursor
+              select sql_id, child_number, sql_text from v$sql
+               where sql_text like '%user_ords_%';
+            then  alter system flush shared_pool;  (in the PDB). If that
+            does not help -> save the log, report.
+
+  Problem : ORDS listens on 0.0.0.0 (all network cards).
+  Cause   : "--ip-addresses 0.0.0.0" in the unit or the default of Jetty.
+  Solution: not part of this window. Later: ORDS on 127.0.0.1 only
+            (standalone.binds), access only through the web server - see
+            IHateWeblogic/80-FMW-Architecture/ords_architecture.md.

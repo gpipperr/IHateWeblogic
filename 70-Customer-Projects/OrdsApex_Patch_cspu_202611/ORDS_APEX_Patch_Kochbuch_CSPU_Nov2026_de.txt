@@ -18,6 +18,10 @@
                dann dieser Wert. Ablauf unveraendert. Neu: Abfrage der
                ungueltigen Objekte ueber ALLE Schemas (1.7, 9.3) und
                Test des Mailservers (SCHRITT 10).
+               2026-12-15: Restore Point nach der Abnahme loeschen
+               (SCHRITT 11), neues bekanntes Problem "App Builder startet
+               nicht, ORA-00604 / ORA-00942", optional die SQL-Pruefungen
+               der Kunden-Tools (tools/sql: 1.8, 9.4, SCHRITT 10).
   Abgrenzung : Nur fuer APEX 26.2.x. APEX 24.2 oder aelter braucht vorher
                das Release-Upgrade mit apexins.sql (neues Schema, Sprachen,
                Netzwerk-ACL): IHateWeblogic/12-APEX-Ords/README.md
@@ -199,7 +203,11 @@ export ORDS_CONFIG=$ORACLE_PRODUCT_HOME/ords/config
 export APEX_IMAGES=$ORACLE_PRODUCT_HOME/apex_26.2/apex/images
 export APEX_PATCH=40040466
 export NLS_LANG=American_America.AL32UTF8
+export TOOLS_SQL=/oracle/tools/sql
 
+  # TOOLS_SQL = Ordner sql/ der IHateWeblogic-Kunden-Tools (Linux-ZIP:
+  # $ORACLE_BASE/tools/sql). Ohne Tools auf dem Server: Zeile weglassen,
+  # dann entfallen 1.8, 9.4 und der Zusatz in SCHRITT 10.
   # Dann  Esc  und  :wq  (speichern und beenden).
   # Die Zeilen beginnen ganz links, ohne Leerzeichen davor.
 
@@ -417,6 +425,29 @@ SCHRITT 1: Ist-Stand festhalten  (als oracle, System laeuft)
 
   # --- Ende SQL*Plus ---
 
+  ---------------------------------------------------
+  1.8 Ausfuehrlicher Stand mit apex_db_status.sql  (optional, nur lesen)
+  ---------------------------------------------------
+
+  # Script der Kunden-Tools (70-Customer-Projects/tools/sql): Versionen,
+  # Sprachen, Tablespaces, ungueltige Objekte, Konten, Proxy-Rechte,
+  # Sitzungen - aendert nichts. Wird in 9.4 noch einmal gestartet und
+  # verglichen. apex_space_check.sql braucht es fuer DIESEN Patch nicht
+  # (nur vor einem Release-Upgrade mit apexins.sql).
+
+  ls $TOOLS_SQL/apex_db_status.sql
+  # Erwartet: der Pfad. "No such file" -> 1.8 auslassen.
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_db_status.sql $LOGDIR/01_apex_status_vorher.txt
+  # Fragt nach dem SYS-Passwort, laeuft durch und bleibt in SQL*Plus.
+  # Ein ORA-00942 in einem Abschnitt stoppt die anderen nicht.
+  # Dann eingeben:  exit
+
+  ls -l $LOGDIR/01_apex_status_vorher.txt
+  # Erwartet: die Datei, einige KB.
+
 
 =====================================================
 SCHRITT 2: Downloads  (Arbeitsplatz-PC oder Server, System laeuft)
@@ -525,6 +556,7 @@ SCHRITT 4: Neue ORDS-Software auspacken  (als oracle, System laeuft)
 
   echo "NEW_VER=$NEW_VER"
   # Erwartet: NEW_VER=26.3.1.303.1615 oder neuer (2026-12-14:
+
   # 26.3.2.329.1616)
 
   echo "export NEW_HOME=$ORACLE_PRODUCT_HOME/ords-$NEW_VER" >> $WORK/ords_apex_env.sh
@@ -873,6 +905,19 @@ SCHRITT 9: APEX-Patch in der Datenbank  (als oracle, ORDS gestoppt)
 
   # --- Ende SQL*Plus ---
 
+  ---------------------------------------------------
+  9.4 Ausfuehrlicher Stand nachher  (optional, nur wenn 1.8 gelaufen ist)
+  ---------------------------------------------------
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_db_status.sql $LOGDIR/09_apex_status_nachher.txt
+  # Dann eingeben:  exit
+
+  diff $LOGDIR/01_apex_status_vorher.txt $LOGDIR/09_apex_status_nachher.txt
+  # Erwartet als Unterschiede: APEX-Version, Patch 40040466, ORDS-
+  # Version, Zeitstempel. Mehr ungueltige Objekte -> wie in 9.3.
+
 
 =====================================================
 SCHRITT 10: ORDS starten, APEX testen  (als root, dann Browser)
@@ -919,6 +964,14 @@ SCHRITT 10: ORDS starten, APEX testen  (als root, dann Browser)
 
   # --- Ende SQL*Plus ---
 
+  # Bei einem Fehler (optional, Kunden-Tools): welche Netzwerk-Rechte
+  # und welcher Wallet gelten - verschickt nichts, zeigt kein Passwort:
+
+  cd $TOOLS_SQL
+
+  sqlplus "sys@$DB_CONNECT as sysdba" @apex_acl_mail_check.sql $LOGDIR/10_apex_acl_mail.txt
+  # Dann eingeben:  exit
+
 
 =====================================================
 SCHRITT 11: Aufraeumen  (als oracle, erst NACH der Abnahme)
@@ -947,6 +1000,12 @@ SCHRITT 11: Aufraeumen  (als oracle, erst NACH der Abnahme)
   # Die Sicherungen unter $BACKUP und die Logs unter $LOGDIR bleiben
   # (Nachweis). Die Config-Sicherung enthaelt den Wallet: Modus 600
   # lassen oder nach der Abnahme loeschen.
+
+  # Restore Point loeschen (DBA, nach der Abnahme): er haelt Flashback-
+  # Logs in der FRA fest, bis sie voll ist. Name aus der Vorbereitung,
+  # dort ausfuehren, wo er angelegt wurde (CDB oder PDB):
+  #   select name, guarantee_flashback_database, time from v$restore_point;
+  #   drop restore point <name>;
 
 
 ==========================================================================
@@ -1016,6 +1075,18 @@ BEKANNTE PROBLEME
   Problem : apex_version.txt zeigt nach dem Patch weiter "26.2".
   Ursache : Der Patch schreibt diese Datei nicht neu.
   Loesung : Kein Fehler - Nachweis ist apex_version.js und dba_registry.
+
+  Problem : App Builder / Workspace-Anmeldung startet nicht, Anwendungen
+            ueber f?p= laufen. Im ORDS-Log ORA-00604 und ORA-00942 bei
+            einer Abfrage auf ORDS_METADATA.user_ords_* (Sitzung
+            APEX_PUBLIC_ROUTER). Mit SQL-Trace in der Pool-Sitzung geht es.
+  Ursache : Vermutlich ein veralteter Cursor im Shared Pool (einmal bei
+            einem Kunden gesehen, 2026-12-08, Ursache nicht belegt).
+  Loesung : Mit dem DBA, in einer ruhigen Zeit: zuerst den Cursor sichern
+              select sql_id, child_number, sql_text from v$sql
+               where sql_text like '%user_ords_%';
+            dann  alter system flush shared_pool;  (in der PDB). Hilft das
+            nicht -> Log sichern, melden.
 
   Problem : ORDS lauscht auf 0.0.0.0 (alle Netzwerkkarten).
   Ursache : "--ip-addresses 0.0.0.0" in der Unit bzw. Standard von Jetty.
