@@ -281,6 +281,28 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 ## Scripts
 
+- [ ] **Later: database scanner `dbqa` (database quality analyser)** (idea 2026-12-15, not started).
+  Own folder `70-Customer-Projects/tools/dbqa/` beside `tools/sql`, read-only, for Linux and Windows,
+  goes into the customer ZIPs. Writes one report on the database behind a Forms / Reports / ORDS
+  installation:
+  - version, edition, OS / platform, CDB / PDB, character set
+  - patch state from `sys.opatch_xml_inv` (DBMS_QOPATCH), cross-checked with `dba_registry_sqlpatch`;
+    **on Windows that query can take about 9 minutes** (preprocessor pipe, measured 2026-12-15) –
+    ask first or run it with a time limit, fall back to `dba_registry_sqlpatch`
+  - archivelog mode, FRA usage, restore points; the last 10 backups (`v$rman_backup_job_details`)
+  - init.ora parameters that are not default (`v$parameter where isdefault = 'FALSE'`)
+  - audit mode (unified / mixed / traditional), active audit policies
+  - health: invalid objects, `dba_registry` component state, tablespace usage, alert log errors if
+    readable
+  - APEX version and state (`dba_registry`, `apex_release`), ORDS schema / version
+    (`ords_metadata`), the IG / orphan checks of `tools/sql`
+  Connection: the scanner offers a selection at the start, read from the ORDS pool configuration
+  (`databases/*/pool.xml`), the Forms configuration (`tnsnames.ora` of the FMW `TNS_ADMIN`,
+  `default.env` / `formsweb.cfg`) and the Reports connections; the customer enters at least the
+  `SYSTEM` password at the prompt (never on the command line, never stored). Design first (what needs
+  `SYSTEM`, what needs `SYSDBA`, what a read-only account with `SELECT_CATALOG_ROLE` can do), then
+  implement.
+
 - [ ] **Collectors: jars in `DOMAIN_HOME/lib` + EM logging failure** (customer case 2026-12-04: a foreign
   `log4j-1.2.17.jar` in `DOMAIN_HOME/lib` – on the class path of **every** server – broke FMW Control:
   `/em` answers "Service is not fully initialized yet", AdminServer log "Exception while initialilizing logging
