@@ -105,7 +105,7 @@ Run in this order — each step must complete before the next:
 | 6 | [`06-db_rcu_profile.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/06-db_rcu_profile.sh) | oracle | DB profile `RCU_USER` for the RCU schemas (no password expiry, no lock); `--assign` for existing schemas |
 | 7 | [`07-db_sql_scripts.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/07-db_sql_scripts.sh) | oracle | DBA SQL scripts (OraDBASQLScripts: `login.sql` + analysis scripts) as git clone in `~/sql` – clone / `pull --ff-only`, offline `--archive`; `SQLPATH` via the shell switcher `setdb` |
 | 8 | [`08-db_auto_start.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/08-db_auto_start.sh) | oracle | /etc/oratab + oracle-db.service systemd unit |
-| 9 | [`09-db_patch_rcu.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/09-db_patch_rcu.sh) | oracle | **Patch a running DB out-of-place:** new home with `01- --target-home <dir> --fresh-patches`, then move the instance (spfile, orapw, network, oratab, env), datapatch, utlrp, domain stop / start; `--rollback` |
+| 9 | [`09-db_patch_rcu.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/09-db_patch_rcu.sh) | oracle | **Patch a running DB:** a release update (January, April, July, October) out-of-place – new home with `01- --target-home <dir> --fresh-patches`, then move the instance (spfile, orapw, network, oratab, env), datapatch, utlrp, domain stop / start; `--rollback`. In the CSPU months the Monthly Recommended Patch (MRP) and the DB home JDK in-place with `--mrp` ([docs/09-db_patch_rcu.md](docs/09-db_patch_rcu.md#monthly-mrp-in-place-cspu-months----mrp)) |
 
 After step 8, continue with:
 
@@ -173,6 +173,11 @@ and skips the download. The list holds the DB RU too (19.33 = **39915792**,
 2.2 GB) – online AutoUpgrade `RECOMMENDED` delivers a gold image instead. The
 19.3 base ZIP comes from eDelivery as before.
 
+Patch level of the list (state 2026-12-15, CSPU November 2026): RU and OJVM
+19.33, Data Pump bundle 19.33, DB home JDK bundle 19.0.0.0.261117 (JDK 8u513),
+MRP 19.33.0.0.261117 (in-place with `09- --mrp`). The CSPU December 2026
+(published 2026-12-15) is not in the list yet.
+
 ---
 
 ## Same Host vs. Separate DB Server
@@ -195,17 +200,18 @@ and skips the download. The list holds the DB RU too (19.33 = **39915792**,
 | Doc | Content |
 |---|---|
 | [docs/00-concept.md](docs/00-concept.md) | Architecture decisions, FMW/DB separation |
+| [docs/00a-db_env_interview.md](docs/00a-db_env_interview.md) | `environment_db.conf` interview: questions, defaults, dry-run, reset, consistency check (`--check`) |
 | [docs/00-db_os_baseline.md](docs/00-db_os_baseline.md) | OS parameters, packages, shmmax conflict |
 | [docs/00b-db_cvu_check.md](docs/00b-db_cvu_check.md) | Standalone CVU: download (04- `--mos`), checks, fixups, expected findings |
 | [docs/01-db_install_software.md](docs/01-db_install_software.md) | Install + patch (gold image, base + opatch RU; -applyRU research only) |
-| [docs/07-db_sql_scripts.md](docs/07-db_sql_scripts.md) | DBA SQL scripts in `~/sql`: git clone / pull, offline archive, egress github.com |
 | [docs/02-db_setup_listener.md](docs/02-db_setup_listener.md) | listener.ora, sqlnet.ora, systemd unit |
 | [docs/03-db_create_database.md](docs/03-db_create_database.md) | DBCA silent, sizing, CDB/PDB |
 | [docs/04-db_audit_setup.md](docs/04-db_audit_setup.md) | Unified Auditing setup (`uniaud_on` relink `--relink`, common policies, retention jobs) |
 | [docs/05-db_fmw_tablespace.md](docs/05-db_fmw_tablespace.md) | FMW_DATA tablespace (one for all RCU schemas) |
 | [docs/06-db_rcu_profile.md](docs/06-db_rcu_profile.md) | DB profile for the RCU schemas (password expiry / lock) |
+| [docs/07-db_sql_scripts.md](docs/07-db_sql_scripts.md) | DBA SQL scripts in `~/sql`: git clone / pull, offline archive, egress github.com |
 | [docs/08-db_auto_start.md](docs/08-db_auto_start.md) | /etc/oratab + oracle-db.service auto-start |
-| [docs/09-db_patch_rcu.md](docs/09-db_patch_rcu.md) | Out-of-place patching of the running RCU DB (new home + move + datapatch, rollback) |
+| [docs/09-db_patch_rcu.md](docs/09-db_patch_rcu.md) | Patching the running RCU DB: RU out-of-place (new home + move + datapatch, rollback), MRP in-place (`--mrp`) |
 
 ---
 
