@@ -659,32 +659,26 @@ only ORDS ≥ APEX must hold.
 
 ## 9. Open items
 
-- **Done 2026-10-23:** interview block 4b, `environment.conf`, download in
-  `04-`, scripts `01-` … `06-`, `03-` creates `APEX_WEB_DIR`, Nginx include
-  directory, live installation APEX 26.2 + ORDS 26.3 on the test host.
-- ~~First real run of `03-patch-apex.sh` and of the upgrade path of
-  `06-patch-ords.sh`~~ – done 2026-11-18 (APEX 26.2.1, ORDS 26.3.1) and
-  2026-12-08 (ORDS 26.3.2). Open: `06- --rollback` and the failed
-  `install --db-only` branch.
-- **Checks of 2026-12-09** (review of the scripts against the architecture
-  pages): `ords_java_check`, `ords_feature_check` (04- / 06-), loopback after
-  the upgrade (06-), pair and constraint checks (02-), APEXlang / images /
-  sign-in page (03-), `APEX_LISTENER` and old schemas (01-) – the two lib
-  checks ran against ORDS 26.3.2; dry runs of `01-` … `06-` on the test host
-  to do, the `--apply` paths with the next APEX / ORDS patch. Open: SQL to find the orphaned IG rows before an upgrade (customer
-  blueprint, open point), `SESSIONS_PER_USER` of the profile vs.
+Done (details in [CHANGELOG.md](../CHANGELOG.md) and `git log`): first installation
+2026-10-23, patch runs 2026-11-18 / 2026-12-08, `startStop.sh` with ORDS,
+`backup_config.sh` category `ords`, `X-Forwarded-For $remote_addr` in the
+Nginx template. Still open:
+
+- [ ] `06-patch-ords.sh`: `--rollback` and the branch of a failed
+  `install --db-only` never ran.
+- [ ] **Checks of 2026-12-09** (review of the scripts against the architecture
+  pages; dry runs of `01-` … `06-` on the test host 2026-12-09 without WARN /
+  FAIL): the new `--apply` paths run with the next APEX / ORDS patch; SQL that
+  finds orphaned Interactive Grid report rows before an upgrade (ORA-02298,
+  section 6) as a pre-check in `02-`; `SESSIONS_PER_USER` of the profile vs.
   `APEX_PUBLIC_ROUTER`.
-- Test `ORDS_1_INTERNAL_PATHS=true` with APEX Builder and an application
-  (TODO).
-- ~~Nginx template: `X-Forwarded-For $remote_addr` also for `/forms` /
-  `/reports`~~ – done 2026-10-26 in [`09-Install/nginx-wls.conf.template`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/nginx-wls.conf.template)
-  together with stripping the client-supplied WebLogic headers (live-tested).
-- [`clone_check.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/02-Checks/clone_check.sh) / [`cve_inventory.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/cve_inventory.sh) know ORDS and APEX (versions of APEX /
-  ORDS / SQLcl / Instant Client) – [`backup_config.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/backup_config.sh) done 2026-10-29
-  (category `ords`, config dir with wallet).
-- ~~[`01-Run/startStop.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/01-Run/startStop.sh): show / start / stop `ords@ords_N`~~ – done
-  2026-10-24 (`start-all` / `stop-all` incl. ORDS); open: `fmw_ctl.sh` of the
-  autostart does not know ORDS (own systemd unit, started at boot anyway).
+- [ ] Test `ORDS_1_INTERNAL_PATHS=true` with APEX Builder and an application
+  (steps in the root TODO).
+- [ ] [`clone_check.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/02-Checks/clone_check.sh) and [`cve_inventory.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/cve_inventory.sh) do not know
+  ORDS and APEX yet (host-specific ORDS settings; versions of APEX / ORDS /
+  SQLcl / Instant Client).
+- [ ] The `fmw_ctl.sh` of the autostart does not know ORDS (own systemd unit,
+  started at boot anyway; `startStop.sh start-all` / `stop-all` include it).
 - [ ] **`07-check-ords-apex-security.sh`** (read-only check, later
   `--apply` for the safe fixes) – security of what the **applications**
   bring into the APEX / ORDS instance, run after every app installation and
