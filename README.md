@@ -41,7 +41,7 @@ Independent community project – not affiliated with Oracle. See
 
 > **Work in Progress** – This library is under active development.
 
-**`[███████████████████░]` ~97 % complete** (state 2026-12-07) – phases 1–7
+**`[███████████████████░]` ~97 % complete** (state 2026-12-15) – phases 1–7
 are implemented and the whole install chain is live-tested end-to-end incl.
 the smoke test; phase 9 got its runtime monitor
 ([11-wlsmon](11-wlsmon/README.md), one host live on the test host
@@ -149,8 +149,10 @@ Documentation:
 ## Security & Patch Status
 
 Oracle ships security fixes every month – check the current cycle before
-every installation and every patch run. Current cycle (CSPU November 2026,
-state 2026-11-18, release `v1.0.202611`), patch lists and what matters in it:
+every installation and every patch run. Current cycle in the library (CSPU
+November 2026, state 2026-11-18, release `v1.0.202611`; the CSPU December
+2026 came out on 2026-12-15, its analysis is open), patch lists and what
+matters in it:
 [security_overview.md §2](80-FMW-Architecture/security_overview.md#2-current-patch-cycle) –
 the security entry page, also with the hardening by layer, the check
 scripts and the residual risks.
@@ -171,8 +173,10 @@ scripts and the residual risks.
 > and the ORDS / APEX CSPU cookbook (2026-11-30), the `libzrc` rebuild +
 > Forms relink of a broken OL 9 home (2026-12-01), the collectors and the patch
 > analysis on three Windows Server hosts with Forms & Reports 12.2.1.19
-> (2026-12-03 / 2026-12-06; the collector additions of 2026-12-07 have run on
-> Linux only) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
+> (2026-12-03 / 2026-12-06), Nginx 1.30.9 behind a link with its own log
+> directory and the log rotation task on Windows Server 2022 (2026-12-14) and
+> the update round of the Forms client bundle on a Windows client
+> (2026-12-15) – [Folder Roles](docs/forms_reports_installation_steps.md#folder-roles), background in
 > [`80-FMW-Architecture/`](80-FMW-Architecture/README.md). Details of every
 > fix: `git log`; what is still open: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 > Use with caution and verify output before applying any changes (`--apply`).
@@ -221,7 +225,7 @@ environment (analyse + fix): the order of the first scripts –
 | [`14-ReportsBuilder/`](14-ReportsBuilder/README.md)  | Oracle Reports Builder 14.1.2 on a central Windows Server (builder-only domain, RDP) and the report deployment with GitLab: rdf → xml, one report per check-in, PowerShell scripts + menu, push → DEV, `prod-*` tag → production, SSH forced-command queue; live at a customer since 2026-11-13 |
 | [`60-RCU-DB-19c/`](60-RCU-DB-19c/README.md)     | Oracle 19c minimal RCU database: config interview → OS baseline → CVU pre-check → install already patched (gold image, or 19.3 image + opatch RU) → listener → create DB (RCU requirements checked) → Unified Audit → RCU profile → autostart; RU patch out-of-place, monthly MRP in-place (`09-db_patch_rcu.sh --mrp`) |
 | [`70-Customer-Projects/`](70-Customer-Projects/README.md) | Customer-specific manual walkthroughs (German Kochbuch `.txt` files, anonymised English knowledge base: localhost hardening, domain clone), patch analyses (12.2.1.19 customer; 14.1.2 manual guide per patch cycle) and standalone tools (`tools/bash/`: collector, configuration export, ORDS / APEX collector, MOS download, clone check, Java check, Reports multicast scan, `libzrc` fix, cookbook variables, disk space; `tools/powershell/`: the same collectors, export, Java check, multicast scan, cookbook variables, MOS download for Windows hosts), independent of the scripts above |
-| [`80-FMW-Architecture/`](80-FMW-Architecture/README.md) | Background: how Forms/Reports/WebLogic work internally – start with [`weblogic_middleware_architecture.md`](80-FMW-Architecture/weblogic_middleware_architecture.md) (homes, AdminServer / Node Manager / system components, consoles, log locations), RCU / OPSS: [`rcu_middleware_architecture.md`](80-FMW-Architecture/rcu_middleware_architecture.md), Reports: [`reports_engine_architecture.md`](80-FMW-Architecture/reports_engine_architecture.md), certificates / trust stores: [`certificates_trust_stores.md`](80-FMW-Architecture/certificates_trust_stores.md), Forms: [`forms_runtime_architecture.md`](80-FMW-Architecture/forms_runtime_architecture.md) – findings, not procedures; index [`80-FMW-Architecture/README.md`](80-FMW-Architecture/README.md) |
+| [`80-FMW-Architecture/`](80-FMW-Architecture/README.md) | Background: how Forms/Reports/WebLogic work internally – start with [`weblogic_middleware_architecture.md`](80-FMW-Architecture/weblogic_middleware_architecture.md) (homes, AdminServer / Node Manager / system components, consoles, log locations), RCU / OPSS: [`rcu_middleware_architecture.md`](80-FMW-Architecture/rcu_middleware_architecture.md), Reports: [`reports_engine_architecture.md`](80-FMW-Architecture/reports_engine_architecture.md), certificates / trust stores: [`certificates_trust_stores.md`](80-FMW-Architecture/certificates_trust_stores.md), Forms: [`forms_runtime_architecture.md`](80-FMW-Architecture/forms_runtime_architecture.md), client / FSAL: [`forms_fsal.md`](80-FMW-Architecture/forms_fsal.md) – findings, not procedures; index [`80-FMW-Architecture/README.md`](80-FMW-Architecture/README.md) |
 
 ## Common Flags
 
@@ -544,6 +548,8 @@ IHateWeblogic/
 │   ├── weblogic_outbound_connections.md – what the domain sends outside, external-DTD trap
 │   ├── forms_runtime_architecture.md – Forms servlet / listener / frmweb per session, runtime
 │   │                                      pooling, timeout chain, memory, logs, protocol history
+│   ├── forms_fsal.md                – Forms Standalone Launcher 12c vs. 14c: frmsal.jar, client Java,
+│   │                                      four TLS trust variants, proxy, cache, errors
 │   ├── reports_server_discovery_multicast.md – Reports discovery via UDP multicast,
 │   │                                      REP-50600 / REP-56040, prerequisites, diagnosis
 │   ├── reports_server_image_handling.md – images in reports, REPORTS_PATH, <folderAccess>
@@ -568,10 +574,10 @@ IHateWeblogic/
 │   ├── em_principal_search_libovd.md – EM "Add Principal" empty, libOVD lock
 │   ├── apex_architecture.md         – APEX: request path, 26.2 accounts, f?p= -> SYS wrapper, removal, export
 │   ├── ords_architecture.md         – ORDS: Jetty, APEXlang compiler, config levels, proxy right, features + risks
+│   │                                      (CONNECT THROUGH), REST / OAuth2, APEX session in REST, history
 │   ├── ords_rest_interface.md       – REST modules after APEX 26.2 (REST Workshop gone), SQL Developer Web, ORDS_METADATA views, export
 │   ├── nginx_architecture.md        – Nginx in front of WebLogic: role, Linux package vs Windows zip, patching, advisories of nginx.org
 │   ├── nginx_windows.md             – Nginx on Windows: layout with a link, service with NSSM, log rotation
-│   │                                      (CONNECT THROUGH), REST / OAuth2, APEX session in REST, history
 │   ├── clone_golden_image.md        – loopback-only installation, hardening checklist, what holds the
 │   │                                      host name, RCU local vs. external (way 3 reassociate),
 │   │                                      golden-image recipe in four phases

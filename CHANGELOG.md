@@ -10,6 +10,8 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 
 ## 2026-12-15
 
+- **TODO: database scanner `dbqa`** noted as a later idea (report on version, patch state, backups,
+  parameters, audit, APEX / ORDS of the database behind a Forms installation).
 - **New page: the Forms Standalone Launcher (FSAL), 12c and 14c side by side.** Version table, why
   `frmsal.jar` belongs to its server, the four ways FSAL trusts a TLS certificate (`-autoImportCert`
   only for tests, `Windows-ROOT` not documented by Oracle and not tested), proxy, cache, error messages.
@@ -17,8 +19,9 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
   [forms_fsal.md](80-FMW-Architecture/forms_fsal.md)
 - **Forms client bundle: Java options for the FSAL start** (`FORMS_CLIENT_JAVA_OPTIONS`, manifest
   `start.javaOptions`, `FormsWeb-Setup.ps1` 1.0.3) – clients behind a proxy need
-  `-Djava.net.useSystemProxies=true`; until now only the download used the proxy. Read-only run of
-  `40-` on the test host checked, Windows client test open.
+  `-Djava.net.useSystemProxies=true`; until now only the download used the proxy. On the test host
+  `40- --apply` served setup 1.0.3 with the 27 MB runtime; a Windows client updated itself (script and
+  runtime) and Forms ran – the update round of the bundle is confirmed. Proxy start not tested yet.
   [40-forms_client_distribution.md](09-Install/docs/40-forms_client_distribution.md#30-parameters-environmentconf-asked-by-01-setup-interviewsh)
 - **`14-oracle_setup_forms.sh` sets `fsalJavaVersion`** in the FSAL start section when
   `FORMS_FSAL_JAVA_VERSION` is set. Oracle's 14.1.2 template still says `1.8+`, so the server enforced

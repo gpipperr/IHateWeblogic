@@ -1,6 +1,6 @@
 # IHateWeblogic – Open Items / TODO
 
-Only what is still open (state 2026-12-09). Everything finished is described
+Only what is still open (state 2026-12-15). Everything finished is described
 in the folder READMEs, in [CHANGELOG.md](CHANGELOG.md) and in `git log`; the
 review of 2026-10-19/20 is summarised in each README ("Review 2026-10-19").
 Overview and status: [docs/project_status.md](docs/project_status.md#project-status).
@@ -73,7 +73,8 @@ ORDS 26.3.1) and the library switched (release `v1.0.202611`) – details,
 runtimes, open points:
 [`70-Customer-Projects/FormsReports14_patch_cspu_2026-11/`](70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md)
 (CPU October 2026: [frozen folder](70-Customer-Projects/FormsReports14_patch_cpu_2026-10/README.md)).
-Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare`.
+Next cycle: CSPU December 2026 (published 2026-12-15 US time, advisory data from 2026-12-16) –
+`patch_cycle_analysis.sh prepare`; include the Apache httpd 2.4.72 CVEs for OHS (heise 2026-12-14).
 
 - [ ] **Forms & Reports 12.2.1.19 CSPU Nov 2026 – blueprint, open after 2026-12-09**
   ([FormsReports12_patch_cspu_2026-11/](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md),
@@ -81,7 +82,8 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
   - Windows steps marked `PRUEFEN:` have run on no host yet: ORDS standalone as an NSSM service
     on Oracle JDK 21 (step 03, incl. moving ORDS out of Tomcat and nginx `/ords/` ->
     `127.0.0.1:8081`), Tomcat on Temurin 21 (step 04: Procrun `//US// --Jvm=`, `cacerts`
-    comparison, appendices B / C), nginx log rotation task (step 02), robocopy clean-up of
+    comparison, appendices B / C), nginx log rotation under a service account (step 02, 9.4b –
+    the SYSTEM variant ran 2026-12-14), robocopy clean-up of
     `stage\` and the ORA-02298 SQL pattern; take `Erwartet:` from the first real run;
   - ORDS standalone on Windows: Oracle documents no Windows service (ORDS 26.3 guide) – does
     Oracle Support accept NSSM, does NSSM stop the JVM cleanly, does `collect_ords_apex.ps1`
@@ -130,17 +132,13 @@ Next cycle: CSPU December 2026 (2026-12-15) – `patch_cycle_analysis.sh prepare
 
 - [ ] **Forms client distribution via URL** – rest of the Windows test plan
   ([concept 40 §8 / §12](09-Install/docs/40-forms_client_distribution.md))
-  – install + FSAL start work since 2026-10-23. Open: update and self-update
-  round (next cycle or `40- --force`), offline start, `-Rollback`, JACOB /
-  Excel, `AllSigned` + Authenticode signature of the script.
-  - [ ] smaller runtime of 2026-11-24 (`formsWeb-jre-*.zip`, 28 MB instead of
-    45.6 MB: locales `de,en`, modules uncompressed, no `lib/*.lib`) on a
-    Windows client: update round from the old `jre-*.zip`, FSAL start, German
-    date / number formats; tested isolated on Linux only
-    ([java_jlink_forms_env.md §3.1](80-FMW-Architecture/java_jlink_forms_env.md#31-size-of-the-download--what-still-helps)).
-    Customer: `40-oracle_forms_client_bundle.sh --apply` rebuilds by itself
-    (build options in the fingerprint); `FORMS_CLIENT_JLINK_LOCALES` if users
-    run other Windows locales
+  – install + FSAL start since 2026-10-23, update and self-update round since
+  2026-12-15 (setup 1.0.2 → 1.0.3, old `jre-*.zip` → the 27 MB runtime, Forms
+  runs). Open: offline start, `-Rollback`, JACOB / Excel, `AllSigned` +
+  Authenticode signature of the script, German date / number formats with the
+  `de,en` runtime
+  ([java_jlink_forms_env.md §3.1](80-FMW-Architecture/java_jlink_forms_env.md#31-size-of-the-download--what-still-helps));
+  FSAL tests 12 / 13 see "FSAL client" under Scripts.
   - [ ] customer with own client jars (2026-11-24): two look-and-feel /
     table beans use `sun.misc.BASE64*` (removed since Java 9) – ask whether
     those features work under FSAL, rebuild with `java.util.Base64` or newer
