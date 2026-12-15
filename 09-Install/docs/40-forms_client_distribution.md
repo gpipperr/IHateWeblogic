@@ -12,7 +12,10 @@ Nginx `/formsWeb/`, bundle [`40-oracle_forms_client_bundle.sh`](https://github.c
 `09-Install/client_templates/`) **and first Windows client run OK** –
 installation from the URL and the FSAL start of the test form work
 ([`FormsWeb-Setup.ps1`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/client_templates/FormsWeb-Setup.ps1) 1.0.2, Windows client JDK platform `233P` = Windows x64).
-Open (§8 / §12): update and self-update round, offline start, `-Rollback`,
+Update round **confirmed (live) 2026-12-15**: the server bundle went from
+setup 1.0.2 / Java runtime of 2026-11-18 to setup 1.0.3 / the 27 MB runtime,
+the Windows client updated itself at the next start and Forms ran.
+Open (§8 / §12): offline start, `-Rollback`, proxy, 14c self-update of `frmsal.jar`,
 JACOB / Excel, `AllSigned` + Authenticode signature of the setup script. This
 document is the master for the scripts (doc-as-master: doc first, then
 script).
@@ -581,8 +584,8 @@ Notes:
 |---|---|---|
 | 1 | Bootstrap on a clean user profile (default policy, no admin) | runtime, jars, shortcut in place; form starts |
 | 2 | Second start without server change | one manifest request (~1.5 KB), no other download |
-| 3 | New bundle on the server (Java + `frmsal.jar`) | client updates at the next start, previous version kept |
-| 4 | Self-update of the script | new version runs after one restart, no loop |
+| 3 | New bundle on the server (Java + `frmsal.jar`) | client updates at the next start, previous version kept – **done 2026-12-15** for a new Java runtime (`frmsal.jar` unchanged) |
+| 4 | Self-update of the script | new version runs after one restart, no loop – **done 2026-12-15** (1.0.2 → 1.0.3) |
 | 5 | Server unreachable | start with the installed version, log entry |
 | 6 | `-Rollback`, `-Uninstall` | previous version / clean removal |
 | 7 | GPO `AllSigned`; AppLocker default rules | signed script runs; Java blocked until the publisher rule exists |
@@ -690,7 +693,7 @@ Not yet included: see §12.
 
 | # | Point | Next step |
 |---|---|---|
-| 1 | **Windows client test** – install + FSAL start **done 2026-10-23**; open: update / self-update round (next cycle or `40- --force`), offline start, `-Rollback` | rest of test plan §8 |
+| 1 | **Windows client test** – install + FSAL start **done 2026-10-23**; update / self-update round **done 2026-12-15** (tests 3, 4); open: offline start, `-Rollback`, tests 12, 13 | rest of test plan §8 |
 | 2 | Cross-built runtime on Windows | **done 2026-10-23** (`javaw.exe` start, TLS with the bundled `cacerts`) |
 | 3 | Module list sufficient for WebUtil / JACOB / German locale | test 9 + a form with dates / numbers |
 | 4 | Authenticode signature of [`FormsWeb-Setup.ps1`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/client_templates/FormsWeb-Setup.ps1) | `osslsigncode` with the `FORMS_SIGN_*` keystore in `40-` (only needed under `AllSigned`) |
