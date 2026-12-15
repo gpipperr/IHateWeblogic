@@ -13,7 +13,8 @@ mode** behind the Nginx of this library – scripts `01-` … `06-` (section 5),
 the manual procedure stays as the reference (section 5a).
 
 **Status:** live on the test host since 2026-10-23 (APEX 26.2 + ORDS 26.3,
-workspace + application tested through Nginx). Sources: the author's wiki
+workspace + application tested through Nginx); patched 2026-11-18 (APEX
+26.2.1, ORDS 26.3.1) and 2026-12-08 (ORDS 26.3.2). Sources: the author's wiki
 guide (APEX / ORDS 26.1 standalone + Nginx on OL9) and a real customer
 upgrade (ORDS 23 → 26.3, APEX 23 → 26.2, Tomcat removed, October 2026 –
 anonymised).
@@ -63,7 +64,7 @@ A modern Forms environment is Forms **and** APEX on the same database
    (`ords_2`), its own URL (`/ords_2`) and may run another ORDS / APEX
    version.
 3. **Software versioned, homes linked:** the ORDS zip is unpacked per version
-   (`ords-26.3.0`), each home links to the version it runs (`ords_1/ords`).
+   (`ords-26.3.2.329.1616`), each home links to the version it runs (`ords_1/ords`).
    Upgrade = new directory + new link, rollback = old link.
 4. **The ORDS config directory holds nothing but the config.** ORDS reads
    every file under it, whatever the extension – no backups, no notes, no
@@ -93,9 +94,9 @@ A modern Forms environment is Forms **and** APEX on the same database
 
 ```
 $ORACLE_BASE/product/ords/
-  ords-26.3.0/                 unpacked ORDS zip, one directory per version
+  ords-26.3.2.329.1616/        unpacked ORDS zip, one directory per version
   ords_1/
-    ords -> ../ords-26.3.0     software link of this ORDS
+    ords -> ../ords-26.3.2.329.1616   software link of this ORDS
     config/                    ORDS config of ords_1 (databases/, global/) - nothing else
   ords_2/
     ords -> ../ords-<ver>
@@ -124,7 +125,7 @@ Manager (5556). In the steps below `N` = 1 or 2, shown for `ords_1`.
 | Item | Value |
 |---|---|
 | APEX | 26.2 (released 2026-10-06), `apex_26.2.zip` + language packs inside |
-| ORDS | **26.3 or later** – APEX 26.2 installation guide: "Oracle APEX requires Oracle REST Data Services (ORDS) 26.3.0 or later" (SQLcl as well 26.3.0+); the APEXlang compiler of APEX lives in ORDS, so ORDS, APEX and SQLcl are patched as one set ([ords_architecture.md §1a](../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)) |
+| ORDS | **26.3 or later** – APEX 26.2 installation guide: "Oracle APEX requires Oracle REST Data Services (ORDS) 26.3.0 or later" (SQLcl as well 26.3.0+); the APEXlang compiler of APEX lives in ORDS, so ORDS, APEX and SQLcl are patched as one set ([ords_architecture.md §1a](../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)). Security minimum since the CSPU November 2026 (CPU431): ORDS 26.3.1, APEX 26.2.1 (patch set bundle 40040466); test host 2026-12-08: ORDS 26.3.2 |
 | Java | Oracle JDK 21 at `JDK_HOME` (rule 7) |
 | Database | 19c or 26ai, PDB; APEX 26.2 is supported on both |
 | DB sizing | `processes` ≥ Σ `jdbc.MaxLimit` of all ORDS on this DB + 50–100, `sessions` ≈ processes × 1.1 (else `ORA-00020`) |
@@ -140,7 +141,7 @@ stored per version; with `--mos` also the APEX patch set bundle
 ```
 $PATCH_STORAGE/apex/26.2/apex_26.2.zip                       (SHA-256 = download page, checked 2026-10-23)
 $PATCH_STORAGE/apex/26.2/patch/<APEX_PATCH_NR>/p<nr>_262_Generic.zip
-$PATCH_STORAGE/ords/26.3.1.303.1615/ords-26.3.1.303.1615.zip
+$PATCH_STORAGE/ords/26.3.2.329.1616/ords-26.3.2.329.1616.zip
 ```
 
 **Values – `environment.conf`** (interview block 4b,
@@ -206,13 +207,14 @@ chmod 755 /srv/apex
 
 ```bash
 # ZIPs from 04-oracle_pre_download.sh (checksum checked there)
-OZ=$PATCH_STORAGE/ords/26.3.1.303.1615/ords-26.3.1.303.1615.zip
+OV=26.3.2.329.1616                                  # version = directory name under $PATCH_STORAGE/ords
+OZ=$PATCH_STORAGE/ords/$OV/ords-$OV.zip
 AZ=$PATCH_STORAGE/apex/26.2/apex_26.2.zip
 
-mkdir $ORACLE_BASE/product/ords/ords-26.3.0
-unzip -q $OZ -d $ORACLE_BASE/product/ords/ords-26.3.0
+mkdir $ORACLE_BASE/product/ords/ords-$OV
+unzip -q $OZ -d $ORACLE_BASE/product/ords/ords-$OV
 mkdir -p $ORACLE_BASE/product/ords/ords_1/config
-ln -sfn ../ords-26.3.0 $ORACLE_BASE/product/ords/ords_1/ords
+ln -sfn ../ords-$OV $ORACLE_BASE/product/ords/ords_1/ords
 $ORACLE_BASE/product/ords/ords_1/ords/bin/ords --config $ORACLE_BASE/product/ords/ords_1/config --version
 
 mkdir $ORACLE_BASE/product/apex/APEX_26.2
@@ -477,9 +479,34 @@ curl -sk -o /dev/null -w '%{http_code}\n' https://<FQDN>/ords/apex
 
 ## 6. Upgrade (ORDS and APEX) – and the second version
 
-Checks in the database before and after (read-only, also for customer databases):
-[tools/sql](../70-Customer-Projects/tools/sql/README.md) – state, space for the
-second APEX schema, network ACL and mail of the new schema.
+**Manual check before and after – the SQL scripts of the customer tools**
+([tools/sql](../70-Customer-Projects/tools/sql/README.md), read-only, also for
+customer databases; on a library host in `70-Customer-Projects/tools/sql/`, on
+a customer host in the `sql/` folder of the tools ZIP). As SYS in the PDB that
+holds APEX; the argument is the spool file:
+
+```bash
+cd <tools>/sql
+sqlplus "sys@<PDB_ALIAS_1> as sysdba"
+```
+
+```sql
+-- before every patch / upgrade (also before 03- / 06-):
+@apex_db_status.sql /tmp/apex_before.txt        -- releases, languages, tablespaces, invalid objects, accounts
+@apex_space_check.sql /tmp/apex_space.txt       -- only before a release upgrade (apexins.sql): room for the second schema
+-- after it:
+@apex_db_status.sql /tmp/apex_after.txt         -- then: diff /tmp/apex_before.txt /tmp/apex_after.txt
+@apex_acl_mail_check.sql /tmp/apex_acl.txt      -- after a release upgrade: network ACL / wallet of the new schema
+exit
+```
+
+The scripts find the APEX schema in use themselves (`dba_registry`). Expected
+differences after a patch: APEX version, patch number, ORDS version; more
+invalid objects in an application schema → `exec
+sys.utl_recomp.recomp_serial('<SCHEMA>')`. Manual cookbook for a customer
+installation (ORDS update + APEX patch from the application server, German /
+English, uses the same scripts):
+[OrdsApex_Patch_cspu_202611](../70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md).
 
 The ORDS part is scripted:
 [`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh).
@@ -542,19 +569,21 @@ The same by hand, from the customer upgrade, generic:
    - ORDS first: ORDS ≥ APEX and the APEXlang compiler of ORDS ≥ APEX ([ords_architecture.md §1a](../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x));
    - unpack into `APEX_<new>`;
    - stop ORDS (downtime);
+   - room for the second APEX schema: `apex_space_check.sql` (above);
    - `@apexins.sql` with the parameters of the check query (tablespaces, temp, image prefix);
    - **pitfall ORA-02298** (customer run 2026-12, APEX 24.2 -> 26.2.2): orphaned saved Interactive Grid reports stop the re-enable of the IG constraints; `apexins` still ends with the registry `VALID`, the constraints and triggers of the IG tables stay disabled and objects invalid. Find the step (`grep -n 'not ok'` in the spool / `install*.log`), back up and delete the orphaned rows, enable the constraints, `utl_recomp.recomp_serial`. `02-` warns about disabled constraints before and after the run. Procedure: [customer blueprint, Windows step 03](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md);
    - after an upgrade from a release before 26.2: lock `APEX_LISTENER`;
    - language packs again;
-   - recompile: `apexins.sql` can leave objects of **application schemas** invalid (customer run 2026-12-14: 32 instead of 0). Compare `dba_objects` per owner with the state before, `exec sys.utl_recomp.recomp_serial('<SCHEMA>')`;
-   - **network ACL and mail:** the rights belong to the schema name. `apexins.sql` copies host and wallet ACLs to the new schema (log section "Upgrading Host ACL", each line ends with `done`). Test as SYS with `apex_instance_admin.validate_email_config`, it sends no mail. Do it before the old schema is dropped ([tools/sql](../70-Customer-Projects/tools/sql/README.md#what-to-look-at));
+   - recompile: `apexins.sql` can leave objects of **application schemas** invalid (customer run 2026-12-14: 32 instead of 0). Compare `dba_objects` per owner with the state before (`apex_db_status.sql` before / after, above), `exec sys.utl_recomp.recomp_serial('<SCHEMA>')`;
+   - **network ACL and mail:** the rights belong to the schema name. `apexins.sql` copies host and wallet ACLs to the new schema (log section "Upgrading Host ACL", each line ends with `done`). Check with `apex_acl_mail_check.sql`, test as SYS with `apex_instance_admin.validate_email_config`, it sends no mail. Do it before the old schema is dropped ([tools/sql](../70-Customer-Projects/tools/sql/README.md#what-to-look-at));
    - read only the newest `install*.log`: an unpacked directory copied from another host brings the log of that host;
    - copy the images to `/srv/apex/APEX_<new>`, `ln -sfn` `/srv/apex/apex_1`;
    - start, check `/i/apex_version.txt`.
 3. **Clean-up only after acceptance:**
    - drop the old `APEX_2x0x00` schema (check `dba_registry` first) with `drop user ... cascade` – **never** `apxremov.sql` of the old release, it also removes objects the new release shares (`FLOWS_FILES`, SYS packages) – [apex_architecture.md §5b](../80-FMW-Architecture/apex_architecture.md#5b-apex-objects-outside-the-apex-schema--removal-and-export--import);
    - remove the old ORDS / APEX directories;
-   - check for invalid objects.
+   - check for invalid objects;
+   - drop the restore point of the window (DBA): a guaranteed restore point holds flashback logs in the FRA until it is full (`select name from v$restore_point;`, `drop restore point <name>;`).
 4. **Rollback before the clean-up:** switch the links back – but only as long as the database part was not upgraded (`apexins.sql` / ORDS repository are one-way – a database backup is needed before).
 
 **The second version on the same host** (one ORDS per database, section 1)
