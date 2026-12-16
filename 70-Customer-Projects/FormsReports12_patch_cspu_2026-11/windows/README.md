@@ -7,6 +7,10 @@ permalink: /70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/
 
 # Forms & Reports 12.2.1.19 on Windows Server: CSPU November 2026
 
+> **Frozen – do not edit.** State of the CSPU November 2026 cycle. Current
+> cycle: [FormsReports12_patch_cspu_2026-12/windows](../../FormsReports12_patch_cspu_2026-12/windows/README.md)
+> (CSPU December 2026: step 05 new; steps 01 to 04 of this folder stay valid).
+
 A Windows server with Forms & Reports 12.2.1.19 is patched in five steps:
 the server JDK first, then the web stack (nginx, ORDS and APEX, Tomcat), and
 the Forms & Reports home last in its own maintenance window. Each step has an

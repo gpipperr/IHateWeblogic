@@ -1,5 +1,5 @@
 ==========================================================================
-  ORDS update + APEX patch - CSPU November 2026
+  ORDS update + APEX patch - CSPU November / December 2026
   ORDS 26.x  -> 26.3.1.303.1615   (ords-latest.zip, state 2026-11-26)
   APEX 26.2  -> 26.2.1 or newer   (Patch Set Bundle 40040466 - Oracle
                                    re-issues it under the SAME number,
@@ -14,7 +14,7 @@
                there, no login on the database server needed).
   Created    : 2026-11-26 (German original); English translation
                2026-12-15. The German cookbook
-               ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt is the master,
+               ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt is the master,
                both describe the same procedure.
   Addendum   : 2026-12-14: ords-latest.zip is 26.3.2 by now
                (26.3.2.329.1616, schema 26.3.2.r3291616). Wherever
@@ -26,6 +26,11 @@
                (STEP 11), new known problem "App Builder does not start,
                ORA-00604 / ORA-00942", optional the SQL checks of the
                customer tools (tools/sql: 1.8, 9.4, STEP 10).
+               2026-12-16: CSPU December 2026 checked - no row for ORDS
+               or APEX. Target stays ORDS 26.3.2 / APEX 26.2.2 (minimum
+               26.3.1 / 26.2.1). Procedure unchanged, so no new cookbook:
+               folder and file are now named ..._202612 / ..._Dec2026
+               (before ..._202611 / ..._Nov2026).
   Scope      : APEX 26.2.x only. APEX 24.2 or older needs the release
                upgrade with apexins.sql first (new schema, languages,
                network ACL): IHateWeblogic/12-APEX-Ords/README.md

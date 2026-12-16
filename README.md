@@ -607,8 +607,9 @@ IHateWeblogic/
     │   ├── README.md                     – Patch analysis Forms & Reports 12.2.1.19, CPU Oct 2026 +
     │   │                                     Java alert (server JDK 8, client JRE), manual
     │   └── Patch_Kochbuch_CPU_Okt2026_de.txt – German patch cookbook for the customer (12 steps)
-    ├── FormsReports12_patch_cspu_2026-11/ – 12.2.1.19 CSPU Nov 2026: linux/ (README + full / cumulative
-    │                                         cookbook), windows/ (5 guides + 5 cookbooks, full run)
+    ├── FormsReports12_patch_cspu_2026-12/ – 12.2.1.19 CSPU Dec 2026 (current 12c blueprint): linux/ (README +
+    │                                         full / cumulative cookbook), windows/ (step 05 full + cumulative)
+    ├── FormsReports12_patch_cspu_2026-11/ – previous cycle, frozen: linux/, windows/ (steps 01-04 still valid)
     ├── FormsReports14_patch_cspu_2026-12/ – one folder per patch cycle (current: CSPU Dec 2026)
     │   ├── README.md                     – analysis, download facts, live runs 2026-12-16
     │   ├── install_14c_patch_set_december_2026_manual_full.md – complete set, any older level
@@ -618,10 +619,10 @@ IHateWeblogic/
     │   ├── README.md                     – 14.1.2 patch set CPU Oct 2026: test-host inventory,
     │   │                                     facts of every patch README
     │   └── install_14c_patch_set_october_2026_manual.md – manual step-by-step guide of that cycle
-    ├── OrdsApex_Patch_cspu_202611/   – ORDS 26.3.1 + APEX 26.2.1 (patch 40040466) from the application
+    ├── OrdsApex_Patch_cspu_202612/   – ORDS 26.3.2 + APEX 26.2.2 (patch 40040466) from the application
     │   │                                   server, standalone ORDS (German cookbook)
     │   ├── README.md
-    │   └── ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt
+    │   └── ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt
     ├── customer-analyse/             – not in this repository: analysis scripts / templates (private
     │                                     repository); customer data and runs stay local (never committed)
     ├── tools/

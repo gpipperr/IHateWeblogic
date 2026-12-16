@@ -48,6 +48,7 @@ Created in stage 1; the switch only sets their status.
 | Document | Rule | CSPU November 2026 |
 |---|---|---|
 | Previous cycle folder | stays **as it is** – only the one-line header "Frozen – do not edit" with a link to the new folder | `70-Customer-Projects/FormsReports14_patch_cpu_2026-10/` |
+| 12c blueprint folder | `70-Customer-Projects/FormsReports12_patch_<cpu\|cspu>_<yyyy>-<mm>/` with `linux/` and `windows/`, built in the switch (§5 E) | `FormsReports12_patch_cspu_2026-12/` (first time in the switch) |
 | New cycle folder | `70-Customer-Projects/FormsReports14_patch_<cpu\|cspu>_<yyyy>-<mm>/` – spelled like the advisory id | `FormsReports14_patch_cspu_2026-11/` |
 | Analysis | `README.md` in the new folder (patch list, README facts 3a, order, open points, runtimes §8) | |
 | Manual guide – full | `install_14c_patch_set_<month>_<yyyy>_manual_full.md` – the whole cumulative set, for a home on **any** older level | `install_14c_patch_set_november_2026_manual_full.md` |
@@ -185,6 +186,23 @@ The patch numbers themselves (`WLS_SPB_PATCH_NR`, `INSTALL_PATCHES*`,
 - Previous folder: unchanged apart from the frozen header (section 2).
 - `70-Customer-Projects/README.md`: index entry of the new folder, previous
   one marked "frozen".
+- **12c blueprint of the cycle** (since CSPU December 2026, in the same
+  commit, so that the release is complete for both versions):
+  `70-Customer-Projects/FormsReports12_patch_<cpu|cspu>_<yyyy>-<mm>/` built
+  from the previous 12c folder in the same layout. Facts: the 12c KA1182
+  notes of the cycle (`readmes/KA1182_<cycle>_12c.md`, the 12c column of the
+  PAD notes). Content: folder `README.md`; `linux/` with `README.md` (only
+  the delta, links to the previous folder for unchanged README facts),
+  `Patch_Kochbuch_<Mon><yyyy>_full_de.txt`,
+  `Patch_Kochbuch_<Mon><yyyy>_kumulativ_auf_<cpu|cspu><mm><yyyy>_de.txt` and
+  `patches_<cpu|cspu>_forms_reports_12c_<mon><yyyy>.csv`; `windows/` with
+  the steps that changed (full + cumulative), unchanged steps only linked
+  to the folder where they last changed. Everything that has not run on a
+  12c host carries `PRUEFEN:` and is **documented** / **assumption** in the
+  README. Previous 12c folder: frozen header.
+- **ORDS / APEX folder** `OrdsApex_Patch_<cpu|cspu>_<yyyymm>/`: a new cycle
+  without an ORDS / APEX change only renames the folder and the cookbook
+  files (`git mv`) and adds a one-line header note – no copy.
 
 ### F – Customer folders and cookbooks
 

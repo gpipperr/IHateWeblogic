@@ -1,0 +1,1486 @@
+================================================================================
+  KOCHBUCH 05 von 05 - Forms & Reports 12.2.1.19 / FMW 12.2.1.4 patchen
+  CSPU Dezember 2026 - KUMULATIV AUF CSPU NOVEMBER 2026
+  (nur die neuen Patches)
+  MICROSOFT WINDOWS Server 2022 / 2025 - Windows PowerShell 5.1
+  (Manuelle Schritt-fuer-Schritt-Anleitung - Vorlage)
+================================================================================
+  Zielgruppe : Administrator eines Windows-Servers mit Oracle Forms &
+               Reports 12.2.1.19, auf dem das Windows-Kochbuch 05 CSPU
+               November 2026 (vollstaendiger Lauf) gelaufen ist. Jeder
+               Befehl wird einzeln kopiert und eingefuegt.
+  Stand      : erste Fassung 2026-12-16, aus den READMEs / KA1182, noch
+               kein Lauf. Zum ersten Mal ein kumulatives Windows-Kochbuch:
+               die Laeufe A (Windows Server 2022, 2026-12-02) und B
+               (Windows Server 2025, 2026-12-08) haben Hosts auf den
+               November-Stand gebracht, die jetzt nur noch den Dezember
+               brauchen.
+               Die "# Erwartet:"-Zeilen der Schritte, die es so schon im
+               November gab (Stoppen, Sichern, Starten), stammen aus den
+               Logs von Lauf B. Vom Dezember-Satz ist auf Windows NOCH
+               NICHTS gelaufen: jeder neue Schritt traegt "PRUEFEN:" -
+               dort ist "Erwartet" eine Erwartung aus README / KA1182 /
+               Namensmuster, keine gesehene Ausgabe. Ausgabe genau
+               ansehen, melden.
+  Gilt fuer  : NUR Homes mit dem vollstaendigen November-Stand. Schritt
+               0.4 prueft das und haelt sonst an. Jeder andere Stand ->
+               05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_
+               Kochbuch_de.txt (liegt daneben).
+  Reihe      : Die Kochbuecher 01 bis 04 (Java, nginx, ORDS / APEX,
+               Tomcat) sind im Dezember unveraendert - es gelten die im
+               Ordner FormsReports12_patch_cspu_2026-11/windows/. Wer sie
+               im November gemacht hat, hat dort nichts zu tun.
+  Umgebung   : Standardpfade dieser Vorlage - in Schritt 0 an den Server
+               anpassen:
+               ORACLE_HOME  E:\oracle\fmw
+               DOMAIN_HOME  E:\oracle\user_projects\domains\fr_domain
+               Inventory    C:\Program Files\Oracle\Inventory
+               Server-JDK   E:\Java\jdk-1.8 (Link) -> E:\Java\jdk1.8.0_513
+               Konto        <DOMAIN>\<fmw-owner> (lokaler Administrator)
+               Domain       AdminServer :7001, WLS_FORMS :9001,
+                            WLS_REPORTS :9002 und Reports-Server
+                            repserver01 (nur Variante FR), Node Manager
+                            localhost:5556, Derby 127.0.0.1:1527
+               Davor        nginx, ORDS standalone (Dienst ords), Tomcat9
+                            nur mit eigenen Anwendungen - alle NICHT im
+                            Oracle Home, laufen weiter
+  Erstellt   : 2026-12-16
+  Grundlage  : - MOS KA1182 (Stand "LATEST for DECEMBER 2026", Historie
+                 2026-12-15), CPU471 (FMW, Patch -> CVE), KA204 (Forms-/
+                 Reports-QPR), Patchseiten und README von 40384992 und
+                 40300672 - gelesen 2026-12-16. Die README von SPB
+                 40360171 und FMW-JDK 40350247 ist NOCH NICHT gelesen
+                 (vor dem Fenster aus dem ZIP lesen).
+               - .../FormsReports12_patch_cspu_2026-12/windows/
+                 05-forms_reports_patch_windows.md (Erklaerung, englisch)
+               - .../windows/patches_cspu_forms_reports_12c_dec2026_
+                 windows.csv (Patchliste, "[delta]" = neu seit November)
+               - .../windows/05-Forms_Reports_Patch_CSPU_Dec2026_full_
+                 Windows_Kochbuch_de.txt (vollstaendiger Lauf - die
+                 Schritte hier sind dort ausfuehrlicher erklaert)
+               - Vorgaenger: FormsReports12_patch_cspu_2026-11/windows/
+                 05-Forms_Reports_Patch_CSPU_Nov2026_full_Windows_
+                 Kochbuch_de.txt; Patch-Fakten der unveraenderten
+                 Patches: FormsReports12_patch_cspu_2026-11/linux/
+                 README.md ("(README 3.2a)" verweist darauf)
+               - IHateWeblogic/70-Customer-Projects/tools/powershell/
+                 fmw_patch_env.ps1 (Variablen), mos_patch_download.ps1
+               - MOS KB694158, KB187736, KB175049, Doc ID 2161861.1,
+                 Doc ID 2874016.1
+  Ausfall    : Forms (und Reports) ca. 1,5-2 Stunden (Schaetzung: SPB
+               im November 21 Minuten, dazu fuenf einzelne Patches,
+               Stop / Start - nicht gemessen).
+  Wichtig    : - PowerShell IMMER "Als Administrator ausfuehren".
+               - VM-Snapshot ist der wichtigste Rueckweg. Ohne
+                 bestaetigten Snapshot NICHT mit Schritt 4 beginnen.
+               - "OPatch succeeded" allein ist KEIN Beweis: nach jedem
+                 Patch mit lspatches pruefen.
+               - Vor dem Fenster KA1182 und KA204 neu pruefen: ist die
+                 Reports-QPR 40357906 inzwischen auf MOS (Stand
+                 2026-12-16: nein)?
+================================================================================
+
+
+GILT FUER
+--------------------------------------------------------------------------------
+  Homes, auf denen das Windows-Kochbuch 05 CSPU November 2026 VOLLSTAENDIG
+  gelaufen ist. Pruefung in 0.4 mit opatch lspatches. Fehlt etwas vom
+  November-Stand -> STOP, das Kochbuch
+  05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_Kochbuch_de.txt nehmen.
+
+  Unveraendert seit November (bleibt im Home, nichts zu tun):
+    Server-JDK 8u513 (Kochbuch 01), OPatch 13.9.4.2.25, WLS PSU 40205342,
+    Coherence CP33, RDA, OSS, JDBC, Samples, Cloning, ADR, FMW Platform
+    (alles im SPB), ADF 40081766 + 34809489, WebCenter Core 40022647, FMW
+    Control 39995014, OAMCLIENT 40059055, OPSS 40154178, LibOVD 39726402,
+    DB Client 19.31 39425385, PERL 39951739, Reports-QPR 38787322,
+    WebGate 39114058.
+  Deshalb faellt gegenueber dem vollstaendigen Lauf weg: OPatch-Upgrade,
+  One-off-Rollbacks (35522383, 35037811, 35702029 - im November schon
+  zurueckgerollt), ADF / WebCenter / FMW Control / OAMCLIENT / OPSS /
+  LibOVD, DB Client, PERL, Reports-QPR, WebGate.
+  Die November-Bundles muessen NICHT vorher zurueckgerollt werden: die
+  neuen Bundles sind kumulativ, OPatch fuehrt den Vorgaenger als Teilmenge
+  ("Sub-set patch ... inactive", Doc ID 2161861.1) - im Prereq pruefen.
+
+
+ZIELSTAND - NUR DIE AENDERUNGEN  (November -> Dezember)
+--------------------------------------------------------------------------------
+  Komponente               November 2026        Dezember 2026       Schritt
+  -----------------------  -------------------  ------------------  -------
+  WLS SPB (SPBAT)          40213323 (.261027)   40360171 (.261125)  4
+    Third-Party BP         39988961             40330187 (.261119)
+    WLS PSU                40205342             40205342 (gleich)
+  OWSM BP                  40047683             40357395 (.261124)  5
+  UMS BP (12.2.1.3)        40132160             40300672 (.261113)  6
+  Forms-QPR 12.2.1.19      38744525 (Ersatz)    40384992            7
+  OHS BP (nur im Home)     40176880             40307479 (.261116)  8
+  JDK im Home              1.8.0_341 (kein      40350247            9
+  (oracle_common\jdk)      Patch)               (12.2.1.4.261130)
+  Reports-QPR              38787322 (Ersatz)    38787322 bleibt -
+                                                40357906 noch nicht
+                                                auf MOS
+
+  Ablauf: 0 Ist-Stand -> 1 laden, entpacken -> 2 Konflikt-Check ->
+  3 stoppen, sichern, Snapshot -> 4 SPB -> 5 OWSM -> 6 UMS -> 7 Forms-QPR
+  -> 8 OHS -> 9 JDK im Home -> 10 starten, pruefen -> 11 nachher ->
+  12 aufraeumen. Rollback am Ende.
+
+  Warum diese Reihenfolge:
+  - SPB zuerst wie im vollstaendigen Lauf: die Bundles der Schritte 5-8
+    setzen den Stand der WLS-Schicht voraus (README 3.2a / 3.3).
+  - OWSM und UMS sind Generic und ohne Post-Install, Forms-QPR danach
+    (wie im vollstaendigen Lauf: Infrastruktur vor Produkt).
+  - OHS nach der Forms-QPR wie im November (Schritt 9 nach 8 dort).
+  - Das JDK im Home ganz zuletzt: OPatch braucht dafuer ein JDK
+    ausserhalb des Homes, und scheitert es, sind alle anderen Patches
+    schon drin (14c-Erfahrung vom 2026-12-16, auf 12c PRUEFEN).
+
+
+VORAUSSETZUNGEN
+--------------------------------------------------------------------------------
+  Ablauf:
+    SCHRITT 0      Variablen, Ist-Stand, November-Stand pruefen - System
+                   laeuft
+    SCHRITT 1-2    vor dem Fenster, System laeuft: Laden, Entpacken,
+                   Konflikt-Check
+    SCHRITT 3-12   im Wartungsfenster: Stoppen, Sichern, Patches 4-9,
+                   Starten, Nachher, Aufraeumen
+
+  Was wo landet:
+
+    C:\tools\fmw_tools\tools\              Kundentools von GitHub
+      fmw_patch_env.ps1                    setzt die Variablen <- 0.2
+      mos_patch_download.ps1               laedt die Patches <- 1.2
+      GetMOSPatchRunner.java,              muessen neben
+      ihw_tools_lib.ps1                    mos_patch_download.ps1 liegen
+      getMOSPatch.jar                      von Hand (github.com/
+                                           MarisElsins/getMOSPatch)
+      collect_fmw_env.ps1                  Sammellauf <- 12.4
+    E:\oracle\patch\cspu_dec2026\          Arbeitsverzeichnis (Basis),
+                                           nur fuer diesen Zyklus
+      patches_cspu_forms_reports_12c_dec2026_windows.csv
+                                           neben diesem Kochbuch <- 1.1
+      patch_env.ps1                        <- 0.2 (Variablen fuer
+                                           weitere Fenster)
+      zip\                                 $env:PATCH_DIR <- 1.2
+        <patchnr>\p<patchnr>_*.zip         ein Verzeichnis je Patch
+                                           (zusammen ca. 2 GB,
+                                           Schaetzung)
+        <patchnr>\.getMOSPatch.cfg         Hilfsdatei des Downloads,
+                                           wird nicht entpackt
+        patches_sha256.txt / .csv          Pruefsummen <- 1.2
+      stage\                               $env:STAGE <- 1.5 (entpackt,
+                                           KURZER Pfad wegen 260
+                                           Zeichen)
+        40357395\ 40300672\ 40384992\      je Patch ein Verzeichnis
+        40307479\ 40350247\
+        logs\                              $env:LOGDIR - alle Ausgaben
+                                           (00_* vorher, 11_* nachher =
+                                           Nachweis, NICHT loeschen)
+      logs_05_forms_reports_patch\         Kopie von stage\logs <- 12.1
+    E:\SPB\                                kurzer Pfad fuer das SPB
+      WLS_SPB_12.2.1.4.261125\             <- 1.5 (Schritt 4, bleibt bis
+                                           zur Abnahme - Rollback; Name
+                                           PRUEFEN)
+    E:\oracle\backup\cspu_dec2026\         $env:BACKUP <- 3.4 (wenn
+                                           moeglich anderes Laufwerk)
+      .globalEnv.properties,               immer (klein) <- 3.4
+      reg_oracle.reg, inventory.zip
+      domain_home.zip                      Domain <- 3.5
+      oracle_home.zip                      Home, nur wenn Platz <- 3.6
+      oracle_common_jdk.zip                JDK im Home <- 9.2
+
+  Quelldateien (nur die neuen; alle in der CSV, Zeilen "[delta]"):
+
+    Patch      Datei                               Inhalt            Opt. Schr.
+    ---------  ----------------------------------  ----------------  ---- ----
+    40360171   p40360171_*_Generic.zip             WLS SPB           -    4
+    40357395   p40357395_*_Generic.zip             OWSM BP           -    5
+    40300672   p40300672_*_Generic.zip             UMS BP (12.2.1.3  -    6
+                                                   ist richtig)
+    40384992   p40384992_*_MSWIN-x86-64.zip        Forms-QPR         -    7
+    40307479   p40307479_*_MSWIN-x86-64.zip        OHS BP            ja   8
+    40350247   p40350247_*_MSWIN-x86-64.zip        FMW-JDK-SPU       ja   9
+    "Opt. ja" = required=optional in der CSV. Geladen wird in 1.2 mit
+    -Only und genau diesen Nummern - die CSV ist die volle Liste fuer
+    den vollstaendigen Lauf.
+    40350247 wird IMMER gebraucht - "optional" nur, weil Plattform und
+    Dateiname noch offen sind (README nicht gelesen). PRUEFEN auf der MOS-
+    Patchseite: Windows x64 oder "Generic"?
+    PRUEFEN: die Dateinamen mit "*" sind nicht gesehen - die CSV sucht
+    mit einem Muster. Die Windows-x64-Datei von 40307479 (OHS) ist noch
+    nicht geprueft.
+    Die Reports-QPR 40357906 steht in KA1182, ist aber auf MOS noch
+    nicht ladbar (2026-12-16) - die CSV fuehrt sie mit required=no.
+
+  ACHTUNG Plattform: Forms-QPR, OHS und das FMW-JDK-SPU gibt es unter
+  derselben Nummer fuer mehrere Plattformen. NUR "*MSWIN-x86-64*.zip".
+  Pruefsummen: patches_sha256.txt (vom Download) gegen den SHA-256-Wert
+  der MOS-Patchseite.
+
+  Platz (auf dem Laufwerk von ORACLE_HOME, Schaetzung, nicht gemessen):
+    zip\ + stage\ + E:\SPB                  ca. 5 GB (das SPB allein
+                                            im November 2-4 GB entpackt)
+    Zuwachs .patch_storage im Home          1-2 GB
+    -> unter 10 GB frei: zuerst Platz schaffen (0.5), sonst NICHT
+       anfangen. Fuer ein ZIP des Homes (3.6) 5-8 GB mehr.
+
+  Regeln fuer den ganzen Lauf:
+  - Alle Schritte als <DOMAIN>\<fmw-owner> in einer PowerShell "Als
+    Administrator ausfuehren" (Windows PowerShell 5.1, NICHT die ISE).
+  - Jeder Befehl wird einzeln eingegeben. Darunter steht "# Erwartet:".
+    Weicht die Ausgabe ab: anhalten, Text kopieren, melden.
+  - Neues Fenster -> zuerst SCHRITT 0.2.
+  - Waehrend der Schritte 4-9 laeuft KEIN Prozess aus dem Oracle Home.
+  - Kein Explorer-Fenster und keine cmd-Konsole im Oracle Home oder in
+    E:\Java offen lassen (sperrt Ordner).
+  - Rote "NativeCommandError"-Zeilen bei Befehlen mit 2>&1 sind nur die
+    Fehlerausgabe des Programms - entscheidend ist der Text.
+
+
+================================================================================
+SCHRITT 0: Fenster, Variablen, Ist-Stand  (als Administrator, System laeuft)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  0.1 Fenster pruefen  (einmal)
+  ----------------------------------------------------------------------------
+
+  ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  # Erwartet: True
+  # False -> Fenster schliessen, "Als Administrator ausfuehren".
+
+  $PSVersionTable.PSVersion
+  # Erwartet: Major 5, Minor 1
+
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+  # Gilt nur fuer dieses Fenster. BEKANNT UND HARMLOS (Lauf B): rote
+  # Meldung "... the setting is overridden by a policy defined at a more
+  # specific scope ... effective execution policy of RemoteSigned" - eine
+  # Gruppenrichtlinie legt RemoteSigned fest, die Skripte liefen damit.
+
+  Get-ExecutionPolicy
+  # Erwartet: RemoteSigned oder Bypass. "Restricted" / "AllSigned" ->
+  # STOP, melden (dann laufen die Skripte nicht).
+
+  Get-ChildItem C:\tools\fmw_tools\tools\*.ps1, C:\tools\fmw_tools\tools\*.java | Unblock-File
+  # Entfernt die Markierung "aus dem Internet". Keine Ausgabe.
+
+  powershell.exe -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\fmw_patch_env.ps1 -Version
+  # Erwartet: 2026-11-30.2 oder neuer.
+
+  ----------------------------------------------------------------------------
+  0.2 Variablen setzen  (beim ersten Mal mit -Apply, danach nur laden)
+  ----------------------------------------------------------------------------
+
+  # ERSTES Fenster - einmal:
+
+  . C:\tools\fmw_tools\tools\fmw_patch_env.ps1 -OracleHome E:\oracle\fmw -DomainHome E:\oracle\user_projects\domains\fr_domain -Base E:\oracle\patch\cspu_dec2026 -Backup E:\oracle\backup\cspu_dec2026 -Apply
+  # WICHTIG: Punkt + Leerzeichen am Anfang (dot-sourced) - nur so landen
+  # die Variablen in diesem Fenster.
+  # Die Pfade IMMER mitgeben: ein laufender WebLogic meldet sein Home
+  # sonst evtl. in 8.3-Kurzform (Lauf A: C:\oracle\MIDDLE~1\ORACLE~1),
+  # OPatch braucht den Pfad wie im Inventory.
+  # Erwartet u.a.:
+  #   ORACLE_HOME   E:\oracle\fmw
+  #   INVENTORY     C:\Program Files\Oracle\Inventory
+  #   JDK_LINK      E:\Java\jdk-1.8   [.globalEnv.properties]
+  #   PATCH_DIR     E:\oracle\patch\cspu_dec2026\zip
+  #   STAGE         E:\oracle\patch\cspu_dec2026\stage
+  #   LOGDIR        E:\oracle\patch\cspu_dec2026\stage\logs
+  #   BACKUP        E:\oracle\backup\cspu_dec2026
+  #   JDK           1.8.0_513 ... link
+  #   OPatch        13.9.4.2.25   (nach dem November-Lauf)
+  #   OK   written: E:\oracle\patch\cspu_dec2026\patch_env.ps1
+  # BEKANNT UND HARMLOS: "WARN BACKUP is on the same drive as
+  # ORACLE_HOME" (wenn es nur ein Datenlaufwerk gibt). "processes <n>"
+  # ist normal, solange das System laeuft. Eine Zeile "FAIL" -> STOP.
+
+  # Ohne fmw_patch_env.ps1 (Tools fehlen): stattdessen in JEDEM Fenster
+  # diese Zeilen (an den Server angepasst), dann weiter bei $OPATCH:
+  #   $env:ORACLE_HOME = "E:\oracle\fmw"
+  #   $env:DOMAIN_HOME = "E:\oracle\user_projects\domains\fr_domain"
+  #   $env:INVENTORY   = "C:\Program Files\Oracle\Inventory"
+  #   $env:JDK_LINK    = "E:\Java\jdk-1.8"
+  #   $env:JAVA_HOME   = "E:\Java\jdk-1.8"
+  #   $env:PATCH_DIR   = "E:\oracle\patch\cspu_dec2026\zip"
+  #   $env:STAGE       = "E:\oracle\patch\cspu_dec2026\stage"
+  #   $env:LOGDIR      = "E:\oracle\patch\cspu_dec2026\stage\logs"
+  #   $env:BACKUP      = "E:\oracle\backup\cspu_dec2026"
+
+  # JEDES Fenster - auch das erste direkt nach -Apply, und nach jeder
+  # Pause:
+
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
+
+  . E:\oracle\patch\cspu_dec2026\patch_env.ps1
+  # Laedt die Variablen. Keine Ausgabe.
+
+  $OPATCH = "$env:ORACLE_HOME\OPatch\opatch.bat"
+
+  $SPBDIR = "E:\SPB\WLS_SPB_12.2.1.4.261125"
+  # PRUEFEN: der Verzeichnisname ist aus dem Namensmuster der Vormonate
+  # abgeleitet (November: WLS_SPB_12.2.1.4.261027), nicht gesehen. Nach
+  # 1.5 mit  Get-ChildItem E:\SPB  vergleichen und hier anpassen.
+
+  $TOOLS = "C:\tools\fmw_tools\tools"
+
+  $DRIVE = (Split-Path -Qualifier $env:ORACLE_HOME).TrimEnd(":")
+  # Laufwerk des Homes fuer die Platz-Abfragen (Vorlage: E).
+
+  foreach ($V in "ORACLE_HOME","DOMAIN_HOME","INVENTORY","JDK_LINK","JAVA_HOME","PATCH_DIR","STAGE","LOGDIR","BACKUP") { "{0,-12} {1}" -f $V, [Environment]::GetEnvironmentVariable($V) }
+  # Erwartet: neun Zeilen, jede mit einem Pfad. Eine Zeile ohne Pfad ->
+  # NICHT weiter (patch_env.ps1 noch einmal laden). Eine leere Variable
+  # macht aus "$env:STAGE\x" einen falschen Pfad.
+
+  New-Item -ItemType Directory -Force -Path $env:STAGE, $env:LOGDIR, $env:BACKUP | Out-Null
+  # Lauf A: ohne vorhandenes BACKUP legte Copy-Item spaeter eine DATEI
+  # dieses Namens an. Deshalb hier gleich anlegen.
+
+  Test-Path $OPATCH
+  # Erwartet: True
+
+  if (Test-Path $env:LOGDIR\01_nrs.txt) { $NRS = Get-Content $env:LOGDIR\01_nrs.txt; "NRS: $NRS" } else { "01_nrs.txt fehlt noch -> wird in 1.4 angelegt" }
+  # Ab Schritt 1.4: die Liste der Einzelpatches dieses Servers (aus der
+
+  ----------------------------------------------------------------------------
+  0.3 Java und OPatch  (Stand nach Kochbuch 01 und November)
+  ----------------------------------------------------------------------------
+
+  & "$env:JDK_LINK\bin\java.exe" -version
+  # Erwartet: java version "1.8.0_513"
+
+  Select-String -Path "$env:ORACLE_HOME\oui\.globalEnv.properties" -Pattern "^JAVA_HOME"
+  # Erwartet zwei Zeilen (Lauf B):
+  #   JAVA_HOME=E\:\\Java\\jdk-1.8
+  #   JAVA_HOME_1_8=E\:\\Java\\jdk-1.8
+  # Der Pfad muss AUSSERHALB des Homes liegen (KB175049) - das ist auch
+  # das JDK, mit dem OPatch in Schritt 9 das JDK des Homes patcht.
+
+  & $OPATCH version
+  # Erwartet: OPatch Version: 13.9.4.2.25
+  #           OPatch succeeded.
+  # Aelter als .25 -> der November-Lauf ist nicht vollstaendig: STOP,
+  # vollstaendiges Kochbuch. "Unable to lock Central Inventory" ->
+  # Fenster nicht als Administrator.
+
+  ----------------------------------------------------------------------------
+  0.4 Ist der November-Stand vollstaendig da?  (Voraussetzung fuer DIESES
+      Kochbuch)
+  ----------------------------------------------------------------------------
+
+  & $OPATCH lspatches | Tee-Object -FilePath $env:LOGDIR\00_lspatches_before.txt
+  # Erwartet: eine Zeile "<nr>;<beschreibung>" je Patch (Lauf B nach dem
+  # November: 26). Auf Windows folgt KEIN "OPatch succeeded." - richtig.
+
+  (Get-Content $env:LOGDIR\00_lspatches_before.txt | Where-Object { $_ -match "^\d+;" }).Count
+  # Zahl notieren: ________ (Schritt 11 rechnet damit).
+
+  $NOV = Get-Content $env:LOGDIR\00_lspatches_before.txt
+
+  $NOVSOLL = "40213450","40205342","39988961","39646867","1221433","39567777","39487427","37056593","36789759","35965629","40081766","34809489","40022647","40047683","39995014","40059055","40154178","40132160","39726402","39425385","39951739","38744525","38787322"
+  # Der Zielstand des November-Kochbuchs (dort Schritt 11.1): zehn SPB-
+  # Teile, neun FMW-Bundles, DB Client, PERL, Forms- und Reports-QPR.
+
+  foreach ($N in $NOVSOLL) { "{0,-9} {1}" -f $N, $(if ($NOV -match "^$N;") { "ok" } else { "FEHLT" }) }
+  # Erwartet: 23 Zeilen "ok". Entscheidung:
+  #   alles "ok"                          -> weiter mit 0.5
+  #   nur 38744525 FEHLT                  -> weiter (Schritt 7 bringt die
+  #                                          Forms-QPR 40384992, die sie
+  #                                          ersetzt)
+  #   nur 38787322 FEHLT und Reports ist  -> weiter (wie im November
+  #   nicht im Home (0.5)                    erlaubt)
+  #   39726402 FEHLT und der November-    -> weiter (November 7.8 "not
+  #   Log meldete "not required"             required")
+  #   jedes andere "FEHLT"                -> STOP. Das ist kein November-
+  #                                          Stand: 05-Forms_Reports_
+  #                                          Patch_CSPU_Dec2026_full_
+  #                                          Windows_Kochbuch_de.txt
+  # PRUEFEN: die Liste ist aus dem November-Kochbuch abgeleitet und so
+  # noch nicht gegen einen echten Host gelaufen.
+
+  Select-String -Path $env:LOGDIR\00_lspatches_before.txt -Pattern "^(40176880|39114058|35522383|35037811|35702029|40384992);"
+  # Entscheidung je Nummer:
+  #   40176880 (OHS) da                   -> Schritt 8 einspielen
+  #   39114058 (WebGate) da               -> nichts zu tun (unveraendert)
+  #   35522383 / 35037811 / 35702029 da   -> STOP: die One-offs hat der
+  #                                          November-Lauf zurueckgerollt,
+  #                                          hier fehlt etwas -> full
+  #   40384992 da                         -> Schritt 7 entfaellt
+
+  & $OPATCH lspatches | Select-String "WLS STACK PATCH BUNDLE"
+  # Erwartet: "40213450;WLS STACK PATCH BUNDLE 12.2.1.4.261027 (Patch
+  # 40213323)" (Lauf B). Steht dort schon 12.2.1.4.261125 -> Schritt 4
+  # ist schon gelaufen, melden.
+
+  ----------------------------------------------------------------------------
+  0.5 Komponenten im Home und Variante der Domain
+  ----------------------------------------------------------------------------
+
+  & $OPATCH lsinventory -details > $env:LOGDIR\00_lsinventory_details.txt
+  # 1-2 min, keine Ausgabe.
+
+  Select-String -Path $env:LOGDIR\00_lsinventory_details.txt -Pattern "oracle\.reports\.server|oracle\.ohs2," | Select-Object -First 4
+  # oracle.ohs2 gefunden          -> Schritt 8 (OHS)
+  # oracle.reports.server         -> Reports-Software im Home
+  # PRUEFEN: so auf keinem Server gelaufen; im Zweifel entscheidet der
+  # Prereq "CheckApplicable" in Schritt 8.
+
+  Test-Path "$env:DOMAIN_HOME\config\fmwconfig\components\ReportsServerComponent"
+  # True  -> Variante FR (Reports in der Domain, wie Lauf A)
+  # False -> Variante F  (nur Forms in der Domain, wie Lauf B)
+
+  Get-ChildItem "$env:DOMAIN_HOME\config\fmwconfig\components\ReportsServerComponent" -ErrorAction SilentlyContinue | Select-Object Name
+  # Variante FR: Name des Reports-Servers (Vorlage: repserver01).
+  # Notieren: ______________ (in 3.2 und 10.4 statt repserver01).
+
+  Get-ChildItem "$env:DOMAIN_HOME\config\fmwconfig\components\OHS" -ErrorAction SilentlyContinue | Select-Object Name
+  # Keine Ausgabe = keine OHS-Instanz (Lauf A und B) -> nur die Binaries
+  # werden gepatcht. Ein Name (z.B. ohs1) -> in 3.2 stoppen, nach dem
+  # Lauf KB187736 durchgehen (README 3.5b).
+
+  [math]::Round((Get-PSDrive $DRIVE).Free / 1GB, 1)
+  # Freie GB auf dem Laufwerk des Homes. Unter 10 -> zuerst Platz
+  # schaffen: der November-Ordner E:\SPB\WLS_SPB_12.2.1.4.261027 darf nach
+  # der Abnahme des November-Laufs weg (wie 12.2 mit robocopy leeren).
+
+  Get-ChildItem -LiteralPath "$env:INVENTORY\locks" -Force
+  # Erwartet: nur inventory.lock.
+
+
+================================================================================
+SCHRITT 1: Laden, pruefen, entpacken  (als Administrator, vor dem Fenster)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  1.1 Patchliste ablegen
+  ----------------------------------------------------------------------------
+
+  # Die CSV (neben diesem Kochbuch) nach E:\oracle\patch\cspu_dec2026
+  # kopieren, dann:
+
+  $CSV = "E:\oracle\patch\cspu_dec2026\patches_cspu_forms_reports_12c_dec2026_windows.csv"
+
+  Test-Path $CSV
+  # Erwartet: True
+
+  ----------------------------------------------------------------------------
+  1.2 Herunterladen - NUR die neuen Nummern  (Weg A: der Server darf zu MOS)
+  ----------------------------------------------------------------------------
+
+  # getMOSPatch braucht Java 11 oder neuer - hier das OpenJDK 21 des
+  # Tomcat (C:\srv\java\openjdk-21, nur lesend); jedes Java 11+ geht.
+  # Darf der Server NICHT zu Oracle: Weg B (1.3).
+
+  $NEU = "40360171,40357395,40300672,40384992,40350247"
+  # Mit OHS im Home (0.5) zusaetzlich: $NEU = "$NEU,40307479"
+
+  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\mos_patch_download.ps1 -Csv $CSV -Dir $env:PATCH_DIR -Java C:\srv\java\openjdk-21\bin\java.exe -Only $NEU
+  # Nur der Plan, laedt nichts. Erwartet: genau die Nummern aus $NEU
+  # (5, mit OHS 6). PRUEFEN: Ausgabe so nicht gesehen.
+
+  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\mos_patch_download.ps1 -Csv $CSV -Dir $env:PATCH_DIR -Java C:\srv\java\openjdk-21\bin\java.exe -Only $NEU -Apply
+  # Fragt einmal nach MOS-Benutzer und Kennwort (verdeckt). Hinter einem
+  # Proxy zusaetzlich: -Proxy <host>:<port>.
+  # Erwartet am Ende: "=== Summary: OK nn  WARN 0  FAIL 0 ...".
+  # FAIL fuer 40350247 oder 40307479 ("no files available" fuer Windows):
+  # auf der MOS-Patchseite nachsehen und melden; Schritt 9 bzw. 8 dann
+  # auslassen, der Rest des Laufs gilt.
+
+  $LASTEXITCODE
+  # 0 = alle geladen und geprueft. Sonst:
+  # Select-String -Path "$env:PATCH_DIR\mos_patch_download_*.log" -Pattern "FAIL"
+
+  ----------------------------------------------------------------------------
+  1.3 Weg B: Download-PC mit MOS-Zugang, dann Transfer  (wie Lauf B)
+  ----------------------------------------------------------------------------
+
+  # Auf dem Download-PC dieselben Aufrufe wie in 1.2 (mit -Only), mit
+  # -Csv <pfad zur CSV> -Dir .\cspu_dec2026\zip. Dann den ganzen Ordner
+  # zip\ auf den Server nach E:\oracle\patch\cspu_dec2026\zip kopieren.
+  # Auf dem Server:
+
+  Import-Csv "$env:PATCH_DIR\patches_sha256.csv" -Delimiter ';' | ForEach-Object { $f = Get-ChildItem $env:PATCH_DIR -Recurse -Filter $_.file | Select-Object -First 1; "{0,-9} {1,-44} {2}" -f $_.patch, $_.file, $(if (-not $f) { "FEHLT" } elseif ((Get-FileHash $f.FullName).Hash -ieq $_.sha256) { "ok" } else { "HASH FALSCH" }) }
+  # Erwartet: je geladenem Patch eine Zeile mit "ok".
+  # "FEHLT" / "HASH FALSCH" -> diese Datei neu kopieren.
+
+  ----------------------------------------------------------------------------
+  1.4 Liste der Einzelpatches dieses Servers  (fuer 1.5, 2 und 11)
+  ----------------------------------------------------------------------------
+
+  $NRS = "40357395","40300672","40384992"
+
+  # Anpassen nach 0.4 / 0.5 - nur die Zeilen, die zutreffen:
+  #   OHS im Home:                 $NRS += "40307479"
+  #   Forms-QPR 40384992 schon da: $NRS = $NRS | Where-Object { $_ -ne "40384992" }
+  # SPB (Schritt 4) und JDK im Home (Schritt 9) stehen NICHT in der
+  # Liste: sie haben eigene Schritte.
+
+  Set-Content -Path $env:LOGDIR\01_nrs.txt -Value $NRS -Encoding ASCII
+
+  Get-Content $env:LOGDIR\01_nrs.txt
+  # Erwartet: eine Nummer je Zeile (3, mit OHS 4).
+
+  ----------------------------------------------------------------------------
+  1.5 Entpacken - das SPB in einen kurzen Pfad, alles andere nach stage\
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem $env:PATCH_DIR -Recurse -File -Filter *.zip | Where-Object { $_.Name -match "Linux|SOLARIS|AIX|HPUX" }
+  # Erwartet: keine Ausgabe (keine falsche Plattform).
+
+  Get-ChildItem $env:PATCH_DIR -Recurse -File -Filter *.zip | Unblock-File
+
+  New-Item -ItemType Directory -Path E:\SPB -Force | Out-Null
+
+  $ZIPS = foreach ($N in ($NRS + "40360171","40350247")) { Get-ChildItem -Path "$env:PATCH_DIR\$N" -File -Filter *.zip }
+
+  $ZIPS.Count
+  # Erwartet: Zahl der Zeilen in 01_nrs.txt plus 2 (SPB, JDK im Home).
+  # Weniger -> eine ZIP fehlt: 1.2 / 1.3.
+
+  foreach ($Z in $ZIPS) { $ZIEL = if ($Z.Name -like "p40360171_*") { "E:\SPB" } else { $env:STAGE }; C:\Windows\System32\tar.exe -xf $Z.FullName -C $ZIEL; "{0,-44} -> {1}  rc={2}" -f $Z.Name, $ZIEL, $LASTEXITCODE }
+  # Erwartet: je ZIP eine Zeile, jede mit rc=0. Sonst STOP, melden.
+
+  Get-ChildItem E:\SPB -Directory | Select-Object Name
+  # PRUEFEN: Erwartet WLS_SPB_12.2.1.4.261125 (Namensmuster) neben dem
+  # November-Ordner WLS_SPB_12.2.1.4.261027. Anderer Name -> $SPBDIR in
+  # 0.2 anpassen und in JEDEM Fenster neu setzen.
+
+  ----------------------------------------------------------------------------
+  1.6 Ist alles da?
+  ----------------------------------------------------------------------------
+
+  foreach ($N in ($NRS + "40350247")) { "{0,-9} {1}" -f $N, $(if (Test-Path "$env:STAGE\$N") { "ok" } else { "FEHLT" }) }
+  # Erwartet: nur "ok". PRUEFEN: dass jedes ZIP in ein Verzeichnis mit
+  # der Patchnummer auspackt, ist angenommen (so bei den bisherigen
+  # Einzelpatches). "FEHLT" -> ZIP von Hand auspacken:
+  #   C:\Windows\System32\tar.exe -xf (Get-ChildItem "$env:PATCH_DIR\<nr>\*.zip").FullName -C $env:STAGE
+
+  Test-Path "$SPBDIR\tools\spbat\generic\SPBAT\spbat.bat"
+  # Erwartet: True. Am SPB-Verzeichnis NICHTS veraendern.
+
+
+================================================================================
+SCHRITT 2: Konflikt-Check der Einzelpatches  (nur lesend, System laeuft)
+================================================================================
+
+  Set-Content -Path $env:LOGDIR\02_phbase.txt -Value ($NRS | ForEach-Object { "$env:STAGE\$_" }) -Encoding ASCII
+
+  Get-Content $env:LOGDIR\02_phbase.txt
+  # Erwartet: je Patch eine Zeile E:\oracle\patch\cspu_dec2026\stage\<nr>
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -phBaseFile $env:LOGDIR\02_phbase.txt 2>&1 | Tee-Object -FilePath $env:LOGDIR\02_conflict_all.txt
+  # Einige Minuten. Am Ende "Summary of Conflict Analysis:".
+  # Erwartet: Prereq "checkConflictAgainstOHWithDetail" passed. Die
+  # One-offs, die im November ZOP-47 ausloesten (35522383, 35702029),
+  # sind nach dem November-Lauf weg. PRUEFEN: nicht gelaufen.
+
+  Select-String -Path $env:LOGDIR\02_conflict_all.txt -Pattern "Conflict with|Inter-conflict|Bug Superset of"
+  # Entscheidung:
+  #   "Bug Superset of <nr>"   -> KEIN Konflikt: der alte Patch ist im
+  #                               neuen enthalten (erwartet z.B. fuer
+  #                               40047683, 40132160, 40176880, 38744525)
+  #   "Conflict with <nr>"     -> STOP, 02_conflict_all.txt melden
+  #   "Inter-conflict ..."     -> STOP, melden
+  # Das SPB prueft SPBAT selbst (4.1), das JDK im Home Schritt 9.
+
+
+================================================================================
+SCHRITT 3: Stoppen, sichern, Snapshot  (als Administrator, Beginn Fenster)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  3.1 Was laeuft weiter?
+  ----------------------------------------------------------------------------
+
+  Get-Service nginx, ords, Tomcat9 -ErrorAction SilentlyContinue | Select-Object Name, Status
+  # Nur zur Info. NICHT stoppen: sie laufen nicht aus dem Oracle Home
+  # (ORDS standalone mit E:\Java\jdk-21, Tomcat - falls noch da - mit
+  # C:\srv\java\openjdk-21). nginx liefert waehrend der Arbeiten "502
+  # Bad Gateway" fuer /forms und /reports, /ords bleibt erreichbar.
+
+  ----------------------------------------------------------------------------
+  3.2 Stoppen  (Reihenfolge: Reports-Server, WLS_REPORTS, WLS_FORMS,
+      OHS-Instanz, AdminServer, Node Manager)
+  ----------------------------------------------------------------------------
+
+  # Stoppen wie im Haus ueblich, sonst mit den Domain-Skripten. Laufen
+  # Node Manager / AdminServer als Windows-Dienst (in Lauf A und B
+  # nicht):
+  #   Get-Service | Where-Object { $_.DisplayName -match "(?i)node ?manager|weblogic" }
+  #   Stop-Service <Dienstname>
+  # PRUEFEN: der Dienst-Fall ist auf keinem der beiden Server gelaufen.
+
+  # --- nur Variante FR ---
+
+  & "$env:DOMAIN_HOME\bin\stopComponent.cmd" repserver01
+  # Name aus 0.5. Fragt ggf. nach dem Node-Manager-Kennwort.
+  # PRUEFEN: genauer Text. Danach laeuft kein rwserver.exe mehr.
+  # Keine Verbindung zum Node Manager (Lauf A): BEKANNTE PROBLEME "Node
+  # Manager plain / SSL".
+
+  & "$env:DOMAIN_HOME\bin\stopManagedWebLogic.cmd" WLS_REPORTS t3://localhost:7001
+  # Fragt ggf. nach WebLogic-Benutzer / -Kennwort. Bis 1 min.
+
+  # --- beide Varianten ---
+
+  & "$env:DOMAIN_HOME\bin\stopManagedWebLogic.cmd" WLS_FORMS t3://localhost:7001
+  # Alternative: Konsole http://localhost:7001/console -> Umgebung ->
+  # Server -> "Steuerung" -> WLS_FORMS -> "Herunterfahren".
+
+  # Nur wenn 0.5 eine OHS-Instanz zeigte (PRUEFEN, in keinem Lauf):
+  #   & "$env:DOMAIN_HOME\bin\stopComponent.cmd" ohs1
+
+  & "$env:DOMAIN_HOME\bin\stopWebLogic.cmd"
+  # AdminServer.
+
+  & "$env:DOMAIN_HOME\bin\stopNodeManager.cmd"
+
+  ----------------------------------------------------------------------------
+  3.3 Pruefen: laeuft noch etwas aus dem Home oder mit dem Server-JDK?
+  ----------------------------------------------------------------------------
+
+  $PROCS = Get-CimInstance Win32_Process
+
+  $PROCS | Where-Object { $_.ExecutablePath -like "$env:ORACLE_HOME\*" -or $_.CommandLine -match "(?i)\\oracle\\fmw|jdk-1\.8|jdk1\.8\.0_|derby" } | Select-Object ProcessId, Name
+  # Erwartet: keine Ausgabe.
+  # Hat das Home einen langen Namen, auch die 8.3-Kurzform ins Muster
+  # (Lauf A: "ORACLE~1").
+  # Rest java.exe mit "derby" (startet mit dem AdminServer) ->
+  #   & "$env:ORACLE_HOME\wlserver\common\derby\bin\stopNetworkServer.cmd"
+  # Rest frmweb.exe -> Sitzung beenden lassen, sonst Stop-Process -Id <id>
+  # Rest rwserver.exe / javaw.exe (Reports-Engine) -> Stop-Process
+  # Danach $PROCS neu lesen und wiederholen - erst bei "keine Ausgabe"
+  # weiter. Auf Windows ersetzt OPatch .exe / .dll: ein offener Prozess
+  # fuehrt sofort zu "Copy failed" / "Access is denied".
+
+  ----------------------------------------------------------------------------
+  3.4 Sicherung, die IMMER geht  (klein)
+  ----------------------------------------------------------------------------
+
+  Copy-Item -LiteralPath "$env:ORACLE_HOME\oui\.globalEnv.properties" -Destination $env:BACKUP
+
+  reg export HKLM\SOFTWARE\Oracle $env:BACKUP\reg_oracle.reg /y
+  # Erwartet: "Der Vorgang wurde erfolgreich beendet." (englisch: "The
+  # operation completed successfully.")
+
+  C:\Windows\System32\tar.exe -a -c -f $env:BACKUP\inventory.zip -C "C:\Program Files\Oracle" Inventory
+  # Keine Ausgabe = gut.
+
+  Get-ChildItem $env:BACKUP | Select-Object Name, Length
+  # Erwartet: .globalEnv.properties, reg_oracle.reg, inventory.zip
+
+  ----------------------------------------------------------------------------
+  3.5 Domain sichern  (die Vorlage hat die Domain AUSSERHALB des Homes)
+  ----------------------------------------------------------------------------
+
+  # In Lauf A und B lag die Domain IM Home (user_projects unter dem
+  # Home) - dort sichert 3.6 bzw. der Snapshot sie mit. Hier liegt sie
+  # getrennt.
+  # PRUEFEN: in dieser Form noch nicht gelaufen.
+
+  $DOMPARENT = Split-Path -Parent $env:DOMAIN_HOME
+
+  $DOMNAME = Split-Path -Leaf $env:DOMAIN_HOME
+
+  "$DOMPARENT | $DOMNAME"
+  # Erwartet: E:\oracle\user_projects\domains | fr_domain
+
+  C:\Windows\System32\tar.exe -a -c -f $env:BACKUP\domain_home.zip -C $DOMPARENT $DOMNAME
+  # Einige Minuten. Keine Ausgabe = gut.
+
+  C:\Windows\System32\tar.exe -t -f $env:BACKUP\domain_home.zip | Measure-Object
+  # Liest das ZIP einmal. Erwartet: Count = Zahl der Dateien, kein Fehler.
+
+  ----------------------------------------------------------------------------
+  3.6 ZIP des Oracle Homes  (nur wenn genug Platz, 0.5)
+  ----------------------------------------------------------------------------
+
+  # In Lauf B im November aus Platzgruenden NICHT gemacht (Rueckweg =
+  # Snapshot).
+  # PRUEFEN: auf keinem der beiden Server gelaufen.
+
+  [math]::Round((Get-PSDrive $DRIVE).Free / 1GB, 1)
+  # weniger als die Groesse des Homes + 5 GB -> 3.6 auslassen, weiter
+  # mit 3.7.
+
+  $OHPARENT = Split-Path -Parent $env:ORACLE_HOME
+
+  $OHNAME = Split-Path -Leaf $env:ORACLE_HOME
+
+  C:\Windows\System32\tar.exe -a -c -f $env:BACKUP\oracle_home.zip -C $OHPARENT $OHNAME
+  # 10-30 min. Keine Ausgabe = gut. "No space left" -> ZIP loeschen,
+  # 3.6 auslassen. (robocopy <home> <ziel> /MIR /COPY:DAT /R:1 /W:1 in
+  # einen Ordner auf einem anderen Laufwerk geht auch - braucht so viel
+  # Platz wie das Home.)
+
+  C:\Windows\System32\tar.exe -t -f $env:BACKUP\oracle_home.zip | Measure-Object
+  # Erwartet: Count sechsstellig, keine Fehlermeldung.
+
+  ----------------------------------------------------------------------------
+  3.7 VM-Snapshot  (ueber das Virtualisierungs-Team)
+  ----------------------------------------------------------------------------
+
+  # JETZT: alles ist gestoppt, der Snapshot ist konsistent. Name z.B.
+  # "vor CSPU Dez 2026". STOP: erst weiter, wenn der Snapshot BESTAETIGT
+  # ist. Fuer das SPB und das JDK im Home ist der Snapshot der
+  # sicherste Rueckweg.
+
+  ----------------------------------------------------------------------------
+  3.8 Virenscanner-Ausnahme  (nur wenn mit dem Sicherheitsteam vereinbart)
+  ----------------------------------------------------------------------------
+
+  # Nur Windows Defender (Get-MpComputerStatus vorhanden):
+  #   Add-MpPreference -ExclusionPath E:\oracle\fmw, E:\SPB, E:\oracle\patch\cspu_dec2026
+  # Anderer Scanner: ueber dessen Konsole. Nach SCHRITT 10 entfernen (10.9).
+  # PRUEFEN: in keinem der beiden Laeufe gesetzt.
+
+
+================================================================================
+SCHRITT 4: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
+================================================================================
+
+  SPB 40360171 = 12.2.1.4.261125 (README-ARU 29614328), ersetzt 40213323.
+  Neu darin das Third-Party-Bundle 40330187 (.261119); der WLS-PSU
+  40205342 bleibt derselbe (KA1182, 2026-12-16). SPBAT lief im November
+  in Lauf A und B auf dem Forms-&-Reports-Home ohne Einwand. Lehnt SPBAT
+  das Home ab: Anhang 6.A des vollstaendigen Dezember-Kochbuchs (napply,
+  auf Windows nie gelaufen).
+  PRUEFEN: die README von 40360171 ist NOCH NICHT gelesen - vor dem
+  Fenster lesen. Mit dem Dezember-SPB auf Windows noch nicht gelaufen;
+  die "Erwartet"-Texte zeigen die Form aus Lauf B (November).
+
+  ----------------------------------------------------------------------------
+  4.1 SPBAT Precheck  (aendert nichts)
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem -Path $SPBDIR -Filter "README*" | Select-Object Name
+  # README des SPB - vor dem Precheck lesen.
+
+  $SPBAT = "$SPBDIR\tools\spbat\generic\SPBAT"
+
+  Set-Location $SPBAT
+
+  & .\spbat.bat -phase precheck -oracle_home $env:ORACLE_HOME 2>&1 | Tee-Object -FilePath $env:LOGDIR\04_spbat_precheck.txt
+  # Lauf B (November-SPB): ca. 6 Minuten, u.a.
+  #   [SUCCESS] E:\oracle\fmw Middleware Home is present
+  #   [SUCCESS] The current jdk release 1.8.0.513 is a supported JDK release
+  #   [SUCCESS] Minimum OPatch version check
+  #   PRECHECK SUMMARY:
+  #   No Of FAILURES: 0
+  #   No Of WARNINGS: 0
+  #   SPBAT precheck phase has completed successfully.
+  # PRUEFEN Dezember: welche Teile SPBAT als "#APPLIED#" (schon da, z.B.
+  # PSU 40205342) und welche als "#NOT APPLIED#" (Marker, Third-Party
+  # 40330187) meldet, ist nicht gesehen.
+  # BEKANNT UND HARMLOS: "PATCH 36426672 APPLY WILL BE SKIPPED" (Samples-
+  # SPU, keine Samples im Home).
+
+  Select-String -Path $env:LOGDIR\04_spbat_precheck.txt -Pattern "FAIL|ERROR|not supported|No Of"
+  # Erwartet: nur "No Of FAILURES: 0" und "No Of WARNINGS: 0".
+  # "not supported" -> Anhang 6.A des vollstaendigen Kochbuchs.
+  # Konflikt mit einem vorhandenen Einzelpatch -> STOP, melden.
+
+  ----------------------------------------------------------------------------
+  4.2 Einspielen
+  ----------------------------------------------------------------------------
+
+  & .\spbat.bat -phase apply -oracle_home $env:ORACLE_HOME 2>&1 | Tee-Object -FilePath $env:LOGDIR\04_spbat_apply.txt
+  # Lauf B (November-SPB, 21 Minuten) zeigte u.a.:
+  #   SKIPPING - OPatch Upgrade task   (OPatch ist schon .25)
+  #   SUCCESSFUL - OPatch napply has completed for wls Home
+  #   Opatch Napply Exit Status - 0
+  #   SUCCESSFUL - SPB PATCH <nr> IS #APPLIED#
+  #   The application of the SPB patches was successful
+  # PRUEFEN Dezember: Dauer und Zahl der "SUCCESSFUL - SPB PATCH"-Zeilen.
+
+  Select-String -Path $env:LOGDIR\04_spbat_apply.txt -Pattern "FAILED|ERROR|Exit Status|No Of"
+  # Erwartet: "No Of FAILURES: 0", "No Of WARNINGS: 0", "Opatch Napply
+  # Exit Status - 0". Ein FAILED / ERROR -> STOP, Datei melden, dazu das
+  # Log-Verzeichnis $SPBAT\logs\<host>_spb_apply_<datum>\ als ZIP.
+
+  Set-Location $env:STAGE
+
+  ----------------------------------------------------------------------------
+  4.3 Pruefen
+  ----------------------------------------------------------------------------
+
+  & $OPATCH lspatches | Tee-Object -FilePath $env:LOGDIR\04_lspatches_after_spb.txt
+
+  & $OPATCH lspatches | Select-String "WLS STACK PATCH BUNDLE|40205342|40330187|39988961"
+  # Erwartet (PRUEFEN, aus KA1182 abgeleitet, nicht gesehen):
+  #   <nr>;WLS STACK PATCH BUNDLE 12.2.1.4.261125 (Patch 40360171)
+  #   40205342;WLS PATCH SET UPDATE 12.2.1.4.261025
+  #   40330187;FMW Thirdparty Bundle Patch 12.2.1.4.261119
+  # 39988961 (Third-Party November) und der November-Marker
+  # 40213450 nicht mehr.
+
+
+================================================================================
+SCHRITT 5: OWSM Bundle Patch 40357395  (als Administrator)
+================================================================================
+
+  # 12.2.1.4.261124, loest 40047683 ab. CPU471: CVE-2026-91776; KA1182
+  # nennt dazu CVE-2026-21992 (KB878741). README vor dem Einspielen im
+  # ZIP lesen. PRUEFEN: auf Windows nicht gelaufen.
+  # Mit -silent beantwortet OPatch die Rueckfrage "... will be rolled
+  # back ... proceed?" selbst mit JA. Der Prereq davor ist die Kontrolle:
+  # ECHTER Konflikt mit einem One-off -> NICHT einspielen, STOP.
+
+  Set-Location $env:STAGE\40357395
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\05_prereq.txt
+  # Erwartet: Prereq "checkConflictAgainstOHWithDetail" passed.
+
+  & $OPATCH apply -silent 2>&1 | Tee-Object -FilePath $env:LOGDIR\05_owsm.txt
+  # Erwartet: "Patch 40357395 successfully applied." und ggf.
+  #   Sub-set patch [40047683] has become inactive due to the
+  #   application of a super-set patch [40357395].
+  # (Hinweis, kein Fehler - Doc ID 2161861.1; PRUEFEN: Text nicht
+  # gesehen.)
+
+  & $OPATCH lspatches | Select-String "40357395|40047683"
+  # Erwartet: nur 40357395.
+
+
+================================================================================
+SCHRITT 6: UMS Bundle Patch 40300672  (als Administrator)
+================================================================================
+
+  # 12.2.1.3.261113 - Release 12.2.1.3 ist richtig fuer ein 12.2.1.4-
+  # Home. Loest 40132160 ab. Die README von 40300672 nennt CVE-2026-127430,
+  # -127431, -127432, -127433; OPatch 13.9.4.2.17 oder neuer, opatch
+  # apply, Home gestoppt, KEIN Post-Install (README gelesen 2026-12-16).
+  # Ob die Domain einen UMS-Server hat, prueft 10.10 (nur lesend).
+  # PRUEFEN: auf Windows nicht gelaufen.
+
+  Set-Location $env:STAGE\40300672
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\06_prereq.txt
+  # Erwartet: passed
+
+  & $OPATCH apply -silent 2>&1 | Tee-Object -FilePath $env:LOGDIR\06_ums.txt
+  # Erwartet: "Patch 40300672 successfully applied.", ggf. "Sub-set
+  # patch [40132160] has become inactive ..." (PRUEFEN)
+
+  & $OPATCH lspatches | Select-String "40300672|40132160"
+  # Erwartet: nur 40300672.
+
+
+================================================================================
+SCHRITT 7: Forms-QPR 40384992  (als Administrator)
+================================================================================
+
+  # Bis November gab es fuer die Forms-QPR 39888613 keine Windows-Datei
+  # (MOS KB933265), Windows blieb auf 38744525. Die Dezember-QPR 40384992
+  # gibt es fuer Windows x64 (Patchseite, verfuegbar seit 2026-12-14,
+  # gelesen 2026-12-16) - sie ersetzt 38744525. KB933265 (Stand 2026-11-19)
+  # nennt nur die alten QPRs und ist dafuer nicht mehr massgeblich.
+  # 40384992 = Merge aus 40313968 (QPR vom 2026-11-25) und 39375251.
+  # CPU471: CVE-2026-127468 (CVSS 9.8, ohne Anmeldung), -127469,
+  # -127470 (9.9). CVE-2026-127467 ordnet CPU471 nur der 14c-Patch zu,
+  # obwohl 12.2.1.19 als betroffen gilt - offen (SR).
+  # README: weder Relink noch frmsal.jar erwaehnt. KA204 verlangt nach
+  # einer QPR die neue frmsal.jar auf allen FSAL-Clients.
+  # PRUEFEN: auf Windows noch nicht gelaufen. Nur wenn 0.4 "40384992 da"
+  # zeigte -> weiter mit Schritt 8.
+  #
+  # WARNUNG - Clients mit dem Standalone Launcher (FSAL):
+  # Eine Forms-QPR tauscht frmsal.jar und frmall.jar auf dem Server aus
+  # (Windows-Ersatz-QPR 38744525 auf dem Server von Lauf A: frmsal.jar
+  # 326895 -> 328279 Byte). Behaelt ein PC seine alte lokale frmsal.jar, kann
+  # Forms dort nicht mehr starten:
+  #   SecurityException: class "oracle.forms.engine.Main"'s signer
+  #   information does not match ...
+  # So bei einem Linux-Kunden am 2026-11-02 passiert. fsalcheck=true hat
+  # die alte Datei dort NICHT abgefangen. Deshalb VOR dem Einspielen:
+  #   1. Starten Anwender ueber FSAL? Abschnitte mit baseSAAfile= in
+  #      formsweb.cfg, und welche davon im access.log vorkommen.
+  #   2. Wie kommt frmsal.jar auf die PCs? Laedt das Startprogramm sie neu,
+  #      oder nur, wenn sie fehlt?
+  #   3. Liegt auf dem Server eine eigene Kopie mit Version im Namen (z.B.
+  #      frmsal12.2.1.19.jar)? Der Patch erneuert sie nicht (Lauf A).
+  # Ungeklaert -> mit dem Verantwortlichen entscheiden, nicht allein:
+  #   - Einspielen: FSAL-PCs mit alter frmsal.jar starten Forms nicht,
+  #     bis die neue Datei verteilt ist.
+  #   - Auslassen: CVE-2026-127468 (9.8, ohne Anmeldung) bleibt offen.
+  #     Dann bis zum Nachholen /forms/ am nginx auf bekannte Netze
+  #     beschraenken und den WLS_FORMS-Port 9001 nur auf 127.0.0.1
+  #     (Oracle nennt keine Einstellung, die die CVEs schliesst).
+  # Im November hiess die Regel "ungeklaert -> auslassen"; im Dezember
+  # ist die Forms-QPR selbst der Sicherheitspatch.
+
+  Set-Location $env:STAGE\40384992
+
+  Get-ChildItem -Filter "README*"
+  # README im ZIP lesen (Windows-Hinweise, Liste der abgeloesten Patches).
+
+  & $OPATCH prereq CheckApplicable -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\07_applicable.txt
+  # Erwartet: Prereq "checkApplicable" for patch 40384992 passed.
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\07_prereq.txt
+  # Erwartet: passed. Eine alte Forms-QPR im Home (38744525) erwartet
+  # als Teilmenge ("will be rolled back" / "subset" = in Ordnung).
+  # PRUEFEN: nicht gesehen. "Conflict with <nr>" -> STOP, melden.
+
+  Get-FileHash "$env:ORACLE_HOME\forms\java\frmsal.jar", "$env:ORACLE_HOME\forms\java\frmall.jar" | Select-Object Hash, Path | Tee-Object -FilePath $env:LOGDIR\07_jar_hash_before.txt
+  # Vorher festhalten.
+
+  & $OPATCH apply -silent 2>&1 | Tee-Object -FilePath $env:LOGDIR\07_forms.txt
+  # Erwartet: "Patch 40384992 successfully applied." (PRUEFEN)
+
+  Get-FileHash "$env:ORACLE_HOME\forms\java\frmsal.jar", "$env:ORACLE_HOME\forms\java\frmall.jar" | Select-Object Hash, Path | Tee-Object -FilePath $env:LOGDIR\07_jar_hash_after.txt
+  # Erwartet: beide Werte neu (PRUEFEN: ob frmsal.jar sich wirklich
+  # aendert, zeigt erst dieser Vergleich - die README sagt es nicht).
+  # Neu -> diese frmsal.jar muss auf die PCs, bevor die FSAL-Anwender
+  # wieder starten. Gleich -> notieren, melden.
+
+  & $OPATCH lspatches | Select-String "40384992|38744525"
+  # Erwartet: nur 40384992 (PRUEFEN: dass 38744525 als Teilmenge
+  # verschwindet, ist angenommen).
+
+  Set-Location $env:STAGE
+
+
+================================================================================
+SCHRITT 8: OHS Bundle Patch 40307479  (als Administrator, nur mit OHS im Home)
+================================================================================
+
+  # Nur wenn 0.4 "40176880 da" / 0.5 "oracle.ohs2" zeigte. In Lauf A und
+  # B lag OHS im Home, ohne OHS-Instanz. 12.2.1.4.261116, loest 40176880
+  # ab; CPU471: CVE-2026-45447 (OpenSSL).
+  # PRUEFEN: Windows-x64-Datei noch nicht geprueft (1.2 zeigt es); gibt
+  # es keine -> Schritt 8 auslassen, melden.
+
+  & $OPATCH prereq CheckApplicable -ph $env:STAGE\40307479 2>&1 | Select-String "checkApplicable"
+  # "passed" -> weiter. "failed" / Komponente fehlt -> Schritt 8 auslassen.
+
+  Set-Location $env:STAGE\40307479
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ 2>&1 | Tee-Object -FilePath $env:LOGDIR\08_prereq.txt
+  # Erwartet: passed
+
+  & $OPATCH apply -silent 2>&1 | Tee-Object -FilePath $env:LOGDIR\08_ohs.txt
+  # Erwartet: "Patch 40307479 successfully applied." und
+  #   Sub-set patch [40176880] has become inactive ...
+  # (PRUEFEN: Text nicht gesehen)
+
+  & $OPATCH lspatches | Select-String "40307479|40176880"
+  # Erwartet: nur 40307479. Mit OHS-Instanz: Post-Install nach MOS
+  # KB187736 (README 3.5b) - ohne Instanz entfaellt das.
+
+  Set-Location $env:STAGE
+
+
+================================================================================
+SCHRITT 9: JDK im Home (oracle_common\jdk) - FMW-JDK-SPU 40350247  (zuletzt)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  9.1 Was ist das?
+  ----------------------------------------------------------------------------
+
+  # NEU im Dezember, fuer JEDES Home: KA1182 nennt fuer 12c zum ersten Mal
+  # einen Patch fuer das mitgelieferte JDK unter oracle_common\jdk
+  # (40350247 = 12.2.1.4.261130). Bisher blieb es unveraendert (Stand
+  # der November-Seite: 1.8.0_341). CPU471 hat keine CVE-Zeile dafuer.
+  # PRUEFEN - der ganze Schritt: die README von 40350247 ist NICHT
+  # gelesen. Offen sind Plattform (Windows-x64-Datei?), Methode, OPatch-
+  # Mindeststand und die Java-Version, die er bringt.
+  # Was wir vom 14c-Gegenstueck 40348873 wissen (14c, Testhost Linux
+  # 2026-12-16, NICHT 12c):
+  #   - OPatch muss mit einem JDK AUSSERHALB des Homes laufen:
+  #     opatch apply -jre <externes JDK>, nie mit oracle_common\jdk
+  #     selbst; ebenso der Rollback.
+  #   - Waehrenddessen laeuft nichts mit dem JDK des Homes.
+  #   - OPatch 13.9.4.2.20 oder neuer (hier .25).
+  #   - Das neue JDK brachte securerandom.source=file:/dev/random mit.
+  # Deshalb hier: als LETZTER Patch, mit -jre $env:JDK_LINK (das Server-
+  # JDK 8u513 aus Kochbuch 01, liegt ausserhalb des Homes), alles
+  # gestoppt (3.3). Sagt die README etwas anderes: die README gilt,
+  # Abweichung melden.
+  # Fehlt die Datei fuer Windows (1.2): Schritt 9 auslassen, melden.
+
+  Set-Location $env:STAGE\40350247
+
+  Get-ChildItem -Filter "README*"
+  # README LESEN: Plattform, "-jre", OPatch-Minimum, Rollback.
+
+  & "$env:ORACLE_HOME\oracle_common\jdk\bin\java.exe" -version 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_1_bundled_jdk_before.txt
+  # Stand vorher notieren. Erwartet z.B. java version "1.8.0_341" (so
+  # in der Erklaerung zum November-Kochbuch).
+
+  Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$env:ORACLE_HOME\oracle_common\jdk\*" } | Select-Object ProcessId, Name
+  # Erwartet: keine Ausgabe (nichts laeuft mit dem JDK des Homes).
+  # Sonst -> 3.3, Prozess beenden.
+
+  ----------------------------------------------------------------------------
+  9.2 JDK im Home sichern  (zusaetzlich zum Snapshot)
+  ----------------------------------------------------------------------------
+
+  C:\Windows\System32\tar.exe -a -c -f $env:BACKUP\oracle_common_jdk.zip -C "$env:ORACLE_HOME\oracle_common" jdk
+  # Wenige Minuten. Keine Ausgabe = gut. Rueckweg fuer Anhang 9.A.
+  # PRUEFEN: in dieser Form noch nicht gelaufen.
+
+  C:\Windows\System32\tar.exe -t -f $env:BACKUP\oracle_common_jdk.zip | Measure-Object
+  # Erwartet: Count = Zahl der Dateien, kein Fehler.
+
+  ----------------------------------------------------------------------------
+  9.3 Einspielen  (mit dem Server-JDK als -jre)
+  ----------------------------------------------------------------------------
+
+  & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ -jre $env:JDK_LINK 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_3_prereq.txt
+  # Erwartet: Prereq "checkConflictAgainstOHWithDetail" passed.
+  # PRUEFEN: nicht gesehen.
+
+  & $OPATCH apply -silent -jre $env:JDK_LINK 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_3_fmw_jdk.txt
+  # Erwartet: "Patch 40350247 successfully applied." (PRUEFEN; 14c:
+  # ca. 4 Minuten)
+
+  Select-String -Path $env:LOGDIR\09_3_fmw_jdk.txt -Pattern "Copy failed|denied|error"
+  # Erwartet: keine Ausgabe. Treffer -> STOP, melden (BEKANNTE PROBLEME
+  # "OPatch fuer 40350247").
+
+  Set-Location $env:STAGE
+
+  ----------------------------------------------------------------------------
+  9.4 Pruefen
+  ----------------------------------------------------------------------------
+
+  & "$env:ORACLE_HOME\oracle_common\jdk\bin\java.exe" -version 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_4_bundled_jdk_after.txt
+  # Erwartet: eine NEUERE Version als in 9.1. Welche, sagt die README
+  # nicht - PRUEFEN, Wert notieren: __________________
+
+  & $OPATCH lspatches | Select-String "40350247"
+  # Erwartet: eine Zeile 40350247;... (PRUEFEN: Text nicht gesehen)
+
+  Get-ChildItem -Path "$env:ORACLE_HOME\oracle_common\jdk" -Recurse -Filter java.security -ErrorAction SilentlyContinue | Select-String -Pattern "^securerandom.source"
+  # Nur ansehen und notieren (14c: file:/dev/random). Fuer ein JDK 8
+  # liegt die Datei unter jre\lib\security, fuer ein neueres unter
+  # conf\security - die Suche findet beide.
+  # Annahme (PRUEFEN): auf Windows ist der Wert unkritisch, laut den
+  # Kommentaren in java.security nutzt Java dort fuer /dev/random und
+  # /dev/urandom den Zufallsgenerator von Windows. In der neuen Datei
+  # nachlesen. Nichts aendern ohne Ruecksprache.
+
+  ----------------------------------------------------------------------------
+  Anhang 9.A  JDK im Home zurueck  (nur wenn 9.3 / 9.4 scheitert)
+  ----------------------------------------------------------------------------
+
+  # PRUEFEN: nie gelaufen. Zuerst der OPatch-Weg (Home gestoppt):
+  #   & $OPATCH rollback -id 40350247 -silent -jre $env:JDK_LINK
+  # Hilft das nicht: Ordner oracle_common\jdk zur Seite schieben (nicht
+  # loeschen) und oracle_common_jdk.zip aus 9.2 auspacken:
+  #   Rename-Item "$env:ORACLE_HOME\oracle_common\jdk" jdk.defekt
+  #   C:\Windows\System32\tar.exe -x -f $env:BACKUP\oracle_common_jdk.zip -C "$env:ORACLE_HOME\oracle_common"
+  # Das Inventory weiss dann noch von 40350247 - danach Snapshot oder
+  # Oracle Support. Der sichere Weg bleibt der VM-Snapshot.
+
+
+================================================================================
+SCHRITT 10: Starten und pruefen  (als Administrator)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  10.1 Node Manager und AdminServer
+  ----------------------------------------------------------------------------
+
+  # Start wie im Haus ueblich, sonst (als Windows-Dienst: Start-Service
+  # <name>):
+
+  Start-Process -FilePath "$env:DOMAIN_HOME\bin\startNodeManager.cmd"
+  # Neues Fenster, warten auf "socket listener started on port 5556"
+  # (Lauf A: 5555, Lauf B: 5556). Fenster offen lassen.
+
+  Start-Process -FilePath "$env:DOMAIN_HOME\bin\startWebLogic.cmd"
+  # Neues Fenster, warten auf "<Server state changed to RUNNING.>"
+  # (2-5 min; der erste Start nach dem Patchen dauert laenger). Derby
+  # startet mit.
+
+  (Invoke-WebRequest -Uri http://localhost:7001/console -UseBasicParsing).StatusCode
+  # Erwartet: 200
+
+  ----------------------------------------------------------------------------
+  10.2 Managed Server  (ueber den Node Manager)
+  ----------------------------------------------------------------------------
+
+  # Konsole http://localhost:7001/console -> Umgebung -> Server ->
+  # "Steuerung" -> WLS_FORMS (Variante FR: und WLS_REPORTS) anhaken ->
+  # "Starten" -> "Ja". Warten bis RUNNING (Seite neu laden, 2-5 min).
+  # OHS-Instanz (falls vorhanden): startComponent.cmd ohs1.
+
+  (Invoke-WebRequest -Uri http://localhost:9001/forms/frmservlet -UseBasicParsing).StatusCode
+  # Erwartet: 200 (Forms-Startseite)
+
+  ----------------------------------------------------------------------------
+  10.3 Reports-Server  (nur Variante FR)
+  ----------------------------------------------------------------------------
+
+  & "$env:DOMAIN_HOME\bin\startComponent.cmd" repserver01
+  # Name aus 0.5. Fragt ggf. nach dem Node-Manager-Kennwort.
+  # PRUEFEN: genauer Text. Keine Verbindung zum Node Manager (Lauf A):
+  # BEKANNTE PROBLEME "Node Manager plain / SSL" im vollstaendigen
+  # Dezember-Kochbuch.
+
+  Get-Process rwserver -ErrorAction SilentlyContinue | Select-Object Id, StartTime
+  # Erwartet: eine Zeile mit der Startzeit von eben.
+
+  ----------------------------------------------------------------------------
+  10.4 Reports-Status per rwservlet  (nur Variante FR)
+  ----------------------------------------------------------------------------
+
+  $RWBODY = @{ server = "repserver01"; statusformat = "xml" }
+
+  (Invoke-WebRequest -Uri http://localhost:9002/reports/rwservlet/getserverinfo -Method Post -Body $RWBODY -UseBasicParsing).Content
+  # Erwartet: XML mit <serverInfo ... und Engines mit status="1" (IDLE).
+  # Per POST, damit nichts in der URL (und im access.log) steht.
+  # Direkt nach dem Start antwortet der Reports-Server einige Sekunden
+  # mit REP-50001 "The server is initializing" (14c-Lauf 2026-11-18) -
+  # nach einer Minute wiederholen, erst dann bewerten.
+  # HTTP 499 / REP-52262 = Web-Befehl gesperrt oder Anmeldung noetig -
+  # kein Patchfehler; dann reicht ein echter Test-Report (10.8).
+  # PRUEFEN: in keinem der beiden Windows-Laeufe zurueckgemeldet.
+
+  ----------------------------------------------------------------------------
+  10.5 Laufen die Server mit dem richtigen JDK?
+  ----------------------------------------------------------------------------
+
+  Get-CimInstance Win32_Process -Filter "Name='java.exe' OR Name='javaw.exe'" | Select-Object ProcessId, ExecutablePath
+  # Erwartet: E:\Java\jdk-1.8\bin\java.exe (der Pfad des Links - richtig
+  # so), Reports-Engine ggf. ...\jre\bin\javaw.exe. Dazu EIN java.exe
+  # von ORDS aus E:\Java\jdk-21\bin\ (Kochbuch 03, richtig so). Tomcat
+  # erscheint hier nicht: Tomcat9.exe laedt C:\srv\java\openjdk-21\bin\
+  # server\jvm.dll und startet kein java.exe.
+  # Ein javaw.exe aus E:\oracle\fmw\oracle_common\jdk\... (Reports-
+  # Engine) laeuft seit Schritt 9 mit dem neuen JDK des Homes. PRUEFEN: welche
+  # Prozesse auf Windows das JDK des Homes nutzen, ist nicht belegt.
+
+  ----------------------------------------------------------------------------
+  10.6 Logs und EM
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem "$env:DOMAIN_HOME\servers\*\logs\*.log" | Where-Object { $_.LastWriteTime -ge (Get-Date).Date } | Select-String -Pattern "<Error>|<Critical>" | Select-Object -Last 15
+  # <Error>-Zeilen mit Zeitstempel NACH dem Start: kopieren, melden.
+
+  (Invoke-WebRequest -Uri http://localhost:7001/em -UseBasicParsing).StatusCode
+  # Erwartet: 200 (Anmeldeseite). Dann im Browser anmelden (prueft
+  # LibOVD + JDK 8u513).
+  # Fehler 500 "Service is not fully initialized yet", auch nach 10 min
+  # (Lauf A, schon VOR dem Patchen): BEKANNTE PROBLEME
+  # "EM ..." im vollstaendigen Dezember-Kochbuch.
+
+  Get-ChildItem "$env:DOMAIN_HOME\lib"
+  # Erwartet: nur die Dateien der Domain-Vorlage (z.B. readme.txt).
+  # Eine eigene .jar (Lauf A: log4j-1.2.17.jar) -> BEKANNTE PROBLEME
+  # "EM ..." im vollstaendigen Kochbuch - melden, nicht loeschen.
+  # PRUEFEN: Inhalt einer frischen 12.2.1.4-Domain hier nicht belegt.
+
+  ----------------------------------------------------------------------------
+  10.7 JAX-WS-Schalter  (seit November, README 3.2c)
+  ----------------------------------------------------------------------------
+
+  Get-ChildItem "$env:DOMAIN_HOME\servers\*\logs\*.log" | Where-Object { $_.LastWriteTime -ge (Get-Date).Date } | Select-String -Pattern "Invalid operation|JAXWS|FeatureCompatib" | Select-Object -Last 20
+  # Erwartet: keine Treffer mit Zeitstempel nach dem Start. Treffer von
+  # einem echten SOAP-Client -> melden (nur im Notfall wird der Schalter
+  # auf false gesetzt, KB694158). Forms / Reports sind nicht betroffen.
+  # PRUEFEN: in keinem der beiden Laeufe ausgewertet.
+
+  ----------------------------------------------------------------------------
+  10.8 Funktionstest  (mit einem Anwender)
+  ----------------------------------------------------------------------------
+
+  # - Forms ueber die gewohnte Adresse (nginx, https): anmelden, eine
+  #   Maske oeffnen, eine Abfrage ausfuehren.
+  # - Nach Schritt 7 (Forms-QPR 40384992) IMMER zusaetzlich von einem echten PC
+  #   aus, mit der Startart der Anwender: bei FSAL mit der NEUEN
+  #   frmsal.jar des Servers (Hash aus Schritt 7). Ein PC mit der alten Datei
+  #   zeigt "signer information does not match" (BEKANNTE PROBLEME).
+  #   PRUEFEN: auf Windows mit 40384992 noch nicht gelaufen.
+  # - Variante FR: einen Test-Report als PDF erzeugen (wie im Alltag);
+  #   wenn genutzt: E-Mail-Verteilung, Umlaute im DESNAME. Nach Schritt 9 laeuft
+  #   die Reports-Engine evtl. mit dem neuen JDK des Homes (10.5).
+  # - WebLogic-Konsole und EM: anmelden.
+
+  ----------------------------------------------------------------------------
+  10.9 Virenscanner-Ausnahme wieder entfernen  (falls in 3.8 gesetzt)
+  ----------------------------------------------------------------------------
+
+  # Windows Defender:
+  #   Remove-MpPreference -ExclusionPath E:\oracle\fmw, E:\SPB, E:\oracle\patch\cspu_dec2026
+
+  ----------------------------------------------------------------------------
+  10.10 Hat die Domain einen UMS-Server?  (nur lesend, zu Schritt 6)
+  ----------------------------------------------------------------------------
+
+  (Select-String -Path "$env:DOMAIN_HOME\config\config.xml" -Pattern "usermessagingserver").Count
+  # Erwartet: 0 = nur die UMS-Client-Bibliotheken, die UMS-Endpunkte
+  # gibt es nicht (so auf einem 14c-Testhost 2026-11-18; fuer 12.2.1.19-
+  # Domains nicht gemessen - PRUEFEN).
+  # Groesser 0 -> ein UMS-Server ist deployt: an den Verantwortlichen
+  # melden. CVE-2026-127432 (UMS, CVSS 8.6) braucht keine Anmeldung -
+  # dann ist Schritt 6 dringend und nicht nur Routine.
+
+
+================================================================================
+SCHRITT 11: Patchstand nachher  (als Administrator)
+================================================================================
+
+  & $OPATCH lspatches | Tee-Object -FilePath $env:LOGDIR\11_lspatches_after.txt
+
+  ----------------------------------------------------------------------------
+  11.1 Ist alles drin, was drin sein muss?
+  ----------------------------------------------------------------------------
+
+  $AFTER = Get-Content $env:LOGDIR\11_lspatches_after.txt
+
+  $DEZSOLL = "40205342","40330187","39646867","1221433","39567777","39487427","37056593","36789759","35965629","40081766","34809489","40022647","40357395","39995014","40059055","40154178","40300672","39726402","39425385","39951739","40384992","38787322","40350247"
+
+  foreach ($N in ($DEZSOLL + $NRS | Select-Object -Unique)) { "{0,-9} {1}" -f $N, $(if ($AFTER -match "^$N;") { "ok" } else { "FEHLT" }) }
+  # Erwartet: nur "ok" (23 Zeilen, mit OHS 24 - abgezaehlt, nicht
+  # gelaufen). PRUEFEN: die SPB-Teile sind aus KA1182 und dem November-
+  # Lauf B zusammengesetzt.
+  # "FEHLT" bei 39726402 und der November-Lauf meldete "not required"
+  #                                                       -> in Ordnung
+  # "FEHLT" bei 38787322 und Reports nicht im Home (0.5)  -> in Ordnung
+  # "FEHLT" bei 40350247 und Schritt 9 wurde ausgelassen  -> bekannt
+  # jedes andere "FEHLT" -> Log des Schritts lesen, melden.
+  # Die Liste prueft den Dezember-Zielstand im Ganzen, nicht nur die
+  # neuen Patches.
+
+  $AFTER | Select-String "WLS STACK PATCH BUNDLE|39114058"
+  # Erwartet: eine SPB-Zeile mit 12.2.1.4.261125; 39114058 nur, wenn
+  # WebGate im Home liegt (unveraendert seit November).
+
+  ----------------------------------------------------------------------------
+  11.2 Was ist weg?
+  ----------------------------------------------------------------------------
+
+  Compare-Object (Get-Content $env:LOGDIR\00_lspatches_before.txt) $AFTER | Where-Object { $_.SideIndicator -eq "<=" } | Select-Object -ExpandProperty InputObject
+  # Jede Zeile ist ein Patch, der VORHER da war und jetzt fehlt.
+  # In Ordnung sind nur (PRUEFEN, aus den Ablosungen abgeleitet):
+  #   40213450 (Marker SPB November), 39988961 (Third-Party November),
+  #   40047683 (OWSM), 40132160 (UMS), 38744525 (Forms-QPR),
+  #   40176880 (OHS, nur mit OHS im Home)
+  # Jede andere Nummer -> melden.
+
+  ----------------------------------------------------------------------------
+  11.3 Zahl der Patches - abgeleitet, nicht fest
+  ----------------------------------------------------------------------------
+
+  ($AFTER | Where-Object { $_ -match "^\d+;" }).Count
+  # Erwartet: Zahl vorher (0.4) - weg (11.2) + neu. Neu = die Zeilen
+  # "=>" von Compare-Object:
+  #   Compare-Object (Get-Content $env:LOGDIR\00_lspatches_before.txt) $AFTER | Where-Object { $_.SideIndicator -eq "=>" } | Measure-Object
+  # Fuer einen Server wie Lauf B abgezaehlt, nicht gelaufen:
+  #   vorher 26, weg 6 (Marker, Third-Party, OWSM, UMS, Forms-QPR, OHS),
+  #   neu 7 (dieselben sechs in neu + JDK im Home) -> nachher 27.
+  # Geht die Rechnung nicht auf -> melden.
+
+  & $OPATCH lsinventory -bugs_fixed > $env:LOGDIR\11_bugs_fixed_after.txt
+  # Nachweis. 1-2 min.
+
+
+================================================================================
+SCHRITT 12: Aufraeumen  (als Administrator, erst wenn alles laeuft)
+================================================================================
+
+  ----------------------------------------------------------------------------
+  12.1 Logs sichern  (liegen unter stage\, das gleich geleert wird)
+  ----------------------------------------------------------------------------
+
+  Copy-Item -LiteralPath $env:LOGDIR -Destination E:\oracle\patch\cspu_dec2026\logs_05_forms_reports_patch -Recurse
+
+  (Get-ChildItem E:\oracle\patch\cspu_dec2026\logs_05_forms_reports_patch).Count
+  # Erwartet: ca. 25-35 Dateien (abgeschaetzt). NICHT loeschen
+  # (Nachweis).
+
+  ----------------------------------------------------------------------------
+  12.2 stage\ leeren
+  ----------------------------------------------------------------------------
+
+  "STAGE=$env:STAGE"
+  # Erwartet: STAGE=E:\oracle\patch\cspu_dec2026\stage
+  # LEER -> NICHT weiter (Schritt 0.2).
+
+  # Lauf B (November): Remove-Item scheiterte hier mit "The directory
+  # is not empty"
+  # (Pfade ueber 260 Zeichen). robocopy kommt damit zurecht: es spiegelt
+  # einen LEEREN Ordner auf jeden Unterordner von stage\ (ausser logs)
+  # und leert ihn so. In stage\ liegt kein Link.
+  # PRUEFEN: in dieser Form noch nicht gelaufen.
+
+  $LEER = "E:\oracle\patch\cspu_dec2026\leer"
+
+  New-Item -ItemType Directory -Force -Path $LEER | Out-Null
+
+  (Get-ChildItem -LiteralPath $LEER -Force).Count
+  # Erwartet: 0. Nicht 0 -> NICHT weiter (der Ordner muss leer sein,
+  # robocopy /MIR macht das Ziel genau so wie die Quelle).
+
+  foreach ($D in (Get-ChildItem -LiteralPath $env:STAGE -Directory | Where-Object { $_.Name -ne "logs" })) { robocopy $LEER $D.FullName /MIR /NFL /NDL /NJH /NJS /NP | Out-Null; cmd /c rmdir "$($D.FullName)"; "{0,-12} {1}" -f $D.Name, $(if (Test-Path -LiteralPath $D.FullName) { "NOCH DA" } else { "weg" }) }
+  # Einige Minuten. Erwartet: je Ordner eine Zeile "weg" (je
+  # Patchnummer). "NOCH DA" -> den Namen melden.
+
+  Get-ChildItem -LiteralPath $env:STAGE -File | Remove-Item -Force
+
+  Get-ChildItem -LiteralPath $env:STAGE | Select-Object Name
+  # Erwartet: nur logs.
+
+  cmd /c rmdir $LEER
+
+  ----------------------------------------------------------------------------
+  12.3 Was bleibt liegen - und bis wann
+  ----------------------------------------------------------------------------
+
+  # E:\SPB\WLS_SPB_12.2.1.4.261125   bis zur Abnahme (SPB-Rollback braucht
+  #                                  es), dann wie 12.2 mit robocopy leeren
+  # zip\ (4-5 GB)                    bis zur Abnahme, dann loeschen
+  # E:\oracle\backup\cspu_dec2026\   1-2 Wochen, dann loeschen
+  # VM-Snapshot                      nach der Abnahme loeschen lassen
+  #                                  (alte Snapshots bremsen)
+  # logs_05_forms_reports_patch\     NICHT loeschen (Nachweis)
+  # .patch_storage                   optional nach 1-2 Wochen stabilem
+  #                                  Betrieb, alles gestoppt:
+  #                                  & $OPATCH util deleteinactivepatches -silent
+  #                                  (PRUEFEN: auf Windows nicht gelaufen)
+
+  ----------------------------------------------------------------------------
+  12.4 Sammellauf  (optional, nur lesend)
+  ----------------------------------------------------------------------------
+
+  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\collect_fmw_env.ps1 -Version
+  # Erwartet: 2026-12-07.7 oder neuer (sonst Tools von GitHub
+  # aktualisieren).
+
+  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\collect_fmw_env.ps1
+  # Fragt zweimal nach einer Passphrase (verdeckt) - getrennt mitteilen.
+  # Die erste Zeile nennt das Ausgabe-Verzeichnis ("Output directory:
+  # C:\tools\fmw_tools\tools\out").
+  # Erwartet am Ende: "Archive : ...\fmw_collect_<host>_<zeit>.zip.enc"
+  # PRUEFEN: das Verhalten ab Tools 2026-12-07.7 ist auf Windows noch
+  # nicht gelaufen.
+
+
+
+================================================================================
+ROLLBACK  (nur im Notfall, alles gestoppt wie SCHRITT 3.2 / 3.3)
+================================================================================
+
+  Was                          Wie
+  ---------------------------  ------------------------------------------------
+  Alles / Home defekt          VM-Snapshot zurueckspielen - sicherster und
+                               schnellster Weg. Ohne Snapshot: oracle_home.zip
+                               (nur wenn 3.6 lief) + inventory.zip auspacken,
+                               vorher das defekte Home umbenennen (nicht
+                               loeschen).
+  Domain-Konfiguration         domain_home.zip (3.5) - Domain umbenennen, ZIP
+                               mit tar.exe -x -f ... -C <DOMPARENT> auspacken
+  SPB komplett (Schritt 4)     Set-Location "$SPBDIR\tools\spbat\generic\SPBAT"
+                               & .\spbat.bat -phase rollback -oracle_home
+                               $env:ORACLE_HOME   (PRUEFEN: Syntax, nie
+                               gelaufen). Danach ist der November-SPB-Stand
+                               NICHT automatisch zurueck: Snapshot, oder
+                               das November-SPB neu (E:\SPB\
+                               WLS_SPB_12.2.1.4.261027, falls noch da)
+  JDK im Home (Schritt 9)      & $OPATCH rollback -id 40350247 -silent
+                               -jre $env:JDK_LINK, sonst 9.A
+  Einzelne Patches (5-8)       & $OPATCH rollback -id <nr> -silent
+                               in umgekehrter Reihenfolge (40307479,
+                               40384992, 40300672, 40357395)
+  Abgeloeste Patches           kommen mit dem Rollback des neuen Bundles NICHT
+                               von selbst zurueck (40047683, 40132160,
+                               38744525, 40176880) - Snapshot, oder die
+                               November-ZIPs neu einspielen
+  - Forms-QPR zurueck          die PCs mit der neuen frmsal.jar brauchen dann
+                               wieder die alte (Hash aus 7: 07_jar_hash_
+                               before.txt)
+  Virenscanner-Ausnahme        Remove-MpPreference (10.9)
+
+
+================================================================================
+BEKANNTE PROBLEME
+================================================================================
+
+  Die BEKANNTEN PROBLEME des vollstaendigen Dezember-Kochbuchs gelten auch
+  hier (Inventory-Sperre, "Copy failed", Pfadlaenge, UTF-16-Logs, EM und
+  log4j, Node Manager plain / SSL, REP-50001). Die wichtigsten fuer
+  diesen Lauf:
+
+  Problem: "Unable to lock Central Inventory" / "OPatch failed with error
+           code 73"
+  Ursache: PowerShell ohne "Als Administrator ausfuehren", oder ein anderer
+           OPatch-Lauf haelt die Sperre
+  Loesung: Fenster als Administrator neu oeffnen, Schritt 0.2.
+
+  Problem: "CheckActiveFilesAndExecutables failed" / "Copy failed" /
+           "Access is denied"
+  Ursache: Ein Prozess benutzt noch eine Datei des Homes (frmweb.exe,
+           rwserver.exe, javaw.exe, Derby-java, ein Explorer-Fenster) oder
+           der Virenscanner haelt sie offen
+  Loesung: 3.3 wiederholen, Prozess beenden (resmon.exe -> CPU ->
+           "Zugeordnete Handles"), dann den Patch wiederholen.
+
+  Problem: "Sub-set patch [...] has become inactive due to the application
+           of a super-set patch [...]. Please refer to Doc ID 2161861.1"
+  Ursache: der November-Patch ist im neuen enthalten
+  Loesung: Hinweis, kein Fehler - der alte Patch verschwindet aus
+           lspatches (11.2).
+
+  Problem: 0.4 meldet "FEHLT" fuer November-Patches
+  Ursache: der November-Lauf war nicht vollstaendig (oder ein anderer
+           Stand)
+  Loesung: STOP - vollstaendiges Kochbuch
+           05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_Kochbuch_de.txt
+
+  Problem: OPatch fuer 40350247 (JDK im Home) bricht ab oder meldet, dass
+           Dateien des eigenen Java belegt sind
+  Ursache: OPatch lief mit dem JDK aus oracle_common\jdk (ohne -jre, oder
+           .globalEnv.properties zeigt ins Home, KB175049), oder ein
+           Prozess nutzt das JDK des Homes noch (Reports-Engine)
+  Loesung: 9.3 wiederholen: -jre $env:JDK_LINK, Prozesspruefung 3.3 und
+           9.1. Bei einem halb eingespielten Patch: Snapshot, oder 9.A.
+           (Vom 14c-Lauf 2026-12-16 abgeleitet, PRUEFEN auf 12c.)
+
+  Problem: Forms startet am PC nicht (FSAL): SecurityException "class
+           oracle.forms.engine.Main's signer information does not match
+           signer information of other classes in the same package"
+  Ursache: alte lokale frmsal.jar mit dem neuen frmall.jar der Forms-QPR
+           (Schritt 7)
+  Loesung: lokale frmsal*.jar am PC durch die des Servers ersetzen. Kein
+           Neusignieren noetig (Linux-Kunde, 2026-11-02).
+
+  Problem: Download: FAIL fuer 40357906 / 38098858 / 38832179
+  Ursache: 40357906 noch nicht auf MOS, die anderen nur Linux - nur mit
+           -All werden sie angefragt
+  Loesung: mit -Only laden (1.2).
+
+  Problem: SOAP-Client erhaelt "Invalid operation" (SOAP-Fault)
+  Ursache: JAX-WS-Schalter des PSU 40205342 (seit November, unveraendert)
+  Loesung: Aufruf des Clients korrigieren; nur im Notfall den Schalter
+           JAXWSRejectUnknownSEIOperationsEnabled auf false (KB694158).
+
+
+================================================================================
+WEITERGEHENDE INFORMATIONEN
+================================================================================
+
+  Repo (IHateWeblogic):
+    70-Customer-Projects/FormsReports12_patch_cspu_2026-12/windows/
+      05-forms_reports_patch_windows.md (Erklaerung, englisch)
+      05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_Kochbuch_de.txt
+      patches_cspu_forms_reports_12c_dec2026_windows.csv
+    70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/
+      05-Forms_Reports_Patch_CSPU_Nov2026_full_Windows_Kochbuch_de.txt
+      (Vorgaenger, Zielstand November)
+    70-Customer-Projects/FormsReports12_patch_cspu_2026-11/linux/README.md
+      (Patch-Fakten der unveraenderten Patches, JAX-WS 3.2c, OHS 3.5b)
+    70-Customer-Projects/tools/powershell/README.md (Tools)
+  MOS: KA1182 (Patch Advisor), CPU471 (FMW CSPU Dez 2026, Patch -> CVE),
+       KA204 (Forms-/Reports-QPR, frmsal.jar), KB694158, KB175049,
+       KB187736, Doc ID 2161861.1, Doc ID 2874016.1
+  Oeffentlich: https://www.oracle.com/security-alerts/cspudec2026.html
+  Tools: https://github.com/gpipperr/IHateWeblogic/tree/main/
+         70-Customer-Projects/tools
+
+================================================================================

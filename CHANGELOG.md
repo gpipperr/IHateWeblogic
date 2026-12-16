@@ -44,6 +44,15 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
   cookbooks stay at the November state (decision of this cycle).
 - **K patch storage of the test host:** December ZIPs moved from the staging area into place, replaced ones
   archived as `patches_20261216_134741_cspunov2026/`.
+- **12c blueprint December 2026:** new folder
+  [FormsReports12_patch_cspu_2026-12](70-Customer-Projects/FormsReports12_patch_cspu_2026-12/README.md) from
+  KA1182 / CPU471 (seven new patches: Forms QPR 40384992 with a Windows x64 file, SPB 40360171, OWSM 40357395,
+  UMS 40300672, OHS 40307479, **FMW JDK SPU 40350247** for `oracle_common/jdk`; Reports QPR 40357906 not on MOS).
+  Linux full and cumulative cookbook on top of CSPU November 2026, Windows step 05 full and, for the first time,
+  cumulative; Windows steps 01 to 04 link to November. No 12c run of the December set yet (`PRUEFEN:`). The
+  November 12c folder is frozen.
+- **ORDS / APEX folder renamed** `OrdsApex_Patch_cspu_202611` → [OrdsApex_Patch_cspu_202612](70-Customer-Projects/OrdsApex_Patch_cspu_202612/README.md)
+  (December has no ORDS / APEX row, the cookbook already targets ORDS 26.3.2 / APEX 26.2.2 – no copy).
 
 ## 2026-12-15
 
@@ -93,7 +102,7 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
   log, SHA-256 of ORDS 26.3.2, flashback needs the Enterprise Edition.
   [Windows step 03](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/03-ords_apex_update_windows.md),
   [step 04 Tomcat](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/windows/04-tomcat_update_jdk21_windows.md),
-  [Linux cookbook](70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md).
+  [Linux cookbook](70-Customer-Projects/OrdsApex_Patch_cspu_202612/README.md).
   `12-APEX-Ords/02-install-apex.sh` no longer counts `not ok` lines of older install logs (not yet run with `--apply`).
 - **`C:\srv\logs\nginx` is the standard log directory for Nginx on Windows**:
   [nginx_windows.md](80-FMW-Architecture/nginx_windows.md#1-layout--a-versioned-directory-and-a-link) with the two
@@ -431,7 +440,7 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
 ## 2026-11-26
 
 - **ORDS / APEX cookbook CSPU Nov 2026**
-  ([70-Customer-Projects/OrdsApex_Patch_cspu_202611/](70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md)):
+  ([70-Customer-Projects/OrdsApex_Patch_cspu_202612/](70-Customer-Projects/OrdsApex_Patch_cspu_202612/README.md)):
   German, simple manual way for an existing standalone ORDS 26.x → 26.3.1
   plus the APEX 26.2 Patch Set Bundle 40040466 (→ 26.2.1), from the
   application server.

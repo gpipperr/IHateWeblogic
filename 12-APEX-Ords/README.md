@@ -507,7 +507,7 @@ invalid objects in an application schema → `exec
 sys.utl_recomp.recomp_serial('<SCHEMA>')`. Manual cookbook for a customer
 installation (ORDS update + APEX patch from the application server, German /
 English, uses the same scripts):
-[OrdsApex_Patch_cspu_202611](../70-Customer-Projects/OrdsApex_Patch_cspu_202611/README.md).
+[OrdsApex_Patch_cspu_202612](../70-Customer-Projects/OrdsApex_Patch_cspu_202612/README.md).
 
 The ORDS part is scripted:
 [`06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh).

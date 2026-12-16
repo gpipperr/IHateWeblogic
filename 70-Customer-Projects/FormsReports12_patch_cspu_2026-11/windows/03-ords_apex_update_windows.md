@@ -54,7 +54,7 @@ APEX**, 04 Tomcat 9.0.124 + OpenJDK 21 (only for own applications), 05 Forms
 leaves NSSM in `C:\srv\nssm-2.24\win64\`, which step 03 reuses. The Linux
 analysis of the same cycle ([../linux/README.md](../linux/README.md)) covers
 only the FMW home; ORDS and APEX on Linux are in
-[OrdsApex_Patch_cspu_202611](../../OrdsApex_Patch_cspu_202611/README.md)
+[OrdsApex_Patch_cspu_202612](../../OrdsApex_Patch_cspu_202612/README.md)
 (ORDS standalone, no Tomcat, APEX already 26.2).
 
 ## What changes
@@ -355,13 +355,13 @@ repairs this case).
   its own Oracle JDK 21 from the Windows ZIP of 35702194 under `E:\Java\jdk-21`;
   the server JDK 8 of WebLogic stays separate (step 01).
 - **Start state.** The Linux ORDS cookbook of this cycle
-  ([OrdsApex_Patch_cspu_202611](../../OrdsApex_Patch_cspu_202611/README.md))
+  ([OrdsApex_Patch_cspu_202612](../../OrdsApex_Patch_cspu_202612/README.md))
   started from standalone. Run A on Windows started from Tomcat, so Windows
   carries the migration (state T) as well as the plain update (state S).
 - **APEX release upgrade.** The Linux run started from APEX 26.2 and needed
   only `catpatch.sql`. Run A started from 24.2 and needed `apexins.sql`, the
   language pack, the ORA-02298 fix and a full new images folder.
-- **ORDS version.** The README of OrdsApex_Patch_cspu_202611 names 26.3.1
+- **ORDS version.** The README of OrdsApex_Patch_cspu_202612 names 26.3.1
   as the fix of the CSPU. `ords-latest.zip` was 26.3.2 on 2026-12-03; 26.3.1
   or newer is enough.
 - **`APEX_PUBLIC_ROUTER` in `proxy_users`.** The run A cookbook said the
@@ -427,7 +427,7 @@ not part of this step.
   §2a, §2b, §5b (read 2026-12-09).
 - [09-Install/docs/40-forms_client_distribution.md](../../../09-Install/docs/40-forms_client_distribution.md)
   (content of the Windows ZIP of 35702194, read 2026-12-09).
-- [OrdsApex_Patch_cspu_202611/README.md](../../OrdsApex_Patch_cspu_202611/README.md)
+- [OrdsApex_Patch_cspu_202612/README.md](../../OrdsApex_Patch_cspu_202612/README.md)
   and its German cookbook (read 2026-12-09).
 - Oracle REST Data Services 26.3 Installation and Configuration Guide, table
   of contents and "Deploying and Monitoring Oracle REST Data Services"

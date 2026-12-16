@@ -89,8 +89,8 @@
                  (standalone.*-Einstellungen), 5.6 (systemd-Dienst),
                  5.7 (nginx), 5.8 (Pruefung), 6 (Upgrade, Image-Praefix)
                  - Linux-Muster, auf dem Testhost gelaufen
-               - IHateWeblogic/70-Customer-Projects/OrdsApex_Patch_cspu_202611/
-                 README.md + ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt
+               - IHateWeblogic/70-Customer-Projects/OrdsApex_Patch_cspu_202612/
+                 README.md + ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt
                  (Linux, ORDS standalone, gelaufen 2026-11-30)
                - IHateWeblogic/80-FMW-Architecture/ords_architecture.md
                  (1 Tomcat/WebLogic-Deployment und 26.4, 1b Konfiguration

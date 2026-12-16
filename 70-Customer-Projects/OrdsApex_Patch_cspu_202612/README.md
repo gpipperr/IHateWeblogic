@@ -1,11 +1,21 @@
 ---
-nav_title: "ORDS / APEX – CSPU Nov 2026"
-title: "ORDS 26.3.1 update and APEX 26.2 patch (26.2.1 or newer) from the application server"
-description: "Cookbook in German and English: update a standalone ORDS 26.x (Jetty, systemd) to 26.3.1 or newer and apply the APEX 26.2 Patch Set Bundle 40040466 from the application server, step by step."
-permalink: /70-Customer-Projects/OrdsApex_Patch_cspu_202611/
+nav_title: "ORDS / APEX – CSPU Dec 2026"
+title: "ORDS 26.3 update and APEX 26.2 patch (26.2.2) from the application server"
+description: "Cookbook in German and English, valid for the CSPU November and December 2026: update a standalone ORDS 26.x (Jetty, systemd) to 26.3.2 and apply the APEX 26.2 Patch Set Bundle 40040466 (26.2.2) from the application server, step by step."
+permalink: /70-Customer-Projects/OrdsApex_Patch_cspu_202612/
 ---
 
-# ORDS update and APEX patch – CSPU November 2026
+# ORDS update and APEX patch – CSPU December 2026
+
+The CSPU December 2026 has no row for ORDS or APEX (risk matrices of the
+advisory, read 2026-12-16). The current versions are ORDS 26.3.2 and APEX 26.2.2;
+both are functional releases without a CVE, the security minimum of
+November (ORDS 26.3.1, APEX 26.2.1) stays. The cookbook of November
+already targets 26.3.2 / 26.2.2, so it is not copied: this folder was
+renamed from `OrdsApex_Patch_cspu_202611` and the files from `..._Nov2026`
+to `..._Dec2026` on 2026-12-16. The procedure is unchanged.
+
+## Why the November cycle needed it
 
 The CSPU November 2026 (Oracle CPU431, Database Products) marks
 **ORDS 24.2.0 – 26.3.0** (up to CVSS 9.8) and **APEX 26.2.0**
@@ -21,8 +31,8 @@ The cookbook is the short, manual way for an existing installation. It does
 not use the IHateWeblogic scripts. The German file is the master, the English
 one is a translation of the same procedure (2026-12-15):
 
-- German: [ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt)
-- English: [ORDS_APEX_Patch_Cookbook_CSPU_Nov2026_en.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Cookbook_CSPU_Nov2026_en.txt)
+- German: [ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202612/ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt)
+- English: [ORDS_APEX_Patch_Cookbook_CSPU_Dec2026_en.txt](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/OrdsApex_Patch_cspu_202612/ORDS_APEX_Patch_Cookbook_CSPU_Dec2026_en.txt)
 
 Optional, if the customer tools are on the server: the read-only SQL checks of
 [tools/sql](../tools/sql/README.md) – `apex_db_status.sql` before (1.8) and
@@ -69,10 +79,11 @@ start while `f?p=` applications run, ORDS logs ORA-00604 / ORA-00942 in the
 handler lookup – seen once at a customer, a flush of the shared pool fixed it,
 the cause is not proven (both cookbooks, section "Known problems").
 
-State 2026-12-15: the CSPU December 2026 was published on 2026-12-15 (US time).
-Whether it names a newer ORDS or a new issue of the APEX bundle is not checked
-yet – `ords-latest.zip` and patch 40040466 can change without a new name, so
-compare size and SHA-256 at the download (step 2.3).
+State 2026-12-16: the CSPU December 2026 names neither ORDS nor APEX. APEX
+26.2.2 was applied on our test host with `12-APEX-Ords/03-patch-apex.sh` on
+2026-12-16 (sign-in page 200, two rows in `APEX_PATCHES`). `ords-latest.zip`
+and patch 40040466 can still change without a new name, so compare size and
+SHA-256 at the download (step 2.3).
 
 ## Related
 

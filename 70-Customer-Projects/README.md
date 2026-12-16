@@ -80,12 +80,27 @@ Started here as a customer project (builder-only Windows Server, live
 2026-11-13 it is a main folder of the library: installation, Git check-in
 with PowerShell scripts and the GitLab deployment to DEV and PROD.
 
-### Oracle Forms & Reports 12.2.1.19 – Patch Analysis CSPU November 2026 (English, Linux and Windows)
+### Oracle Forms & Reports 12.2.1.19 – Patch Analysis CSPU December 2026 (English, Linux and Windows)
+
+→ [FormsReports12_patch_cspu_2026-12/README.md](FormsReports12_patch_cspu_2026-12/README.md)
+
+Current cycle for the Forms & Reports 12.2.1.19 home (FMW 12.2.1.4), written
+2026-12-16 from KA1182 / CPU471, no run yet. Seven new patches: Forms QPR
+40384992 (CVE up to 9.9, now also for Windows x64), WLS SPB 40360171, OWSM,
+UMS, OHS and the first FMW JDK SPU (40350247) for `oracle_common/jdk`; the
+Reports QPR 40357906 is not on MOS yet. **Linux**
+([linux/README.md](FormsReports12_patch_cspu_2026-12/linux/README.md)): full
+run and cumulative on top of CSPU November 2026, list
+[patches_cspu_forms_reports_12c_dec2026.csv](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/FormsReports12_patch_cspu_2026-12/linux/patches_cspu_forms_reports_12c_dec2026.csv).
+**Windows Server** ([windows/README.md](FormsReports12_patch_cspu_2026-12/windows/README.md)):
+step 05 full and cumulative; steps 01 to 04 stay those of November.
+
+### Oracle Forms & Reports 12.2.1.19 – Patch Analysis CSPU November 2026 (English, Linux and Windows, frozen)
 
 → [FormsReports12_patch_cspu_2026-11/README.md](FormsReports12_patch_cspu_2026-11/README.md)
 
-Current cycle for the Forms & Reports 12.2.1.19 home (FMW 12.2.1.4), split
-since 2026-12-09 into two sections. **Linux**
+Previous cycle, frozen 2026-12-16 (the Windows steps 01 to 04 are still the
+current ones), split since 2026-12-09 into two sections. **Linux**
 ([linux/README.md](FormsReports12_patch_cspu_2026-11/linux/README.md)): delta to
 CPU October 2026 (JDK / JRE 8u513, WLS SPB 40213323, ADF, OPSS, UMS and OHS
 bundles), CVE → patch mapping from MOS CPU450, the new JAX-WS gate of the
@@ -191,9 +206,9 @@ file with the old path (23 on the 14.1.2 test host, incl. `oui/` and
 manual twin of
 [07-Maintenance/domain_jdk_path.sh](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/domain_jdk_path.sh).
 
-### ORDS 26.3.1 update + APEX 26.2.1 patch – CSPU November 2026 (German cookbook)
+### ORDS 26.3 update + APEX 26.2 patch – CSPU November / December 2026 (German cookbook)
 
-→ [OrdsApex_Patch_cspu_202611/README.md](OrdsApex_Patch_cspu_202611/README.md)
+→ [OrdsApex_Patch_cspu_202612/README.md](OrdsApex_Patch_cspu_202612/README.md)
 
 The short manual way for an existing standalone ORDS (Jetty, systemd) with
 APEX 26.2 in a PDB, done from the application server:

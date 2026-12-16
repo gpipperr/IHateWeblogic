@@ -7,6 +7,11 @@ permalink: /70-Customer-Projects/FormsReports12_patch_cspu_2026-11/
 
 # Oracle Forms & Reports 12.2.1.19: CSPU November 2026
 
+> **Frozen – do not edit.** State of the CSPU November 2026 cycle. Current
+> cycle: [FormsReports12_patch_cspu_2026-12](../FormsReports12_patch_cspu_2026-12/README.md) (CSPU December 2026).
+> The Windows steps 01 to 04 of this folder stay valid for December and are
+> linked from there.
+
 This folder patches an Oracle Forms & Reports 12.2.1.19 server (FMW
 Infrastructure / WebLogic Server 12.2.1.4) to the **CSPU November 2026**
 (Critical Security Patch Update, released 2026-11-17). It has two sections:
@@ -69,7 +74,7 @@ step 03.
 On the Linux hosts of this library the front is nginx or the colocated
 Oracle HTTP Server (patched by the OHS bundle, Linux section 3.5) and ORDS
 runs standalone; ORDS and APEX on Linux are covered in
-[OrdsApex_Patch_cspu_202611](../OrdsApex_Patch_cspu_202611/README.md).
+[OrdsApex_Patch_cspu_202612](../OrdsApex_Patch_cspu_202612/README.md).
 The database itself (RU, MRP) has its own window and is not part of this
 folder.
 

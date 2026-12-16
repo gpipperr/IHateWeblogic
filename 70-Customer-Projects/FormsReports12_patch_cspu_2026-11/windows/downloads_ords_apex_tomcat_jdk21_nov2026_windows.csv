@@ -2,7 +2,7 @@
 # Blueprint for a Windows Forms & Reports 12.2.1.19 server with ORDS standalone (Jetty, service ords via NSSM) and, only for the customer's own applications, Apache Tomcat 9 (Procrun service Tomcat9).
 # Built from run A (Windows Server 2022, 2026-12-02; ORDS/APEX part on 2026-12-03) and run B (Windows Server 2025, 2026-12-08).
 # Cookbooks: 03-ORDS_APEX_Update_CSPU_Nov2026_Windows_Kochbuch_de.txt and the cookbook of step 04 (same folder)
-# Source of numbers / hashes: OrdsApex_Patch_cspu_202611/ORDS_APEX_Patch_Kochbuch_CSPU_Nov2026_de.txt,
+# Source of numbers / hashes: OrdsApex_Patch_cspu_202612/ORDS_APEX_Patch_Kochbuch_CSPU_Dec2026_de.txt,
 #   09-Install/oracle_software_version.conf, run A download list (2026-12-03)
 #
 # MOS rows: APEX Patch Set Bundle 40040466 and Oracle JDK 21 35702194 (both cookbook 03). Tomcat and its OpenJDK come without login (manual lines below).

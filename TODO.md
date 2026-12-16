@@ -89,9 +89,11 @@ Next cycle: **CPU January 2027** (2027-01-19, also the Java CPU) – `patch_cycl
 - [ ] **CVE-2026-127467 (Forms 12c)** mapped to no 12c patch in CPU471, **CVE-2026-127566 /
   -127511 / -144304 (Oracle Analytics)** to no patch in CPU472 – ask Oracle (SR) before telling a
   customer they are closed.
-- [ ] **12c blueprint December 2026** (Forms QPR 40384992 for 12.2.1.19, Linux + Windows; Reports
-  40357906 not on MOS) – only when a 12c customer is due; `rules/patch_windows_na.txt`: Forms
-  fallback 38744525 can go once 40384992 is the target.
+- [ ] **12c blueprint December 2026** – folder written 2026-12-16
+  ([FormsReports12_patch_cspu_2026-12/](70-Customer-Projects/FormsReports12_patch_cspu_2026-12/README.md)),
+  open: READMEs of SPB 40360171 / OWSM 40357395 / OHS 40307479 / FMW JDK SPU 40350247 (replace the
+  `PRUEFEN:` marks), Reports 40357906 addendum, first run (Linux / Windows); `rules/patch_windows_na.txt`:
+  Forms fallback 38744525 can go once 40384992 is the target.
 - [ ] **`40-` frmsal freshness check** (read-only: bundle `frmsal` ≠ home `frmsal.jar` → WARN) –
   the December Forms QPR showed the need.
 
