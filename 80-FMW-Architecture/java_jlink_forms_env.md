@@ -388,7 +388,14 @@ move (section 8). JDK 27 is no option (no `jdk.jsobject`, section 2.5).
 5. Ship the image (ZIP) with `frmsal.jar` of **the same Forms server**
    ("version-specific", **documented**); start with
    `javaw -jar frmsal.jar -url "…config=standaloneapp" -cert_truststore java`.
-6. Rebuild at every Java CPU / Security Alert and after the CA changes.
+6. Rebuild at every Java CPU / Security Alert and after the CA changes. A
+   Forms QPR does not touch the runtime, but it can bring a new `frmsal.jar`:
+   rebuild the bundle (`40- --apply`) after every Forms QPR (CSPU December
+   2026: 40313904, new `frmsal.jar`). The FMW JDK patch of the same cycle
+   (40348873, `oracle_common/jdk` on the server) does not change the client
+   runtime either: `jlink` takes the JDK of `FORMS_CLIENT_JLINK_HOME` /
+   `JDK_HOME` and the client JDK patch (`CLIENT_JDK_PATCH_NR`, 21.0.13.1,
+   unchanged in December).
 
 Automated by [`09-Install/40-oracle_forms_client_bundle.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/40-oracle_forms_client_bundle.sh)
 (live on the test host since 2026-10-23, at the first customer since

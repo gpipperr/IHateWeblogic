@@ -197,6 +197,58 @@ of places and who writes them:
 `[default]` – it never replaces the file
 ([09-Install/docs/14-forms-detail-settings.md](../09-Install/docs/14-forms-detail-settings.md) Step 4).
 
+### 2.2 URL parameters – `restrictedURLparams`
+
+`restrictedURLparams` in `[default]` of `formsweb.cfg` lists the parameters a
+user may not set in the start URL. Oracle's value on 14.1.2 is
+`pageTitle,HTMLbodyAttrs,HTMLbeforeForm,HTMLafterForm,log` (**confirmed
+(code)**, `$ORACLE_HOME/forms/templates/config/formsweb.cfg`; the same in the
+deployed file of the test host). The template has no comment for the key, and
+Oracle's 14.1.2 parameter reference could not be reached on 2026-12-16: the
+behaviour below comes from our own test.
+
+The value `ALL` was tested on the test host on 2026-12-16 with FSAL (the Forms
+Standalone Launcher, [forms_fsal.md](forms_fsal.md)), Forms QPR 40313904
+applied (**confirmed (live)**):
+
+| Start URL (`/forms/frmservlet?...`) | Result with `restrictedURLparams=ALL` |
+|---|---|
+| `config=standaloneapp&form=test_form` | `FRM-93150: The following restricted parameters cannot be specified in the URL: form`, no session |
+| `config=standaloneapp&form=test_form&lookAndFeel=Generic` | FRM-93150, lists `form` and `lookAndFeel` |
+| `config=standaloneapp` | session starts; the form comes from the section, without one from `[default]` (Oracle's sample `form=test.fmx`) |
+| `config=standaloneapp`, `form=test_form` in `[standaloneapp]` | session starts |
+
+With `ALL` only `config=` is left in the URL. Everything else (form, `userid`,
+`otherparams`, look and feel) comes from the section. A user can no longer
+start another form or pass their own parameters by editing the URL. The change
+took effect without a restart of WLS_FORMS.
+
+Before switching to `ALL`:
+
+- One section per application with its `form=` and everything else the start
+  needs; the URL names only the section.
+- The client start must not carry `form=`. The bundle of this library appends
+  `&form=$FORMS_CLIENT_FORM` to the start URL
+  ([`40-oracle_forms_client_bundle.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/40-oracle_forms_client_bundle.sh)):
+  with `ALL`, `FORMS_CLIENT_FORM` has to stay empty and the form must stand in
+  the section. Neither `14-` nor `40-` does this today (**open**, TODO
+  "Forms hardening").
+- Browser, Java Web Start starts and bookmarks of users with parameters in
+  the URL break the same way.
+- Forms QPR level: bug 37623466 "`restrictedURLparams=ALL` broke FSAL" is
+  fixed in the 14.1.2 QPR 39842516 (September 2026) and therefore in 40313904;
+  for 12.2.1.19 the README of the QPR 39888613 names it (**documented**, patch
+  READMEs). Older homes: test first.
+- Whether the key also works per section, not only in `[default]`: **open**.
+- Effect on the Forms CVEs of December 2026 (CVE-2026-127467 to -127470):
+  **unknown**, Oracle names no setting that closes them. It reduces what a user
+  can change, it does not replace the patch.
+
+Way back: put the backup of `formsweb.cfg` back; the servlet reads the file
+again, no restart. Today `14-` leaves Oracle's value; the customer
+configuration import (`00-Setup/customer_conf_import.sh`, rule
+`FORMS_URLPARAMS`) replaces a customer's own list with it.
+
 ## 3. Runtime pooling (prestart)
 
 "Forms Runtime Pooling (or Forms Runtime prestart) enables the startup of a

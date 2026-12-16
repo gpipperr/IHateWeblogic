@@ -56,6 +56,13 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
 
 ## 2026-12-15
 
+- **Forms `restrictedURLparams` tested and documented** (new
+  [forms_runtime_architecture.md §2.2](80-FMW-Architecture/forms_runtime_architecture.md#22-url-parameters--restrictedurlparams)):
+  with `ALL` only `config=` stays in the URL, `form=` gives FRM-93150 (test host 2026-12-16, value set
+  back because the client bundle passes `form=`). FSAL fixes of the Forms QPRs (proxy, certificate host
+  name, `restrictedURLparams=ALL`) in `forms_fsal.md`, Forms row in `security_overview.md` §3,
+  `java_jlink_forms_env.md` §5 (bundle after a Forms QPR, FMW JDK patch does not touch the client
+  runtime); TODO: own hardening page + collector / analysis security section.
 - **Review of the switch:** `cve_inventory.sh` now expects the FMW JDK patch (`FMW_JDK_PATCH_NR`,
   installed / superseded / MISSING) instead of judging only the age of `oracle_common/jdk`; the sweep
   command in `docs/update_lib_to_act_cpu.md` §6 fixed (an exclude with a trailing `/` excluded nothing)

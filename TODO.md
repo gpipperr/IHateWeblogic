@@ -232,6 +232,24 @@ Next cycle: **CPU January 2027** (2027-01-19, also the Java CPU) – `patch_cycl
 
 ## Security hardening
 
+- [ ] **Own Forms / Reports hardening document + collector / analysis security section** (noted
+  2026-12-16 after the `restrictedURLparams=ALL` test,
+  [forms_runtime_architecture.md §2.2](80-FMW-Architecture/forms_runtime_architecture.md#22-url-parameters--restrictedurlparams)):
+  - Draft one hardening page for the Forms & Reports application layer (today spread over
+    `security_overview.md` §3, `stig_weblogic_forms_reports.md`, `09-Install/docs/80-oracle_security.md`,
+    `14-forms-detail-settings.md`, the local CVE mitigation notes of the December cycle): `formsweb.cfg`
+    (`restrictedURLparams`, `allow_debug`, test form in `[default]`, `userid=`), `default.env`
+    (`FORMS_RESTRICT_ENTER_QUERY` – FALSE on the test host, `14-` does not set it), WebUtil
+    `accessControl`, Reports web commands / `cgicmd.dat`, Nginx `/forms/` allow list, loopback ports.
+    Each with Oracle default, our value, test, way back.
+  - `restrictedURLparams=ALL` usable only when the form stands in the section: `14-` writes `form=` into
+    `FORMS_CLIENT_CONFIG`, `40-` builds the start URL without `form=` (new switch, e.g.
+    `FORMS_URLPARAMS_ALL=true`), then test on the test host incl. the Windows client. Test config kept:
+    `formsweb.cfg.test_restrictedURLparams_ALL_20261216` (test host, not in Git).
+  - Collector `collect_fmw_env.sh` (security section `46_security.txt`) + the analysis: read
+    `restrictedURLparams`, `allow_debug`, `form=` / `userid=` in `[default]` and per section,
+    `FORMS_RESTRICT_ENTER_QUERY`, WebUtil `accessControl`; rate them against the hardening page (WARN /
+    INFO) and show them in the "Security" part of both reports. Run `make_customer_zip.sh --apply` after.
 - [ ] **Library secrets (`.des3`) weaker than needed** (found 2026-11-19 with
   the wlsmon concept): key = disk UUID / `machine-id`, readable by every local
   user; `openssl -pass pass:…` puts it into the process list for a moment;

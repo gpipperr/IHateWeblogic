@@ -59,6 +59,7 @@ testing)" (**documented**, [PDF] p.7) – load tests:
 | `-bypassHostnameVerification` | – | new, "strongly discouraged for production cases" | documented [RN14], [WF14] |
 | `-clearcache` | listed in the 12.2.1.19 brief | listed as new in the 14.1.2 release notes (`-clearCache`) | documented [PDF] p.20, [RN14] – the two sources disagree on the version |
 | Self-update of `frmsal.jar` (`fsalEnableAutoUpdate`, update dialog `fsalUpdateDialogText`) | – | new: "auto-updating within the same major release (for example, for patch updates)" | documented [RN14]; keys **confirmed (code)** in the template comments |
+| `restrictedURLparams=ALL` in `formsweb.cfg` (only `config=` in the URL) | FSAL fixed by the QPR 39888613 (bug 37623466) | FSAL fixed by the QPR 39842516 (Sep 2026), in 40313904; tested 2026-12-16: `form=` in the URL → FRM-93150 | documented (patch READMEs); 14c **confirmed (live)**, [forms_runtime_architecture.md §2.2](forms_runtime_architecture.md#22-url-parameters--restrictedurlparams) |
 | Server-side minimum Java (`fsalJavaVersion`) | yes | yes – but Oracle's template still sets `java_version=1.8+` / `fsalJavaVersion=%java_version%`, so nothing is enforced | **confirmed (code)** template + deployed file of the test host |
 | Protocol handler `fsal://` / `fsals://` | from 12.2.1.19 (registry entries in `HKCR`, administrator) | not mentioned in the 14.1.2 sources read | documented [PDF] p.10; 14c **open** |
 | Single sign-on with FSAL (`ssoMode`, `ssoSaa*`) | from 12.2.1.4 | yes | documented [PDF] p.5 / p.17 |
@@ -161,7 +162,10 @@ responsibility"). Signing, certificates and who checks:
   automatic configuration scripts such as `wpad.dat`) or explicit
   `-Dhttps.proxyHost=… -Dhttps.proxyPort=… -Dhttps.nonProxyHosts=…`
   (**documented**, [PDF] p.9). The bundle of this library passes such options
-  with `FORMS_CLIENT_JAVA_OPTIONS` (§8).
+  with `FORMS_CLIENT_JAVA_OPTIONS` (§8). FSAL through a proxy had a bug
+  (37464441), fixed in the Forms QPRs 39842516 (14c, September 2026, contained
+  in 40313904) and 39888613 (12c) (**documented**, patch READMEs): on an older
+  home patch first before searching the proxy settings.
 - **Protocol handler** (12.2.1.19). A link `fsals://<host>/forms/frmservlet?…`
   on a web page starts FSAL once `fsal` / `fsals` are registered in
   `HKEY_CLASSES_ROOT` – needs administrator rights. Oracle's sample writes
@@ -176,8 +180,10 @@ responsibility"). Signing, certificates and who checks:
 | `javax.net.ssl.SSLHandshakeException: … ValidatorException` | CA not in the trust store FSAL uses | which variant (§4)? `keytool -list` on that store; full chain from Nginx |
 | `FRM-92490: Unable to fetch applet parameters from server.` | follows one of the errors above – no secure connection | the first error in the output |
 | update dialog at the start (14c) | `frmsal.jar` on the PC differs from the server | was the server patched? distribution of the jar (§3) |
+| `FRM-93150: The following restricted parameters cannot be specified in the URL:` + names | `restrictedURLparams` forbids these URL parameters (with `ALL` everything but `config=`) | move the value (e.g. `form=`) into the section, start URL with `config=` only ([forms_runtime_architecture.md §2.2](forms_runtime_architecture.md#22-url-parameters--restrictedurlparams)) |
+| certificate host name error although the name is right | FSAL bug 37459811 (certificate host name) on homes before the Forms QPR 39842516 (14c) / 39888613 (12c) | patch the server (**documented**, patch READMEs) |
 
-Rows 1–3 **documented**, [PDF] p.12; row 4 see §3. Diagnosis switches: `-showDetails 1` (where
+Rows 1–3 **documented**, [PDF] p.12; row 4 see §3; row 5 **confirmed (live)** 2026-12-16. Diagnosis switches: `-showDetails 1` (where
 the resources come from), `-showDetails 2` (TLS details when the certificate is
 not in the FSAL trust store), `-showDetails 99` (all), `-showConfig` (web
 configuration parameters), and as Java option `-Djavax.net.debug=all` before
