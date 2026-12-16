@@ -204,6 +204,8 @@ _expected=()
 for _p in ${INSTALL_PATCHES:-};           do _expected+=("$_p:INSTALL_PATCHES"); done
 if $FORMS_INSTALLED || $REPORTS_INSTALLED; then
     for _p in ${INSTALL_PATCHES_FR_COMMON:-}; do _expected+=("$_p:Forms/Reports common"); done
+    # bundled oracle_common/jdk (Reports engines) – own OPatch patch since CSPU Dec 2026
+    [ -n "${FMW_JDK_PATCH_NR:-}" ] && _expected+=("${FMW_JDK_PATCH_NR}:FMW JDK (oracle_common/jdk)")
 fi
 if $REPORTS_INSTALLED; then
     for _p in ${INSTALL_PATCHES_REPORTS:-}; do _expected+=("$_p:Reports QPR"); done
@@ -330,6 +332,8 @@ for _pair in "JDK_HOME|${JDK_HOME:-}" "FMW-bundled|$ORACLE_HOME/oracle_common/jd
          && [ "$(( ( $(date +%s) - $(date -d "$_jd" +%s 2>/dev/null || date +%s) ) / 86400 ))" -gt 365 ]; then
         warn "$_line – older than one year"
         [[ "$_used" == RUNNING* ]] && info "    in use – not covered by JDK_HOME updates (e.g. Reports: \$DOMAIN_HOME/reports/bin/reports.sh puts oracle_common/jdk first in PATH)"
+        [ "$_label" = "FMW-bundled" ] && [ -n "${FMW_JDK_PATCH_NR:-}" ] \
+            && info "    updated only by the FMW JDK patch $FMW_JDK_PATCH_NR (opatch apply -jre, 06-) – state in section 2"
     else
         ok "$_line"
     fi

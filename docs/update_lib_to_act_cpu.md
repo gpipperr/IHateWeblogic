@@ -217,7 +217,9 @@ frozen; the new cycle gets its own folder / file.
 |---|---|
 | `Reports14_linux_manual_install/` | `FMW_Kochbuch_de.txt` step 3 (patches), `Reports_kochbuch_de.txt` step 2, `OS_Kochbuch_de.txt` JDK example + Java note, `Reports_security.txt` step 12, `README.md` download checklist + "Patchstand" |
 | `14-ReportsBuilder/` – **fully, incl. patches** | `ReportBuilder_Windows_Kochbuch_de.txt` / `_en.txt` (download checklist: patch numbers, file names, platform, size; patch step 4) and `ReportsBuilder_install_windows.md`: the **Windows variant** of every platform patch (233P / `MSWIN-x86-64`: SPB with `windows64_patchlist.txt`, OHS Windows ZIP if OHS is in the Builder home, JDK 21 Windows ZIP), the Generic bundles as in the Linux home, Windows Forms / Reports QPR if KA1182 lists one. Check every platform patch for its Windows ZIP |
-| `FormsReports_change_java/` | JDK build and patch number |
+| `FormsReports_change_java/` | JDK build and patch number of the server JDK **and** of the FMW JDK patch for `oracle_common/jdk` (14c / 12c, since CSPU Dec 2026) |
+| `FormsReports14_linux_clone/` | `README.md` section 2: the source / golden image must be on the current cycle (FMW JDK patch, Forms QPR -> `frmsal.jar`); numbers in that prerequisite |
+| `FormsReports14_linux_localhost/` | only when the cycle has an EM / FMW Control patch (`emoms.properties` back to the FQDN after an EM redeploy) |
 | `cookbook-Skill.md` | examples only |
 | other folders | `git grep` (section 6) shows the rest |
 
@@ -304,12 +306,17 @@ The change list never catches everything – a grep over the old values does.
 
    ```bash
    git grep -n -E '<old1>|<old2>|<old3>' -- . \
-       ':!09-Install/docs/00-patch-references_*.md' \
-       ':!70-Customer-Projects/FormsReports1*_patch_*/' \
-       ':!70-Customer-Projects/Reports14_linux_manual_install/Patch_Kochbuch_*' \
-       ':!70-Customer-Projects/Reports14_linux_manual_install/patches_*_reports_14c_*.csv' \
-       ':!CHANGELOG.md' ':!diagrams/'
+       ':(exclude)09-Install/docs/00-patch-references_*.md' \
+       ':(exclude)70-Customer-Projects/FormsReports1?_patch_*' \
+       ':(exclude)70-Customer-Projects/OrdsApex_Patch_*' \
+       ':(exclude)70-Customer-Projects/Reports14_linux_manual_install/Patch_Kochbuch_*' \
+       ':(exclude)70-Customer-Projects/Reports14_linux_manual_install/patches_*_reports_14c_*.csv' \
+       ':(exclude)CHANGELOG.md' ':(exclude,glob)**/diagrams/**'
    ```
+
+   No trailing `/` in an exclude: `':!dir/'` silently excludes nothing
+   (found 2026-12-16, 365 instead of ~60 hits). Without the `glob` magic a
+   `*` also matches `/`, so `FormsReports1?_patch_*` covers the whole folder.
 
    Re-include the **new** cycle folder / files in a second run (they may
    name old values on purpose: "replaces 40125898").

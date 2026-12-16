@@ -6,7 +6,8 @@
   Umgebung   : Oracle Linux 8 / 9, Oracle FMW Forms & Reports mit WebLogic,
                Server-JDK = Oracle JDK (12.2.1.4: JDK 8, 14.1.2: JDK 21)
   Erstellt   : 2026-11-17, getestet auf dem 14.1.2-Testsystem (JDK 21)
-  Geaendert  : 2026-12-14, STEP 3 neu: eigene Anpassungen an java.security,
+  Geaendert  : 2026-12-16 Hinweise FMW-JDK-Patch (oracle_common/jdk);
+               2026-12-14, STEP 3 neu: eigene Anpassungen an java.security,
                java.policy und cacerts erkennen und per Befehl uebernehmen
                (getestet mit Kopien von JDK 21.0.13.0.2 -> 21.0.13.1)
   Grundlage  : IHateWeblogic/07-Maintenance/domain_jdk_path.sh
@@ -25,7 +26,12 @@
                  neues JDK auspacken (STEP 2), Einstellungen uebernehmen
                  (STEP 3), Link umbiegen (STEP 5), neu starten.
                - Das zweite JDK im Home ($ORACLE_HOME/oracle_common/jdk)
-                 ist kein Link und wird NICHT angefasst.
+                 ist kein Link und wird NICHT angefasst. Es wird seit
+                 CSPU Dezember 2026 nur per OPatch-Patch aktualisiert
+                 ("opatch apply -jre <JDK ausserhalb des Homes>"): 14c
+                 40348873 (17.0.21.1), 12c 40350247 (1.8.0_513). Der Patch
+                 LOESCHT das Verzeichnis und packt es neu aus - eigene
+                 cacerts / java.security darin gehen dabei verloren.
 
 ZIELZUSTAND
 ------------------------------------------------------------------------------
@@ -571,8 +577,9 @@ STEP 7: Umgebung starten und pruefen  (als oracle)
 
   $TOOLS/java_check_fmw.sh -t $LOGDIR
   # Erwartet: "Result: 0 FAIL, 0 WARN" - alle Dateien auf dem Link, das
-  # mitgelieferte JDK oracle_common/jdk unveraendert (Oracle JDK 17 bei
-  # 14.1.2), Reports-Engines und rwserver auf oracle_common/jdk.
+  # mitgelieferte JDK oracle_common/jdk unveraendert (14.1.2: Oracle JDK
+  # 17, nach CSPU Dezember 2026 17.0.21.1; 12c: 1.8.0_513), Reports-Engines
+  # und rwserver auf oracle_common/jdk.
   # Liste "what to adjust" nicht leer -> die genannte Datei / Zeile wie in
   # STEP 6 anpassen.
 
@@ -637,12 +644,18 @@ BEKANNTE PROBLEME
             (reports.sh, libjvm des rwserver) zeigen es. Das Original-
             Verzeichnis zurueckholen (Sicherung / VM-Snapshot), reports.sh
             aus der Sicherung - oracle_common/jdk nie durch einen Link
-            ersetzen.
+            ersetzen. Auch der FMW-JDK-Patch (14c 40348873, 12c 40350247)
+            braucht dort ein echtes Verzeichnis: er loescht es und packt
+            ein neues aus.
 
   Problem : Reports-Engines laufen weiter mit oracle_common/jdk.
   Ursache : Produkteigenschaft - reports.sh / rwengine starten die Engines
             immer mit dem mitgelieferten JDK im Home.
-  Loesung : keine; dieses JDK kommt mit den Oracle-Patches des Homes.
+  Loesung : keine; dieses JDK kommt mit den Oracle-Patches des Homes:
+            FMW-JDK-Patch 40348873 (14c) / 40350247 (12c), eingespielt mit
+            "opatch apply -jre $JDK_LINK". Dafuer muss JAVA_HOME in
+            .globalEnv.properties ausserhalb des Homes liegen - nach STEP 6
+            zeigt es auf den Link, das passt.
 
   Problem : WebLogic startet sehr langsam (Minuten bis "RUNNING").
   Ursache : SecureRandom-Einstellung fehlt im neuen JDK.

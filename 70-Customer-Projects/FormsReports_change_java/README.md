@@ -44,7 +44,12 @@ Found on the 14.1.2 test system (23 files):
 
 - **The link itself** – the only place that points to the version directory.
 - **`$ORACLE_HOME/oracle_common/jdk`** – the home's own JDK, not a link; the
-  Reports engines always run with it (product behaviour).
+  Reports engines always run with it (product behaviour). Since CSPU December
+  2026 Oracle ships an OPatch patch for it (14c 40348873, 17.0.21.1; 12c
+  40350247, 1.8.0_513), applied with `opatch apply -jre <JDK outside the
+  home>`. It deletes the directory and unpacks a new one, so a link there
+  breaks it and own `cacerts` / `java.security` entries in it are lost
+  (**confirmed (code)**, `etc/config/actions.xml` of both ZIPs).
 - **Logs, `*.bak`, `servers/*/adr` (incidents), `$ORACLE_HOME/inventory`** –
   history, not changed.
 - **`java.security`, `java.policy` and `cacerts`** live *inside* the JDK

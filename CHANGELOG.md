@@ -56,6 +56,11 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
 
 ## 2026-12-15
 
+- **Review of the switch:** `cve_inventory.sh` now expects the FMW JDK patch (`FMW_JDK_PATCH_NR`,
+  installed / superseded / MISSING) instead of judging only the age of `oracle_common/jdk`; the sweep
+  command in `docs/update_lib_to_act_cpu.md` §6 fixed (an exclude with a trailing `/` excluded nothing)
+  and area F extended by `FormsReports14_linux_clone` (source / image on the current cycle) and
+  `FormsReports_change_java` (notes on the FMW JDK patch); MRP example in `01-db_install_software.md`.
 - **`mos_patch_download.ps1` / `.sh`: clearer `-Java` / `--java`.** A JDK directory instead of the
   binary is taken as `<dir>\bin\java.exe` with a WARN; a wrong path stops with the expected form
   (`E:\Java\jdk-21\bin\java.exe`). A colleague tripped over it at the December download.

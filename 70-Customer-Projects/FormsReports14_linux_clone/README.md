@@ -65,6 +65,16 @@ documented; the order and the leftovers come from our two test runs.
 - **Both databases reachable from the clone during the reassociation**
   (steps 7/8): the old one (read the source OPSS store) and the new one
   (write). From step 9 on, only the new one is needed.
+- **Source or golden image on the current patch cycle.** The clone copies
+  the Oracle Home as it is: an image taken before the CSPU December 2026
+  run still has the bundled JDK 17.0.12 in `oracle_common/jdk` (Java4Shell
+  range, fixed only by the FMW JDK patch 40348873), the old Forms QPR with
+  its `frmsal.jar` and the old bundles. Rebuild the image after every patch
+  cycle, or patch the clone with `09-Install/06-oracle_patch_forms_reports.sh`
+  and then run `09-Install/40-oracle_forms_client_bundle.sh --apply` for the
+  new `frmsal.jar` (**documented**, December run on the test host
+  2026-12-16). Check before the clone: `$ORACLE_HOME/OPatch/opatch lspatches`
+  on the source and `10-Monitoring/cve_inventory.sh` (0 MISSING).
 - DBA with SYS for the new database (RCU, 19c+, AL32UTF8).
 - [`clone_check_fmw.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/tools/bash/clone_check_fmw.sh) **2026-11-10.8** or newer in the tools directory.
 
