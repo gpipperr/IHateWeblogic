@@ -84,7 +84,7 @@ those derived values. Both files are committed to git – no credentials.
 |---|---|---|
 | `OPATCH_UPGRADE_PATCH_NR` | `28186730` | FMW/WLS OPatch upgrade package (contains `opatch_generic.jar`) |
 | `OPATCH_VERSION_INSTALL` | `13.9.4.2.25` | OPatch version installed by Patch 28186730 (the copy inside the SPB) |
-| `OPATCH_VERSION_MIN` | `13.9.4.2.25` | Minimum version required by the current WLS Stack Patch Bundle (CSPU Nov 2026) |
+| `OPATCH_VERSION_MIN` | `13.9.4.2.25` | Minimum version required by the current WLS Stack Patch Bundle (CSPU Dec 2026, SPB unchanged since Nov) |
 
 > **Why Patch 28186730, not 6880880?** Since OPatch >= 13.6, OPatch must be installed
 > via its own `opatch_generic.jar` (OUI tooling) to keep the OUI metadata in sync.
@@ -97,7 +97,7 @@ those derived values. Both files are committed to git – no credentials.
 
 | Variable | Value | Description |
 |---|---|---|
-| `WLS_SPB_PATCH_NR` | `40289362` | WLS Stack Patch Bundle 14.1.2.0.261112 (CSPU Nov 2026; Oct 2026: `40125898`, Sep 2026: `39925660`) |
+| `WLS_SPB_PATCH_NR` | `40289362` | WLS Stack Patch Bundle 14.1.2.0.261112 (CSPU Nov 2026, kept in Dec 2026 – the Dec SPB 40360254 has no December CVE; Oct 2026: `40125898`, Sep 2026: `39925660`) |
 
 Large ZIP (several hundred MB) applied via `opatch napply`, not `opatch apply`
 — see [05-oracle_patch_weblogic.md](05-oracle_patch_weblogic.md), section
@@ -109,7 +109,7 @@ what the apply script does with it.
 | Variable | Value | Description |
 |---|---|---|
 | `JDK_PATCH_NR` | `35702194` | Oracle JDK 21 – "current JDK 21" on MOS (Linux ZIP with `jdk-21.0.x_linux-x64_bin.tar.gz/.rpm/.deb` + `SHA256_VALUES`, ~565 MB) |
-| `JDK_VERSION_MIN` | `21.0.13.1` | minimum of the current patch cycle (CSPU Nov 2026, CPU435; the ZIP of 35702194 delivers `jdk-21.0.13.1`, checked 2026-11-18) |
+| `JDK_VERSION_MIN` | `21.0.13.1` | minimum of the current patch cycle (CSPU Nov 2026 – unchanged in Dec 2026, CPU435; the ZIP of 35702194 delivers `jdk-21.0.13.1`, checked 2026-11-18) |
 | `FMW_JDK_PATCH_NR` | *(empty)* | OPatch patch for the FMW-bundled JDK (`oracle.jdk` in the Oracle Home) – to be determined |
 
 Since October 2026 JDK 21 updates are no longer on the public download page
@@ -307,10 +307,11 @@ Current configuration in [`oracle_software_version.conf`](https://github.com/gpi
 
 | Variable | Value | Description |
 |---|---|---|
-| `INSTALL_PATCHES` | `40155248 40035984 40024749 39995927 40057999 40145610 40154045 39726399` | CSPU Nov 2026 FMW Infrastructure bundle patches (ADF, WebCenter Core, OWSM, FMW Control, OAMCLIENT, UMS, OPSS, LibOVD), applied via plain `opatch apply` after the SPB above |
-| `INSTALL_PATCHES_FR_COMMON` | `39951765 40181911 39100536` | PERL SPU, OHS BP, WebGate BP – applied by `06-` once Forms/Reports is installed (their components are not in the infrastructure home) |
+| `INSTALL_PATCHES` | `40155248 40035984 40352802 39995927 40057999 40301110 40154045 39726399` | CSPU Dec 2026 FMW Infrastructure bundle patches (ADF, WebCenter Core, OWSM, FMW Control, OAMCLIENT, UMS, OPSS, LibOVD), applied via plain `opatch apply` after the SPB above |
+| `INSTALL_PATCHES_FR_COMMON` | `39951765 40247005 39100536` | PERL SPU, OHS BP, WebGate BP – applied by `06-` once Forms/Reports is installed (their components are not in the infrastructure home) |
 | `INSTALL_PATCHES_REPORTS` | `39600348` | Reports 14.1.2 QPR (Aug 2026, Linux-x86-64), supersedes `38827528` |
-| `INSTALL_PATCHES_FORMS` | `39842516` | Forms 14.1.2 QPR (Sep 2026, Linux-x86-64), supersedes `38874285` — only downloaded/applied if Forms is part of this install |
+| `INSTALL_PATCHES_FORMS` | `40313904` | Forms 14.1.2 QPR (2026-12-02, Linux-x86-64), supersedes `39842516` — only downloaded/applied if Forms is part of this install; ships a new `frmsal.jar` |
+| `FMW_JDK_PATCH_NR` | `40348873` | FMW JDK SPU 14.1.2.0.261130 for the bundled `oracle_common/jdk` (17.0.21.1, role `fmw_jdk`) – applied last by `06-` with `opatch apply -jre $JDK_HOME` |
 
 All three variables are **space-separated** patch number lists.
 `INSTALL_PATCHES` and `WLS_SPB_PATCH_NR` are applied by
@@ -444,7 +445,7 @@ java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=28186730 download=all
 ### 4. Download the WLS Stack Patch Bundle (WLS_SPB_PATCH_NR)
 
 ```bash
-# CSPU Nov 2026 – WLS Stack Patch Bundle (large, several GB):
+# CSPU Dec 2026 (SPB of Nov 2026) – WLS Stack Patch Bundle (large, several GB):
 mkdir -p $PATCH_STORAGE/patches/40289362
 cd $PATCH_STORAGE/patches/40289362
 java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=40289362 download=all
@@ -456,10 +457,10 @@ Determine current patch numbers first — see
 [05-oracle_patch_weblogic.md](05-oracle_patch_weblogic.md) (Section "How to Find the Correct Patch Numbers").
 
 ```bash
-# Current CSPU Nov 2026, applied after the SPB above (infrastructure bundles,
-# then PERL / OHS / WebGate for the Forms & Reports home):
-for _p in 40155248 40035984 40024749 39995927 40057999 40145610 40154045 39726399 \
-          39951765 40181911 39100536; do
+# Current CSPU Dec 2026, applied after the SPB above (infrastructure bundles,
+# then PERL / OHS / WebGate and the bundled-JDK patch for the F&R home):
+for _p in 40155248 40035984 40352802 39995927 40057999 40301110 40154045 39726399 \
+          39951765 40247005 39100536 40348873; do
     mkdir -p $PATCH_STORAGE/patches/$_p
     cd $PATCH_STORAGE/patches/$_p
     java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=$_p download=all
@@ -478,12 +479,12 @@ cd $PATCH_STORAGE/patches/39600348
 java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=39600348 download=all
 # → p39600348_141200_Linux-x86-64.zip
 
-# Current QPR Sep 2026 – Forms 14.1.2 (supersedes 38874285), only needed
+# Current QPR Dec 2026 – Forms 14.1.2 (supersedes 39842516), only needed
 # if Forms is part of this install:
-mkdir -p $PATCH_STORAGE/patches/39842516
-cd $PATCH_STORAGE/patches/39842516
-java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=39842516 download=all
-# → p39842516_141200_Linux-x86-64.zip
+mkdir -p $PATCH_STORAGE/patches/40313904
+cd $PATCH_STORAGE/patches/40313904
+java -jar $PATCH_STORAGE/bin/getMOSPatch.jar patch=40313904 download=all
+# → p40313904_141200_Linux-x86-64.zip
 ```
 
 ### 6b. Download Oracle JDK 21 – server (Linux) and Forms client (Windows x64)
@@ -699,16 +700,17 @@ $PATCH_STORAGE/
     ├── 28186730/                 ← OPatch upgrade package (getMOSPatch, OPATCH_UPGRADE_PATCH_NR)
     │   └── p28186730_1394222_Generic.zip    ← contains 6880880/opatch_generic.jar
     │       (confirmed on MOS: 13.9.4.2.22, NOT .24 – see caveat below)
-    ├── 40289362/                 ← CSPU Nov 2026: WLS Stack Patch Bundle (getMOSPatch, WLS_SPB_PATCH_NR)
+    ├── 40289362/                 ← CSPU Nov/Dec 2026: WLS Stack Patch Bundle (getMOSPatch, WLS_SPB_PATCH_NR)
     │   └── p40289362_141200_Generic.zip     ← applied via opatch napply, not apply
-    ├── 40155248/ … 39726399/     ← CSPU Nov 2026: 8 FMW Infrastructure bundle patches (INSTALL_PATCHES)
+    ├── 40155248/ … 39726399/     ← CSPU Dec 2026: 8 FMW Infrastructure bundle patches (INSTALL_PATCHES)
     ├── 35702194/                 ← Oracle JDK 21 (getMOSPatch, JDK_PATCH_NR) – used by --upgrade-jdk
     │   └── p35702194_2100_Linux-x86-64.zip  ← jdk-21.0.x_linux-x64_bin.tar.gz + SHA256_VALUES
-    ├── 39951765/ 40181911/ 39100536/  ← PERL SPU, OHS BP, WebGate BP (INSTALL_PATCHES_FR_COMMON)
+    ├── 39951765/ 40247005/ 39100536/  ← PERL SPU, OHS BP, WebGate BP (INSTALL_PATCHES_FR_COMMON)
+    ├── 40348873/                 ← CSPU Dec 2026: FMW JDK SPU, bundled oracle_common/jdk (FMW_JDK_PATCH_NR)
     ├── 39600348/                 ← QPR Aug 2026: Reports 14.1.2 QPR (getMOSPatch, INSTALL_PATCHES_REPORTS)
     │   └── p39600348_141200_Linux-x86-64.zip
-    └── 39842516/                 ← QPR Sep 2026: Forms 14.1.2 QPR (getMOSPatch, INSTALL_PATCHES_FORMS)
-        └── p39842516_141200_Linux-x86-64.zip
+    └── 40313904/                 ← QPR Dec 2026: Forms 14.1.2 QPR (getMOSPatch, INSTALL_PATCHES_FORMS)
+        └── p40313904_141200_Linux-x86-64.zip
 ```
 
 > **Note:** The `opatch/` directory from older versions of this guide no longer exists.
@@ -772,4 +774,4 @@ $PATCH_STORAGE/
 - Patch numbers for WLS/FMW patches: → [05-oracle_patch_weblogic.md](05-oracle_patch_weblogic.md)
 - Patch numbers for Forms & Reports patches: → [06-oracle_patch_forms_reports.md](06-oracle_patch_forms_reports.md)
 - Central list of MOS Doc IDs: → [00-patch-references.md](00-patch-references.md)
-- Current OPatch minimum for the CSPU Nov 2026 WLS Stack Patch Bundle: ≥ 13.9.4.2.25 (the copy inside SPB 40289362, Patch 28186730)
+- Current OPatch minimum for the WLS Stack Patch Bundle of CSPU Nov / Dec 2026: ≥ 13.9.4.2.25 (the copy inside SPB 40289362, Patch 28186730)

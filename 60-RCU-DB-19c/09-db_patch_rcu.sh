@@ -30,6 +30,9 @@
 #            (db_opatch when OPatch is too old) from download/patches_db.csv,
 #            ZIPs from PATCH_STORAGE: checks + conflict check (also dry-run),
 #            stop, opatch napply (MRP) + apply (DB home JDK), start, datapatch.
+#            One-offs the new MRP replaces ("rollback=<id>[,<id>]" in the db_mrp
+#            description, Dec 2026: 40130806) are rolled back before the napply -
+#            only these, and only when the conflict check names exactly them.
 # Call     : ./60-RCU-DB-19c/09-db_patch_rcu.sh --new-home <dir>            (dry-run)
 #            ./60-RCU-DB-19c/09-db_patch_rcu.sh --new-home <dir> --apply
 #            ./60-RCU-DB-19c/09-db_patch_rcu.sh --rollback [--apply]
@@ -236,8 +239,21 @@ if $MRP; then
         print_summary; exit "$EXIT_CODE"
     fi
     if [ -n "$_todo_mrp" ] && [ "$(printf '%s\n' $_todo_mrp | wc -l)" -ne "$(printf '%s\n' $MRP_SUBS | wc -l)" ]; then
-        warn "MRP partly applied (missing:$_todo_mrp) – check lsinventory / an aborted run before --apply"
+        info "MRP partly present (to apply:$_todo_mrp) – normal when the new MRP repeats one-offs of the previous one"
     fi
+    # one-offs the new MRP replaces (README "Rollback bug <id> before ...") -
+    # listed in the db_mrp description of patches_db.csv as rollback=<id>[,<id>]
+    MRP_RB_ALL="$(printf '%s' "$_r_mrp" | grep -oE 'rollback=[0-9,]+' | head -1 | cut -d= -f2 | tr ',' ' ')"
+    MRP_RB=""
+    for _p in $MRP_RB_ALL; do
+        if [ -n "$_todo_mrp" ] && _in_lsp "$_p"; then
+            info "$(printf "    one-off   %-10s installed – replaced by MRP %s, rolled back before the napply" "$_p" "$MRP_NR")"
+            MRP_RB="$MRP_RB $_p"
+        else
+            ok "$(printf "    one-off   %-10s not installed – no rollback needed" "$_p")"
+        fi
+    done
+    MRP_RB="${MRP_RB# }"
 
     # -------------------------------------------------------------------------
     section "1b. Home and database"
@@ -304,8 +320,13 @@ SELECT UPPER(value) FROM v\$parameter WHERE name='db_securefile';" | grep -E '^[
     for _p in ${_todo_mrp:+$MRP_NR} $($_todo_jdk && printf '%s' "$JDK_NR"); do
         _out="$(cd "$STAGE" && _opx prereq CheckConflictAgainstOHWithDetail -ph "./$_p")"
         printf '%s\n' "$_out" >> "$LOG_FILE"
+        # conflicts only with the one-offs this MRP replaces = expected (ZOP-40)
+        _cw="$(printf '%s\n' "$_out" | grep -oE 'Conflict with [0-9]+' | awk '{print $3}' | sort -u | tr '\n' ' ')"
+        _unexp=""; for _c in $_cw; do [[ " $MRP_RB " == *" $_c "* ]] || _unexp="$_unexp $_c"; done
         if printf '%s\n' "$_out" | grep -q 'Prereq "checkConflictAgainstOHWithDetail" passed' && _op_ok "$_out"; then
             ok "  $_p: no conflicts (prereq passed)"
+        elif [ "$_p" = "$MRP_NR" ] && [ -n "$_cw" ] && [ -z "$_unexp" ]; then
+            ok "  $_p: conflicts only with ${_cw% } – replaced one-off(s), rolled back in step 4b"
         else
             fail "  $_p: $(printf '%s\n' "$_out" | grep -iE 'conflict|fail|requires|not applicable' | head -1)"
             _cc_fail=true
@@ -322,6 +343,7 @@ SELECT UPPER(value) FROM v\$parameter WHERE name='db_securefile';" | grep -E '^[
         info "  2 backup: opatch lsinventory, dbs/, network/admin/, environment_db.conf -> $BACKUP_DIR"
         info "  3 stop: FMW domain (startStop.sh stop-all), database + listener, snapshot pause"
         $OP_UPDATE && info "  4 OPatch -> OPatch.bak_$TS, $(basename "$OP_ZIP") unpacked"
+        [ -n "$MRP_RB" ] && info "  4b opatch rollback -id ${MRP_RB// /,} -silent (one-offs replaced by the MRP)"
         [ -n "$_todo_mrp" ] && info "  5 opatch napply $MRP_NR -silent (sub-patches:$_todo_mrp)"
         $_todo_jdk && info "  6 opatch apply $JDK_NR -silent (DB home JDK)"
         info "  7 start listener + database, open all PDBs, service registration"
@@ -376,6 +398,17 @@ SELECT UPPER(value) FROM v\$parameter WHERE name='db_securefile';" | grep -E '^[
     fi
 
     # -------------------------------------------------------------------------
+    if [ -n "$MRP_RB" ]; then
+        section "4b. Roll back one-offs replaced by MRP $MRP_NR"
+        for _p in $MRP_RB; do
+            _out="$(cd "$STAGE" && _opx rollback -id "$_p" -silent)"
+            printf '%s\n' "$_out" >> "$LOG_FILE"
+            _op_ok "$_out" || _abort "rollback $_p: $(printf '%s\n' "$_out" | grep -iE 'error|fail' | head -1)"
+            _lsp="$(_opx lspatches | grep -E '^[0-9]+;')"
+            _in_lsp "$_p" && _abort "rollback $_p reported success, but it is still in lspatches"
+            ok "One-off $_p rolled back (replaced by MRP $MRP_NR)"
+        done
+    fi
     if [ -n "$_todo_mrp" ]; then
         section "5. MRP $MRP_NR (opatch napply)"
         info "opatch napply $MRP_NR -silent (~9 min on the test host) ..."

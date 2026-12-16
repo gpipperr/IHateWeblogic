@@ -244,6 +244,25 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
   versions 12.2.1.4.0 (BI 12c) and 26.01.0.0.0 / 8.2.0.0.0 (Oracle Analytics
   Server); the collector shows the release of the BI home ("OAS BUNDLE
   PATCH 26.01...").
+- **Same patch number ≠ same content** (CSPU Dec 2026): Oracle re-released the
+  APEX bundle 40040466 under the same number and file name (PATCH_VERSION 1 =
+  26.2.1 → 2 = 26.2.2). Every cycle: compare "Last Updated" of the MOS page
+  with our download date for 40040466 and the "latest" Java patches
+  (35702194, 33181589, 18143322); new Java builds with an own number are in
+  KA961. Scripts must not identify a patch by its number alone.
+- **The PADs are linked from the advisory** – CPU491 of December 2026 is the
+  Enterprise-Manager-only PAD; FMW / DB / Analytics were CPU471 / CPU465 /
+  CPU472. Take the numbers from the links on the advisory page, never guess.
+- **README read online ≠ README from the ZIP** – when the analysis had only the
+  portal texts, say so and check the ZIPs at the download (Dec 2026: the ZIP
+  also answered `frmsal.jar` changed yes / no and the bundled-JDK version).
+- **A new patch type needs a script change before the switch** (Dec 2026: FMW
+  JDK SPU with `opatch apply -jre <external JDK>`; DB MRP that replaces a
+  one-off of the previous MRP – rollback first, ZOP-40 otherwise). Run the
+  conflict checks of all patches **before** the stop: read-only, saves
+  downtime (live 2026-12-16: ~4 min).
+- **A KA1182 row is not yet a download** (Dec 2026: Reports QPR 40357873 in
+  KA1182 and the PAD, patch search empty) – start without it, addendum later.
 - Never read secret files (`*.des3`, `boot.properties`, wallets, keys) – the
   deny rules / sandbox of setup_claude.md block them; do not work around a
   block, ask the user.

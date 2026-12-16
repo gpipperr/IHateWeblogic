@@ -48,48 +48,49 @@ show all three:
 > the other months, Security Alerts in between). Check the current cycle
 > **before every installation and every patch run**.
 
-**Current cycle: CSPU November 2026 (2026-11-17)** – state 2026-11-18,
-applied on the test host (FMW home, repository DB MRP, APEX 26.2.1, ORDS
-26.3.1).
+**Current cycle: CSPU December 2026 (2026-12-15)** – state 2026-12-16,
+applied on the test host (FMW home incl. the first bundled-JDK patch,
+repository DB MRP, APEX 26.2.2).
 
 | | |
 |---|---|
-| Current patch list (14.1.2) | [`09-Install/docs/00-patch-references.md`](../09-Install/docs/00-patch-references.md) – patch numbers from MOS KA1182 + CPU450 / CPU435 / CPU431, CVE check, "What a home needs – CPU vs. CSPU", "How to read KA1182", MOS Doc-ID table |
-| Earlier cycles | frozen snapshots, one per cycle, for rolling back by hand – table "Patch cycle history" in the same file ([CPU October 2026](../09-Install/docs/00-patch-references_october_2026.md), [CSPU September 2026](../09-Install/docs/00-patch-references_september_2026.md)) |
-| Scripts / [`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) | **CSPU November 2026** – switched 2026-11-18 (release `v1.0.202611`, procedure [update_lib_to_act_cpu.md](../docs/update_lib_to_act_cpu.md)) |
+| Current patch list (14.1.2) | [`09-Install/docs/00-patch-references.md`](../09-Install/docs/00-patch-references.md) – patch numbers from MOS KA1182 + CPU471 / CPU465 (Dec 2026; Java CPU435), CVE check, "What a home needs – CPU vs. CSPU", "How to read KA1182", MOS Doc-ID table |
+| Earlier cycles | frozen snapshots, one per cycle, for rolling back by hand – table "Patch cycle history" in the same file ([CSPU November 2026](../09-Install/docs/00-patch-references_november_2026.md), [CPU October 2026](../09-Install/docs/00-patch-references_october_2026.md), [CSPU September 2026](../09-Install/docs/00-patch-references_september_2026.md)) |
+| Scripts / [`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) | **CSPU December 2026** – switched 2026-12-16 (release `v1.0.202612`, procedure [update_lib_to_act_cpu.md](../docs/update_lib_to_act_cpu.md)) |
 | DB client tools, APEX, ORDS | own release cycles beside the FMW patches: Instant Client 23.26.x (DB RU), SQLcl / ORDS / APEX (OTN releases, APEX patch set bundles via MOS) – update = run [`00-Setup/install_db_client_tools.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/00-Setup/install_db_client_tools.sh) / `04-` again, see "DB client tools, APEX, ORDS" in the patch list |
-| Forms & Reports 14.1.2 – manual guides per cycle | [`70-Customer-Projects/FormsReports14_patch_cspu_2026-11/`](../70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md) – analysis (README facts from the ZIPs, live run 2026-11-18) + guide **full** (any older level) and **cumulative from CPU Oct 2026** – the master for the scripts |
+| Forms & Reports 14.1.2 – manual guides per cycle | [`70-Customer-Projects/FormsReports14_patch_cspu_2026-12/`](../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md) – analysis (download facts, live runs 2026-12-16) + guide **full** (any older level) and **cumulative from CSPU Nov 2026** – the master for the scripts |
 | Forms & Reports 12.2.1.19 (customer homes) | manual analysis: [`70-Customer-Projects/FormsReports12_patch_cspu_2026-11/`](../70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md), Linux and Windows Server sections |
 
 What matters in this cycle:
 
-- **One run, not "CPU + CSPU":** KA1182 is cumulative – the November list
-  contains the October CPU patches; a never patched home needs one run.
-  Two layers only for the repository DB (RU 19.33 of the CPU + MRP of the
-  month) and APEX (release + patch set bundle).
-- **WebLogic** – 7 CVEs up to **10.0** (TopLink, T3/IIOP, SOAP, HTTP) → SPB
-  **40289362** (PSU 40205408). The PSU switches a new gate **on by default**:
-  `JAXWSRejectUnknownSEIOperationsEnabled` (KB694158) – no impact on Forms /
-  Reports / EM on the test host.
-- **FMW infrastructure** – OPSS **10.0** (40154045), UMS **9.8** (40145610,
-  matrix name "Service Delivery Platform"), ADF (40155248), OHS / proxy
-  plug-in curl (40181911), Certifi (Third-Party BP in the SPB).
-- **Java** – 11 CVEs incl. **Java4Shell** (CVE-2026-114938, Base64 intrinsic,
-  only on AVX-512 VBMI CPUs) → JDK **21.0.13.1** (also closes the eMudhra
-  alert CVE-2026-114820); Forms clients: client bundle 21.0.13.1 / JRE 8
-  **8u513**. Details: [00-patch-references.md – Java4Shell](../09-Install/docs/00-patch-references.md#java4shell--cve-2026-114938-state-2026-11-18).
-- **FMW-bundled JDK** `oracle_common/jdk` 17.0.12 (Reports engines): still
-  no patch – in the Java4Shell range; mitigated with
-  `-XX:-UseBASE64Intrinsics` (`13-oracle_setup_reports.sh --apply`, every
-  host with a bundled JDK 11+, check `java_check.sh`); SR open.
-- **Repository DB 19.33** – Oracle Text CVE-2026-114848 (9.9) → MRP
-  **40196156** (in-place) + DB home JDK 8u513; OpenSSL CVE-2026-72897 has no
-  19c fix yet and does **not** depend on the OS `openssl` package (not
-  reachable without TCPS).
-- **APEX 26.2.0 / ORDS 26.3.0** – CVE-2026-114849 (9.8) and more → APEX
-  **26.2.1** (patch set bundle 40040466) + ORDS **26.3.1**, one window.
-- **FMW DBCLIENT** 23.26.2 inside the Oracle Home: unchanged in the November
-  SPB; no client-only DB row in November – see "FMW DBCLIENT – known
+- **One run, not "CPU + CSPU":** KA1182 is cumulative – the December list
+  contains the October CPU and November CSPU patches; a never patched home
+  needs one run. Two layers only for the repository DB (RU 19.33 of the CPU +
+  MRP of the month) and APEX (release + patch set bundle).
+- **Oracle Forms** – first Forms rows in a risk matrix: CVE-2026-127470
+  (**9.9**, low-privileged login), -127468 (**9.8**, no login), -127469,
+  -127467 → Forms QPR **40313904**. It ships a new `frmsal.jar`: after the
+  patch `40- --apply` (FSAL clients update themselves, live 2026-12-16).
+  Until the patch: `/forms/` only from known networks.
+- **FMW infrastructure** – UMS **9.9** (40301110, "Service Delivery
+  Platform", not reachable without a UMS server), OWSM jackson-databind
+  (40352802), OHS OpenSSL module 8.8 (40247005 – OHS stays **Apache
+  2.4.62**, the Apache 2.4.72 CVEs are open in OHS; our front end is Nginx).
+  WebLogic SPB 40289362 stays (no WebLogic row in December).
+- **FMW-bundled JDK** `oracle_common/jdk` (Reports engines): first FMW patch
+  **40348873** → 17.0.21.1, outside the Java4Shell range; applied by `06-`
+  with `opatch apply -jre $JDK_HOME`. The `-XX:-UseBASE64Intrinsics`
+  mitigation stays harmless until `13-` can drop it (TODO).
+- **Java** – no Java SE matrix in December: JDK 21.0.13.1 / JRE 8u513 stay.
+- **Reports** – CVE-2026-127483 (4.7, local): QPR 40357873 is in KA1182 but not
+  on MOS yet (2026-12-16) – addendum.
+- **Repository DB 19.33** – Oracle Text CVE-2026-127506 (**9.9**, only
+  `CREATE SESSION`) → MRP **40384939** (in-place; roll back the replaced
+  one-off 40130806 first – `09- --mrp` does it).
+- **APEX / ORDS** – no row in December; APEX **26.2.2** (re-release of
+  40040466, functional fixes) and ORDS 26.3.2 on the test host.
+- **FMW DBCLIENT** 23.26.2 inside the Oracle Home: unchanged (SPB of
+  November); no client-only DB row in December – see "FMW DBCLIENT – known
   residual" in [`00-patch-references.md`](../09-Install/docs/00-patch-references.md).
 - Oracle publishes no CVE → patch mapping: we prove the **patch level**
   ("installed ≥ patch document"), not the fix of a single CVE.

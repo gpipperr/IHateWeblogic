@@ -7,6 +7,9 @@ permalink: /70-Customer-Projects/FormsReports14_patch_cspu_2026-11/
 
 # Patch Analysis – Oracle Forms & Reports 14.1.2 – CSPU November 2026
 
+> **Frozen – do not edit.** State of the CSPU November 2026 cycle. Current
+> cycle: [FormsReports14_patch_cspu_2026-12](../FormsReports14_patch_cspu_2026-12/README.md) (CSPU December 2026).
+
 Patch set **CSPU November 2026** (Critical Security Patch Update, released
 2026-11-17) for the reference stack of this library: Oracle Forms & Reports
 **14.1.2.0.0** on FMW / WebLogic 14.1.2, Oracle Linux 9, Nginx as frontend.

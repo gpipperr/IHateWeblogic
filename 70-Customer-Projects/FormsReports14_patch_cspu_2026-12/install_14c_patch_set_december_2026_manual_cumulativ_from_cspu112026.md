@@ -19,7 +19,7 @@ Every step names the script that automates it (doc-as-master).
 | Starting point | **CSPU November 2026** – check in step 1 (the test host, [README](README.md) section 1a) |
 | Sources | KA1182 (2026-12-15), CPU471, CPU465, KA204, the portal READMEs ([README](README.md) section 3a – read online, ZIP check open), [00-patch-references.md](../../09-Install/docs/00-patch-references.md) |
 | Status | **confirmed (live) 2026-12-16** – applied on the test host step by step with this guide: all OPatch runs rc=0 (Forms QPR "completed with warnings" = compiler warnings of the relink), `lspatches` diff as expected, start + smoke test 32 OK, `90-oracle_validate.sh` 0 FAIL, no new invalid RCU objects; patch work ~19 min, downtime ~31 min ([README](README.md) section 8). Section 12: DB MRP and APEX 26.2.2 confirmed live 2026-12-16 |
-| Automated | not yet – the lib is on CSPU November 2026 until the switch (`update_plan.md` (local)); afterwards `81-` (= `05-`, step 6) and `82-` (= `06-`, steps 7–9) |
+| Automated (lib switched 2026-12-16, conf = this set) | [`07-Maintenance/80-patch_java_os.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/80-patch_java_os.sh) (JDK, unchanged), [`81-patch_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/81-patch_weblogic.sh) (= `05-`, OWSM / UMS), [`82-patch_forms_reports.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/82-patch_forms_reports.sh) (= `06-`, OHS, Forms QPR, FMW JDK with `-jre`), [`60-RCU-DB-19c/09-db_patch_rcu.sh --mrp`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/09-db_patch_rcu.sh) (DB MRP incl. the rollback of 40130806), [`12-APEX-Ords/03-patch-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/03-patch-apex.sh) (APEX 26.2.2) |
 | Markers | **documented** (README / KA1182), **confirmed (live)** (test host, date), **assumption** |
 
 Target state:
@@ -156,7 +156,7 @@ Expected (**confirmed live 2026-12-16**, ~3.7 min each): "Sub-set patch
 for anything else → answer `n`, merge patch from Support. Post-install:
 none.
 
-Automated (after the switch): `05-oracle_patch_weblogic.sh --apply`
+Automated: `05-oracle_patch_weblogic.sh --apply`
 (`INSTALL_PATCHES`).
 
 ---
@@ -179,7 +179,7 @@ names none, and the Apache 2.4.72 CVEs (mod_http2 / mod_ssl) are not in the
 README ([README](README.md) open point 7). If `httpd -v` needs the library
 path: `LD_LIBRARY_PATH=$ORACLE_HOME/lib:$ORACLE_HOME/ohs/lib`.
 
-Automated (after the switch): `06-oracle_patch_forms_reports.sh --apply`.
+Automated: `06-oracle_patch_forms_reports.sh --apply`.
 
 ---
 
@@ -227,7 +227,7 @@ ignored`) → "OPatch completed with warnings", rc=0; `frmsal.jar` changed to
 `7fa5db30...`. KA204:
 after a Forms QPR every FSAL client needs the new `frmsal.jar` – step 10.
 
-Automated (after the switch): `06-oracle_patch_forms_reports.sh --apply`
+Automated: `06-oracle_patch_forms_reports.sh --apply`
 (`INSTALL_PATCHES_FORMS`, `libzrc` fix built in; `SUPERSEDES` entry
 40313904 → 39842516 per `update_plan.md`).
 
@@ -257,8 +257,8 @@ the fix in the bundled JDK: check the start time of the engines in step 10.
 
 Rollback: `opatch rollback -id 40348873 -silent -invPtrLoc $INV_PTR -jre $JDK_HOME`.
 
-Automated: not yet – `06-` gets the `-jre` call with the switch
-(`update_plan.md` (local)).
+Automated: `06-oracle_patch_forms_reports.sh --apply` (role `fmw_jdk`, applied
+last with `-jre $JDK_HOME`, process gate, SecureRandom fix of the new JDK).
 
 ---
 
@@ -355,8 +355,8 @@ domain. Live 2026-12-16: rollback 1.5 min, `napply` 4 min (only 40087469 new,
 the other sub-patches skipped as duplicates), `datapatch` "No interim patches
 need to be applied", 0 invalid objects, smoke 32 OK, RCU check 37 OK; DB
 downtime ~11 min. Not online-installable as a whole → downtime. Automated:
-`60-RCU-DB-19c/09-db_patch_rcu.sh --mrp` after the switch – it needs the
-rollback step first (`update_plan.md` (local)).
+`60-RCU-DB-19c/09-db_patch_rcu.sh --mrp` – rolls back the one-offs named
+as `rollback=` in `patches_db.csv` (here 40130806) before the `napply`.
 
 **APEX 26.2.2** (40040466 PATCH_VERSION 2, same number and file name as
 26.2.1): put the new ZIP into `$PATCH_STORAGE/apex/patch/40040466/` (rename

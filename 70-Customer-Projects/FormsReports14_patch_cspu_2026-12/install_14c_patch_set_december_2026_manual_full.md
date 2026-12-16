@@ -27,8 +27,8 @@ two layers (RU 19.33 of the CPU + MRP of the CSPU) – own window, see
 | Cycle | CSPU December 2026 (2026-12-15) |
 | Starting point | any 14.1.2.0.0 level – up to a never patched home |
 | Sources | KA1182 (2026-12-15), CPU471, CPU465, KA204, KB694158 (Nov 2026), the portal READMEs ([README](README.md) section 3a – ZIP check open; unchanged patches: [November 3a](../FormsReports14_patch_cspu_2026-11/README.md#3a-facts-from-the-patch-readmes), [October 3a](../FormsReports14_patch_cpu_2026-10/README.md#3a-facts-from-the-patch-readmes)), [00-patch-references.md](../../09-Install/docs/00-patch-references.md) |
-| Status | **documented 2026-12-16** – the steps are those of the November guide (JDK, OPatch, SPB, bundles confirmed live 2026-10-24 / 2026-11-18) with the December numbers; new in December and **not yet run**: Forms QPR 40313904 on top of 39842516 (step 9) and the FMW JDK patch 40348873 with `-jre` (step 10b) – see the [cumulative guide](install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md). "Live 2026-10-24" notes are October findings of the same mechanism |
-| Automated | not yet – the lib is on CSPU November 2026 until the switch (`update_plan.md` (local)); afterwards [`07-Maintenance/80-patch_java_os.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/80-patch_java_os.sh) (step 5), [`81-patch_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/81-patch_weblogic.sh) (= `05-`, steps 6–8), [`82-patch_forms_reports.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/82-patch_forms_reports.sh) (= `06-`, steps 9–10b) – each with the stop gate and a VM-snapshot pause on `--apply`; fresh install: `09-Install/05-` / `06-` |
+| Status | **documented 2026-12-16** – the steps are those of the November guide (JDK, OPatch, SPB, bundles confirmed live 2026-10-24 / 2026-11-18) with the December numbers; the December part (OWSM, UMS, OHS, Forms QPR 40313904 on top of 39842516, FMW JDK 40348873 with `-jre`) **confirmed live 2026-12-16** with the [cumulative guide](install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md). "Live 2026-10-24" notes are October findings of the same mechanism |
+| Automated (lib switched 2026-12-16, conf = this set) | [`07-Maintenance/80-patch_java_os.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/80-patch_java_os.sh) (JDK, unchanged), [`81-patch_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/81-patch_weblogic.sh) (= `05-`, OWSM / UMS), [`82-patch_forms_reports.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/07-Maintenance/82-patch_forms_reports.sh) (= `06-`, OHS, Forms QPR, FMW JDK with `-jre`), [`60-RCU-DB-19c/09-db_patch_rcu.sh --mrp`](https://github.com/gpipperr/IHateWeblogic/blob/main/60-RCU-DB-19c/09-db_patch_rcu.sh) (DB MRP incl. the rollback of 40130806), [`12-APEX-Ords/03-patch-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/03-patch-apex.sh) (APEX 26.2.2) – each with the stop gate and a VM-snapshot pause on `--apply`; fresh install: `09-Install/05-` / `06-` |
 | Markers | **documented** (README / KA1182), **confirmed (live)** (test host, date), **assumption** |
 
 Target state:
@@ -375,7 +375,7 @@ sha256sum $ORACLE_HOME/forms/java/frmsal.jar           # compare with the value 
 The README has no relink step and names no CVE (mapping in CPU471).
 
 Automated: `06-oracle_patch_forms_reports.sh --apply` (rolls back 38590500 first –
-`SUPERSEDES` map, after the switch also 39842516 → 40313904; `INSTALL_PATCHES_FR_COMMON`,
+`SUPERSEDES` map, also 39842516 → 40313904; `INSTALL_PATCHES_FR_COMMON`,
 `INSTALL_PATCHES_FORMS`, `INSTALL_PATCHES_REPORTS`; Forms before Reports and
 the `libzrc` fix are built in).
 
@@ -439,8 +439,8 @@ $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | tee $LOGDIR/10b_after.tx
 ```
 
 The README names no target version – record it. Rollback: `opatch rollback
--id 40348873 -silent -jre $JDK_HOME`. Automated: not yet – `06-` gets the
-`-jre` call with the switch (`update_plan.md` (local)).
+-id 40348873 -silent -jre $JDK_HOME`. Automated: `06-oracle_patch_forms_reports.sh --apply`
+(role `fmw_jdk`, last, `-jre $JDK_HOME`).
 
 ---
 

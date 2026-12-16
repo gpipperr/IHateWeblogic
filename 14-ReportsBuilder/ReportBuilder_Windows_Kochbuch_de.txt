@@ -6,7 +6,7 @@
   Umgebung   : Windows Server 2025 (Kunde; FMW 14.1.2 nach letztem Stand nur
                fuer 2022 zertifiziert - Certification Matrix vor der
                Installation pruefen; 2025 von pipperr.de erfolgreich getestet),
-               FMW 14.1.2.0.0, Oracle Reports 14.1.2, Patchstand CSPU Nov 2026
+               FMW 14.1.2.0.0, Oracle Reports 14.1.2, Patchstand CSPU Dez 2026
   Erstellt   : 2026-10-26, ergaenzt 2026-10-27 (Benutzerrechte, live),
                Stil nach 70-Customer-Projects/cookbook-Skill.md (2026-11-04)
   Grundlage  : Oracle-Doku Forms 14.1.2 Kap. 5 + Reports-Installation 12.2.1.3
@@ -139,7 +139,7 @@ VORAUSSETZUNGEN  (Werte EINMAL an die Umgebung anpassen - SCHRITT 0)
   - Virenschutz: Ausnahme fuer E:\oracle waehrend Installation und Patchen
     (Patch-READMEs: "anti-virus software should be temporarily stopped").
 
-  DOWNLOAD-CHECKLISTE  (alles nach %PATCH_STORAGE%, Stand CSPU November 2026)
+  DOWNLOAD-CHECKLISTE  (alles nach %PATCH_STORAGE%, Stand CSPU Dezember 2026)
   ---------------------------------------------------------------------------
   Vor dem Termin herunterladen und abhaken. Bei MOS-Patches immer die
   richtige Plattform waehlen: "Generic" = ein ZIP fuer alle Plattformen,
@@ -162,19 +162,22 @@ VORAUSSETZUNGEN  (Werte EINMAL an die Umgebung anpassen - SCHRITT 0)
                 eigener Download von 28186730 noetig)
   [ ] 40155248  p40155248_141200_Generic.zip  ADF Bundle                 22 MB    Schritt 4.3
   [ ] 40035984  p40035984_141200_Generic.zip  WebCenter Core Bundle      81 MB    Schritt 4.3
-  [ ] 40024749  p40024749_141200_Generic.zip  OWSM Bundle               5,5 MB    Schritt 4.3
+  [ ] 40352802  p40352802_141200_Generic.zip  OWSM Bundle               5,4 MB    Schritt 4.3
   [ ] 39995927  p39995927_141200_Generic.zip  FMW Control (EM) Bundle    13 MB    Schritt 4.3
   [ ] 40057999  p40057999_141200_Generic.zip  OAMCLIENT Bundle          2,5 MB    Schritt 4.3
-  [ ] 40145610  p40145610_141200_Generic.zip  UMS Bundle                4,5 MB    Schritt 4.3
+  [ ] 40301110  p40301110_141200_Generic.zip  UMS Bundle                 11 MB    Schritt 4.3
   [ ] 40154045  p40154045_141200_Generic.zip  OPSS Bundle               1,6 MB    Schritt 4.3
   [ ] 39726399  p39726399_141200_Generic.zip  LibOVD Bundle             0,6 MB    Schritt 4.3
 
   d) My Oracle Support - Forms & Reports (Plattform Microsoft Windows x64)
   [ ] 39600348  p39600348_141200_MSWIN-x86-64.zip  Reports-QPR 14.1.2    3,5 MB   Schritt 4.4
   [ ] 39951765  p39951765_141200_MSWIN-x86-64.zip  PERL SPU             38,4 MB   Schritt 4.4
-  [ ] 40181911  p40181911_141200_MSWIN-x86-64.zip  OHS Bundle           20,4 MB   Schritt 4.4
+  [ ] 40247005  p40247005_141200_MSWIN-x86-64.zip  OHS Bundle           20,9 MB   Schritt 4.4
   [ ] 39100536  p39100536_141200_MSWIN-x86-64.zip  WebGate Bundle       11,1 MB   Schritt 4.4
-      optional: 39842516 Forms-QPR (nur wenn auch Forms entwickelt wird)
+  [ ] 40348873  p40348873_141200_MSWIN-x86-64.zip  FMW JDK SPU (JDK im Home)      Schritt 4.4b
+                Groesse in MOS ablesen (Linux-ZIP 177 MB)
+      optional: 40313904 Forms-QPR (nur wenn auch Forms entwickelt wird,
+                Windows-ZIP vorhanden; bringt neue frmsal.jar)
 
   e) Microsoft (Visual C++ Redistributable, x64 UND x86 - sonst meldet der
      Builder "MSVCP100.dll nicht gefunden")                                Schritt 1
@@ -274,7 +277,7 @@ SCHRITT 1: Windows vorbereiten und JDK installieren  [live 2026-10-27]
   ----------------------------------------------------------------------------
   1.2 JDK aus MOS-Patch 35702194
   ----------------------------------------------------------------------------
-  REM Die Version steht NUR im ZIP (Stand CSPU Nov 2026: jdk-21.0.13.1;
+  REM Die Version steht NUR im ZIP (Stand CSPU Dez 2026: jdk-21.0.13.1;
   REM der Alert-Build, die 21.0.13 des CPU selbst ist betroffen)
 
   cd /d %PATCH_STORAGE%
@@ -413,7 +416,7 @@ SCHRITT 3: Forms and Reports installieren (gleiches Oracle Home)  [live 2026-10-
 
 
 ================================================================================
-SCHRITT 4: Patchen - CSPU November 2026  [live 2026-10-27 mit dem Okt-Stand]
+SCHRITT 4: Patchen - CSPU Dezember 2026  [live 2026-10-27 mit dem Okt-Stand]
 ================================================================================
 
   REM Gleicher Patchstand wie der Linux-Reports-Server (FMW_Kochbuch_de.txt
@@ -421,11 +424,11 @@ SCHRITT 4: Patchen - CSPU November 2026  [live 2026-10-27 mit dem Okt-Stand]
   REM Reports14_linux_manual_install). Builder und Server sollen gleich
   REM stehen. Vor dem Lauf in MOS KA1182 pruefen, ob sich Nummern geaendert
   REM haben (Oracle liefert monatlich).
-  REM Stand CSPU Nov 2026: neu gegenueber Oktober sind JDK 21.0.13.1, SPB
-  REM 40289362, ADF 40155248, UMS 40145610, OPSS 40154045 und OHS 40181911
-  REM (Windows-ZIP). Die Liste ist kumulativ - ein ungepatchtes Home braucht
-  REM nur diesen einen Lauf. Live geprueft ist der Ablauf mit dem
-  REM Oktober-Stand (2026-10-27); die November-Nummern auf Linux 2026-11-18.
+  REM Stand CSPU Dez 2026: neu gegenueber November sind OWSM 40352802, UMS
+  REM 40301110, OHS 40247005 (Windows-ZIP) und das JDK im Home 40348873
+  REM (4.4b). Die Liste ist kumulativ - ein ungepatchtes Home braucht nur
+  REM diesen einen Lauf. Live geprueft ist der Ablauf mit dem Oktober-Stand
+  REM (2026-10-27); die Dezember-Nummern auf Linux 2026-12-16.
   REM Alle Oracle-Prozesse dieses Homes beendet, Virenschutz pausiert,
   REM VM-Snapshot JETZT.
 
@@ -494,7 +497,7 @@ SCHRITT 4: Patchen - CSPU November 2026  [live 2026-10-27 mit dem Okt-Stand]
 
   cd /d %STAGE%
 
-  for %P in (40155248 40035984 40024749 39995927 40057999 40145610 40154045 39726399) do (
+  for %P in (40155248 40035984 40352802 39995927 40057999 40301110 40154045 39726399) do (
       echo ===== Patch %P
       tar -xf %PATCH_STORAGE%\p%P_141200_Generic.zip -C %STAGE%
       pushd %STAGE%\%P
@@ -520,14 +523,14 @@ SCHRITT 4: Patchen - CSPU November 2026  [live 2026-10-27 mit dem Okt-Stand]
   REM             zum Linux-Server. Kontrolle nach dem Einspielen unten.
   REM   39951765  PERL SPU (falls Perl im Home - sonst meldet opatch
   REM             "none of the components ... present")       38,4 MB
-  REM   40181911  OHS Bundle (nur Binaries)                     20,4 MB
+  REM   40247005  OHS Bundle (nur Binaries, Dez 2026)           20,9 MB
   REM   39100536  WebGate Bundle (nur Binaries)                 11,1 MB
-  REM   Forms-QPR 39842516: nur noetig, wenn auch Forms entwickelt wird.
+  REM   Forms-QPR 40313904: nur noetig, wenn auch Forms entwickelt wird.
   REM Je Patch: entpacken, pushd, opatch.bat apply -silent, popd:
 
   cd /d %STAGE%
 
-  for %P in (39600348 39951765 40181911 39100536) do (
+  for %P in (39600348 39951765 40247005 39100536) do (
       echo ===== Patch %P
       tar -xf %PATCH_STORAGE%\p%P_141200_MSWIN-x86-64.zip -C %STAGE%
       pushd %STAGE%\%P
@@ -540,6 +543,33 @@ SCHRITT 4: Patchen - CSPU November 2026  [live 2026-10-27 mit dem Okt-Stand]
 
   %ORACLE_HOME%\OPatch\opatch.bat lsinventory -bugs_fixed | findstr 39600348
   REM Erwartet: 31 Zeilen
+
+  ----------------------------------------------------------------------------
+  4.4b JDK im Home - FMW JDK Patch 40348873  (Variante Windows x64)
+  ----------------------------------------------------------------------------
+  REM Das JDK im Home (%ORACLE_HOME%\oracle_common\jdk) betreibt den Builder
+  REM und rwrun. Seit CSPU Dezember 2026 gibt es dafuer einen OPatch-Patch
+  REM (17.0.12 -> 17.0.21.1, Windows-ZIP laut MOS vorhanden). OPatch muss
+  REM mit einem FREMDEN JDK laufen: -jre %JDK_HOME%, NIE oracle_common\jdk.
+  REM PRUEFEN: auf Windows noch nicht gelaufen (Linux live 2026-12-16).
+  REM Builder und alle Oracle-Prozesse dieses Homes muessen beendet sein.
+
+  cd /d %STAGE%
+
+  tar -xf %PATCH_STORAGE%\p40348873_141200_MSWIN-x86-64.zip -C %STAGE%
+
+  pushd %STAGE%\40348873
+
+  %ORACLE_HOME%\OPatch\opatch.bat prereq CheckConflictAgainstOHWithDetail -ph . -jre %JDK_HOME%
+  REM Erwartet: Prereq "checkConflictAgainstOHWithDetail" passed.
+
+  %ORACLE_HOME%\OPatch\opatch.bat apply -silent -jre %JDK_HOME%
+  REM Erwartet: Patch 40348873 successfully applied.
+
+  popd
+
+  %ORACLE_HOME%\oracle_common\jdk\bin\java -version
+  REM Erwartet: java version "17.0.21.1"
 
   ----------------------------------------------------------------------------
   4.5 Kontrolle

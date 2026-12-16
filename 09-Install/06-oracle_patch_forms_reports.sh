@@ -15,6 +15,9 @@
 #            Forms patches are applied before Reports patches; lib/libzrc.so.0 is
 #            rebuilt against lib/stubs if a Reports QPR linked it against the
 #            system glibc (OL9 – breaks the Forms relink, see doc).
+#            FMW_JDK_PATCH_NR (role fmw_jdk, since CSPU Dec 2026) updates the
+#            bundled $ORACLE_HOME/oracle_common/jdk – applied last, with OPatch
+#            running on the external JDK_HOME (-jre), never on the bundled JDK.
 # Call     : ./09-Install/06-oracle_patch_forms_reports.sh
 #            ./09-Install/06-oracle_patch_forms_reports.sh --apply
 #            ./09-Install/06-oracle_patch_forms_reports.sh --check-only
@@ -249,11 +252,15 @@ PATCHES_WANTED=""
 $HAS_FORMS   && PATCHES_WANTED="$PATCHES_WANTED ${INSTALL_PATCHES_FORMS:-}"
 $HAS_REPORTS && PATCHES_WANTED="$PATCHES_WANTED ${INSTALL_PATCHES_REPORTS:-}"
 [ "${REPORTS_BIDIPARENTHESIS:-}" = "YES" ] && PATCHES_WANTED="$PATCHES_WANTED ${INSTALL_PATCHES_FR_OPTIONAL:-}"
+# Bundled JDK oracle_common/jdk last: nothing of the home runs on it during the
+# other patches anyway (stop gate), and a JDK problem does not block the QPRs
+{ $HAS_REPORTS || $HAS_FORMS; } && PATCHES_WANTED="$PATCHES_WANTED ${FMW_JDK_PATCH_NR:-}"
 PATCHES_WANTED="$(printf "%s" "$PATCHES_WANTED" | xargs)"   # normalize whitespace
 
 printList "INSTALL_PATCHES_FR_COMMON" 28 "${INSTALL_PATCHES_FR_COMMON:-(empty)}"
 printList "INSTALL_PATCHES_REPORTS" 28 "${INSTALL_PATCHES_REPORTS:-(empty)}"
 printList "INSTALL_PATCHES_FORMS"   28 "${INSTALL_PATCHES_FORMS:-(empty)}"
+printList "FMW_JDK_PATCH_NR"        28 "${FMW_JDK_PATCH_NR:-(empty)}"
 printList "Wanted (this host)"      28 "${PATCHES_WANTED:-(none)}"
 
 if [ -z "$PATCHES_WANTED" ]; then
@@ -280,6 +287,7 @@ printf "%s\n" "$CURRENT_PATCHES" | tee -a "$LOG_FILE"
 declare -A SUPERSEDES=(
     [39600348]=38827528   # Reports QPR Aug 2026 supersedes Jan 2026
     [39842516]=38874285   # Forms QPR Sep 2026 supersedes Jan 2026
+    [40313904]=39842516   # Forms QPR Dec 2026 supersedes Sep 2026 (OPatch: subset, live 2026-12-16)
     [39951765]=38590500   # PERL SPU Sep 2026 (CPU Oct) supersedes Jan 2026 – same oracle.perlint
 )
 for _new in $PATCHES_WANTED; do
@@ -319,6 +327,30 @@ if [ -z "$PATCHES_TO_APPLY" ]; then
     ok "All applicable Forms/Reports patches already installed – nothing to do"
     print_summary
     exit $EXIT_CODE
+fi
+
+# --- FMW JDK patch (bundled oracle_common/jdk): OPatch + process gate --------
+# README of 40348873: OPatch >= 13.9.4.2.20, "opatch apply -jre <custom JDK>",
+# never the bundled JDK itself; no process may run on it (Reports engines/tools).
+FMW_JDK_DIR="$ORACLE_HOME/oracle_common/jdk"
+_is_fmw_jdk() { [ -n "${FMW_JDK_PATCH_NR:-}" ] && [ "$1" = "$FMW_JDK_PATCH_NR" ]; }
+if [ -n "${FMW_JDK_PATCH_NR:-}" ] && [[ " $PATCHES_TO_APPLY " == *" $FMW_JDK_PATCH_NR "* ]]; then
+    info "$(printf "Bundled JDK %-12s %s" "before:" "$("$FMW_JDK_DIR/bin/java" -version 2>&1 | head -1)")"
+    if [ "$(printf '%s\n%s\n' "${OPATCH_VER:-0}" "13.9.4.2.20" | sort -V | head -1)" != "13.9.4.2.20" ]; then
+        fail "Patch $FMW_JDK_PATCH_NR needs OPatch >= 13.9.4.2.20 (installed: ${OPATCH_VER:-unknown}) – 05-oracle_patch_weblogic.sh first"
+        EXIT_CODE=2; print_summary; exit $EXIT_CODE
+    fi
+    _jpids="$(pgrep -f "$FMW_JDK_DIR/bin/java" 2>/dev/null | tr '\n' ' ')"
+    if [ -n "$_jpids" ]; then
+        if $APPLY; then
+            fail "Processes still run on the bundled JDK ($FMW_JDK_DIR): PIDs $_jpids – stop the domain (01-Run/startStop.sh stop-all --apply)"
+            EXIT_CODE=2; print_summary; exit $EXIT_CODE
+        fi
+        warn "Processes run on the bundled JDK ($FMW_JDK_DIR): PIDs $_jpids – must be stopped before --apply"
+    else
+        ok "No process runs on the bundled JDK ($FMW_JDK_DIR)"
+    fi
+    unset _jpids
 fi
 
 # =============================================================================
@@ -394,9 +426,10 @@ for _p in $PATCHES_TO_APPLY; do
     [ -d "$PATCH_EXTRACT_DIR" ] || { warn "Patch dir not found after extract: $PATCH_EXTRACT_DIR – skip"; continue; }
 
     info "Conflict check: patch $_p"
+    JRE_ARGS=(); _is_fmw_jdk "$_p" && JRE_ARGS=(-jre "$JDK_HOME")
     pushd "$PATCH_EXTRACT_DIR" > /dev/null || { fail "Cannot change to $PATCH_EXTRACT_DIR"; CONFLICT_FOUND=true; continue; }
     PREREQ_OUT="$("$OPATCH" prereq CheckConflictAgainstOHWithDetail \
-        -ph . "${INVPTR_ARGS[@]}" 2>&1)"
+        -ph . "${INVPTR_ARGS[@]}" "${JRE_ARGS[@]}" 2>&1)"
     PREREQ_RC=$?
     popd > /dev/null || true
     printf '%s\n' "$PREREQ_OUT" | tee -a "$LOG_FILE"
@@ -457,9 +490,11 @@ for _p in $PATCHES_TO_APPLY; do
     pushd "$PATCH_EXTRACT_DIR" > /dev/null || { fail "Cannot change to $PATCH_EXTRACT_DIR – patch $_p not applied"; rm -rf "$STAGING_BASE"; EXIT_CODE=2; print_summary; exit $EXIT_CODE; }
     # Capture first, then log: PIPESTATUS of a pipe inside $( ) is not visible
     # here – it would report tee's status instead of opatch's.
+    # FMW JDK patch: README demands -jre <external JDK>; all others: -jdk JDK_HOME
+    JAVA_ARG=(-jdk "$JDK_HOME"); _is_fmw_jdk "$_p" && JAVA_ARG=(-jre "$JDK_HOME")
     APPLY_OUTPUT="$("$OPATCH" apply \
         -silent \
-        -jdk "$JDK_HOME" \
+        "${JAVA_ARG[@]}" \
         "${INVPTR_ARGS[@]}" 2>&1)"
     APPLY_RC=$?
     popd > /dev/null || true
@@ -504,6 +539,29 @@ for _p in $PATCHES_TO_APPLY; do
 
     ok "Patch $_p applied successfully"
     PATCHES_APPLIED="$PATCHES_APPLIED $_p"
+
+    if _is_fmw_jdk "$_p"; then
+        info "$(printf "Bundled JDK %-12s %s" "after:" "$("$FMW_JDK_DIR/bin/java" -version 2>&1 | head -1)")"
+        # every new Oracle JDK ships securerandom.source=file:/dev/random – the
+        # library sets file:/dev/./urandom (same as 02b-/80- for JDK_HOME)
+        _js="$FMW_JDK_DIR/conf/security/java.security"
+        if grep -q '^securerandom.source=file:/dev/random$' "$_js" 2>/dev/null; then
+            cp -p "$_js" "$_js.bak_$(date +%Y%m%d_%H%M%S)" \
+                && sed -i 's|^securerandom.source=file:/dev/random$|securerandom.source=file:/dev/./urandom|' "$_js" \
+                && ok "Bundled JDK: securerandom.source=file:/dev/./urandom (backup $(basename "$_js").bak_*)" \
+                || warn "Bundled JDK: could not set securerandom.source in $_js"
+        fi
+        unset _js
+    fi
+done
+unset _p
+# A new Forms QPR ships a new frmsal.jar (CSPU Dec 2026) – FSAL clients need it
+for _p in $PATCHES_APPLIED; do
+    case " ${INSTALL_PATCHES_FORMS:-} " in
+        *" $_p "*) [ "${FORMS_CLIENT_DIST:-false}" = "true" ] \
+            && info "Forms QPR $_p applied – rebuild the client bundle: 09-Install/40-oracle_forms_client_bundle.sh --apply (new frmsal.jar)" \
+            || info "Forms QPR $_p applied – distribute \$ORACLE_HOME/forms/java/frmsal.jar to the FSAL clients (KA204)" ;;
+    esac
 done
 unset _p
 

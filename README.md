@@ -41,7 +41,7 @@ Independent community project – not affiliated with Oracle. See
 
 > **Work in Progress** – This library is under active development.
 
-**`[███████████████████░]` ~97 % complete** (state 2026-12-15) – phases 1–7
+**`[███████████████████░]` ~97 % complete** (state 2026-12-16) – phases 1–7
 are implemented and the whole install chain is live-tested end-to-end incl.
 the smoke test; phase 9 got its runtime monitor
 ([11-wlsmon](11-wlsmon/README.md), one host live on the test host
@@ -91,7 +91,7 @@ Status in this library: scripts `01-` … `06-` in
 patch APEX, install / patch ORDS standalone homes `ords_1` / `ords_2`, images
 in `/srv/apex`, Nginx `/ords` + `/i/`), live-tested 2026-10-23, first real
 patch run in the CSPU November 2026 window (2026-11-18: APEX 26.2.1 patch set
-bundle, ORDS 26.3.1); the manual procedure stays as reference; follow-up
+bundle, ORDS 26.3.1), ORDS 26.3.2 (2026-12-08), APEX 26.2.2 (2026-12-16); the manual procedure stays as reference; follow-up
 (security check of what applications bring in) is an [open item](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
 ## Start here
@@ -150,14 +150,14 @@ Documentation:
 
 Oracle ships security fixes every month – check the current cycle before
 every installation and every patch run. Current cycle in the library (CSPU
-November 2026, state 2026-11-18, release `v1.0.202611`; the CSPU December
-2026 came out on 2026-12-15, its analysis is open), patch lists and what
+December 2026, state 2026-12-16, release `v1.0.202612` – first Oracle Forms
+CVEs up to 9.9, first patch of the FMW-bundled JDK), patch lists and what
 matters in it:
 [security_overview.md §2](80-FMW-Architecture/security_overview.md#2-current-patch-cycle) –
 the security entry page, also with the hardening by layer, the check
 scripts and the residual risks.
 
-> **Live-tested** on Oracle Linux 9 / FMW 14.1.2 (CSPU Nov 2026, local 19c
+> **Live-tested** on Oracle Linux 9 / FMW 14.1.2 (CSPU Dec 2026, local 19c
 > repository DB): clean script-by-script rebuild of the whole `09-Install/`
 > chain incl. autostart and smoke test (2026-10-14/16), secured standalone
 > Reports server (2026-10-16), RCU repository analysis (2026-10-17), review of
@@ -165,8 +165,9 @@ scripts and the residual risks.
 > Forms client distribution via URL + first Windows FSAL session, one
 > `TNS_ADMIN` for all processes and the loopback-only / clone-capable domain
 > (2026-10-22/23), at a customer the localhost hardening of an existing domain
-> and a VM clone with a new RCU prefix (2026-11-09/10), the CSPU November 2026
-> cycle (FMW home, repository DB MRP, APEX 26.2.1 / ORDS 26.3.1) and the
+> and a VM clone with a new RCU prefix (2026-11-09/10), the CSPU November and
+> December 2026 cycles (FMW home incl. the bundled-JDK patch, repository DB
+> MRP, APEX 26.2.1 / 26.2.2, ORDS 26.3.1 / 26.3.2) and the
 > security hardening of the realm – audit trail, password rule, account
 > lockout, Java4Shell mitigation (2026-11-18), the runtime monitor 11-wlsmon
 > on one host (2026-11-20); at customers the PowerShell tools on Windows Server
@@ -608,10 +609,11 @@ IHateWeblogic/
     │   └── Patch_Kochbuch_CPU_Okt2026_de.txt – German patch cookbook for the customer (12 steps)
     ├── FormsReports12_patch_cspu_2026-11/ – 12.2.1.19 CSPU Nov 2026: linux/ (README + full / cumulative
     │                                         cookbook), windows/ (5 guides + 5 cookbooks, full run)
-    ├── FormsReports14_patch_cspu_2026-11/ – one folder per patch cycle (current: CSPU Nov 2026)
-    │   ├── README.md                     – analysis, README facts from the ZIPs, live run 2026-11-18
-    │   ├── install_14c_patch_set_november_2026_manual_full.md – complete set, any older level
-    │   └── install_14c_patch_set_november_2026_manual_cumulativ_from_cpu102026.md – only the new patches
+    ├── FormsReports14_patch_cspu_2026-12/ – one folder per patch cycle (current: CSPU Dec 2026)
+    │   ├── README.md                     – analysis, download facts, live runs 2026-12-16
+    │   ├── install_14c_patch_set_december_2026_manual_full.md – complete set, any older level
+    │   └── install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md – only the new patches
+    ├── FormsReports14_patch_cspu_2026-11/ – previous cycle, frozen (README + two guides)
     ├── FormsReports14_patch_cpu_2026-10/   – previous cycle, frozen (history of the manual procedure)
     │   ├── README.md                     – 14.1.2 patch set CPU Oct 2026: test-host inventory,
     │   │                                     facts of every patch README
@@ -679,8 +681,9 @@ IHateWeblogic/
         ├── Autostart_linux_middleware.txt – Start/stop at boot/shutdown via a systemd unit
         ├── Reports_security.txt           – Hardening of the finished environment (new install)
         ├── Reports_Zeitplan_kochbuch_de.txt – scheduled reports with cron + rwclient (appendix: SCHEDULE=)
-        ├── Patch_Kochbuch_CSPU_Nov2026_de.txt – CSPU Nov 2026 for an EXISTING home with unknown
-        │                                    patch level (+ patches_cspu_reports_14c_nov2026.csv, 18 patches)
+        ├── Patch_Kochbuch_CSPU_Dec2026_de.txt – CSPU Dec 2026 for an EXISTING home with unknown
+        │                                    patch level (+ patches_cspu_reports_14c_dec2026.csv, 19 patches)
+        ├── Patch_Kochbuch_CSPU_Nov2026_de.txt – previous cycle (frozen, + patches_cspu_reports_14c_nov2026.csv)
         ├── Patch_Kochbuch_CPU_Okt2026_de.txt – previous cycle (frozen, + patches_cpu_reports_14c_oct2026.csv)
         └── Reports_Absicherung_kochbuch_de.txt – check + complete the Reports security of an
                                              existing domain (monUser/RepRunner, LDAP, libOVD)

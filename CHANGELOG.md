@@ -8,6 +8,43 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## v1.0.202612 – CSPU December 2026 (2026-12-16)
+
+The library is switched to the **CSPU December 2026** in one commit, procedure
+[docs/update_lib_to_act_cpu.md](docs/update_lib_to_act_cpu.md); facts of the cycle: `update_plan.md`
+(local since this cycle – it stays in `10-Monitoring/Patch-Doku/<cycle>/`, not in Git).
+
+- **Analysis** (`patch_cycle_analysis.sh prepare` / `analyse --mode maintainer`): final advisory Rev 1, KA1182 of
+  2026-12-15, CPU471 (FMW) / CPU465 (DB) / CPU472 (Analytics) – CPU491 is the EM-only PAD. First **Oracle Forms**
+  rows in a risk matrix (CVE-2026-127470 9.9, -127468 9.8 without login, -127469, -127467). New cycle folder
+  [FormsReports14_patch_cspu_2026-12](70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md) (download
+  facts, live runs, full + cumulative guide from CSPU Nov 2026); November folder frozen; `00-patch-references.md`
+  archived as `_november_2026.md` and rewritten. Products outside the scope (OAM server, BI Publisher / Oracle
+  Analytics) are shown with a patch recommendation, never guided (skill rule).
+- **Live runs on the test host 2026-12-16** (by hand, cumulative guide): OWSM 40352802, UMS 40301110, OHS
+  40247005 (Apache httpd stays 2.4.62), Forms QPR 40313904 (39842516 deactivated as a subset, relink with known
+  warnings, **new `frmsal.jar`** → `40- --apply`, Windows FSAL client updated itself), **FMW JDK SPU 40348873**
+  (first patch of the bundled `oracle_common/jdk`: 17.0.12 → 17.0.21.1, `opatch apply -jre $JDK_HOME`); downtime
+  ~31 min, smoke test 32 OK, `90-` 0 FAIL. DB MRP 40384939 (rollback of 40130806 first, datapatch nothing to do,
+  ~11 min). APEX 26.2.2 (re-release of 40040466). Reports QPR 40357873: in KA1182, not on MOS – addendum.
+- **A patch lists:** `patches_fmw.csv` (OWSM / UMS / OHS / Forms QPR, new role **`fmw_jdk`** 40348873, APEX row
+  PATCH_VERSION 2 + new sha256); `patches_db.csv` (`db_mrp` 40384939 with `rollback=40130806`).
+- **B conf:** `PATCH_CYCLE*` = CSPU Dec 2026, `FMW_JDK_PATCH_NR` derived from the CSV, comments and "Superseded"
+  list; SPB, JDK, OPatch, APEX / ORDS minimums unchanged.
+- **C scripts:** `06-oracle_patch_forms_reports.sh` (FMW JDK patch last with `-jre`, process gate, OPatch ≥
+  13.9.4.2.20, before / after version, SecureRandom fix of the new JDK; `SUPERSEDES` 40313904 → 39842516; hint
+  `40- --apply` after a Forms QPR); `04-` downloads role `fmw_jdk`; `60-RCU-DB-19c/09-db_patch_rcu.sh --mrp` rolls
+  back the one-offs named `rollback=` (conflict check accepts exactly these); `12-APEX-Ords/03-patch-apex.sh`
+  recognises a re-release by PATCH_VERSION (+ fix ORA-01722 on `INSTALLED_ON`, images check on `IMAGES_VERSION`);
+  texts in `80-` / `java_check.sh`.
+- **D install docs:** `04-`, `05-`, `06-` (new section "FMW JDK patch"), `40-`, `download/README.md` (role
+  `fmw_jdk`), `09-Install/README.md`, `60-RCU-DB-19c` (MRP step 4b), `12-APEX-Ords/README.md` (re-release rule).
+- **E–H:** cycle folders, `70-Customer-Projects/README.md`, `security_overview.md` §2, `forms_fsal.md`,
+  `weblogic_middleware_architecture.md`, root `README.md`, `docs/project_status.md`, `TODO.md`. Customer
+  cookbooks stay at the November state (decision of this cycle).
+- **K patch storage of the test host:** December ZIPs moved from the staging area into place, replaced ones
+  archived as `patches_20261216_134741_cspunov2026/`.
+
 ## 2026-12-15
 
 - **TODO: database scanner `dbqa`** noted as a later idea (report on version, patch state, backups,

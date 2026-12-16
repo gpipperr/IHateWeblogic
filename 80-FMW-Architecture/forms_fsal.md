@@ -88,7 +88,11 @@ testing)" (**documented**, [PDF] p.7) – load tests:
   customer case 12c, 2026-11-02). 14c updates the jar itself within the same
   major release (**documented**, [RN14]); where it writes the new jar and how
   that works with a read-only or versioned jar location: **open** (client
-  test). Before a Forms QPR: know how the jar gets to the PCs.
+  test). Before a Forms QPR: know how the jar gets to the PCs. CSPU December
+  2026: Forms QPR 40313904 ships a new `frmsal.jar` (`bdd10648…` →
+  `7fa5db30…`); with this library's client bundle `40- --apply` switched the
+  manifest and the Windows client updated itself – Forms start, login and
+  form OK (**confirmed (live)** 2026-12-16).
 
 ## 4. TLS trust – four variants
 

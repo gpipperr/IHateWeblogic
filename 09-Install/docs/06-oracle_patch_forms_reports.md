@@ -41,15 +41,18 @@ replaces. The script handles this automatically via a `SUPERSEDES` map: if
 the old patch is found installed, it is rolled back before the new one is
 applied — see "What the Script Does" below.
 
-> **Current state (14.1.2, CSPU Nov 2026):**
-> `INSTALL_PATCHES_FR_COMMON="39951765 40181911 39100536"` (PERL SPU
+> **Current state (14.1.2, CSPU Dec 2026):**
+> `INSTALL_PATCHES_FR_COMMON="39951765 40247005 39100536"` (PERL SPU
 > supersedes `38590500`, OHS BP, WebGate BP),
-> `INSTALL_PATCHES_REPORTS="39600348"` (supersedes `38827528`),
-> `INSTALL_PATCHES_FORMS="39842516"` (supersedes `38874285`) – the QPRs are
-> unchanged since Aug/Sep 2026. Source: MOS KA1182 / KA204, see
+> `INSTALL_PATCHES_REPORTS="39600348"` (supersedes `38827528`; the December
+> Reports QPR 40357873 is in KA1182 but not on MOS yet – addendum),
+> `INSTALL_PATCHES_FORMS="40313904"` (supersedes `39842516`, Forms CVEs up to
+> 9.9, ships a new `frmsal.jar`), `FMW_JDK_PATCH_NR="40348873"` (bundled JDK,
+> section [FMW JDK patch](#fmw-jdk-patch--bundled-oracle_commonjdk-since-cspu-december-2026)).
+> Source: MOS KA1182 / KA204, see
 > [`docs/00-patch-references.md`](00-patch-references.md); README facts and
 > the manual procedure:
-> [`70-Customer-Projects/FormsReports14_patch_cpu_2026-10/`](../../70-Customer-Projects/FormsReports14_patch_cpu_2026-10/README.md).
+> [`70-Customer-Projects/FormsReports14_patch_cspu_2026-12/`](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md).
 
 ---
 
@@ -58,15 +61,16 @@ applied — see "What the Script Does" below.
 Defined in [`09-Install/oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) (space-separated lists):
 
 ```bash
-INSTALL_PATCHES_FR_COMMON="39951765 40181911 39100536"   # if Forms OR Reports is installed
+INSTALL_PATCHES_FR_COMMON="39951765 40247005 39100536"   # if Forms OR Reports is installed
 INSTALL_PATCHES_REPORTS="39600348"
-INSTALL_PATCHES_FORMS="39842516"
+INSTALL_PATCHES_FORMS="40313904"
+FMW_JDK_PATCH_NR="40348873"              # bundled oracle_common/jdk, applied last
 INSTALL_PATCHES_FR_OPTIONAL="38936596"   # only if REPORTS_BIDIPARENTHESIS=YES
 ```
 
 `INSTALL_PATCHES_FR_COMMON` holds patches for components that only the Forms
 & Reports installer brings – currently the FMW PERL SPU 39951765 (component
-`oracle.perlint`, CVE-2026-4176), the OHS bundle patch 40181911 (`oracle.ohs2*`)
+`oracle.perlint`, CVE-2026-4176), the OHS bundle patch 40247005 (`oracle.ohs2*`, Apache httpd 2.4.62)
 and the WebGate bundle patch 39100536 (`oracle.oamclient.webgate.ohs`). OHS and
 WebGate are patched although Nginx is the frontend – the binaries are on disk;
 their post-install (KB559857) needs nothing without an OHS instance. They are
@@ -80,12 +84,12 @@ Apply and conflict check evaluate the OPatch **output**, not only the return
 code (OPatch says "OPatch succeeded" with rc=0 even when the prereq failed or
 the patch was skipped).
 
-Current patches (Aug/Sep 2026):
+Current QPRs (CSPU Dec 2026):
 
 | Patch | Product | Version | Platform | Date | Supersedes |
 |---|---|---|---|---|---|
 | `39600348` | Oracle Reports Developer | 14.1.2.0.0 | Linux x86-64 | Aug 2026 | `38827528` |
-| `39842516` | Oracle Forms | 14.1.2.0.0 | Linux x86-64 | Sep 2026 | `38874285` |
+| `40313904` | Oracle Forms | 14.1.2.0.0 | Linux x86-64 (Windows x64 exists) | 2026-12-02 | `39842516` (OPatch: subset, live 2026-12-16) |
 | `38936596` | One-off (BiDi parentheses) | 14.1.2.0.0 | Generic (`p38936596_141200_Generic.zip`, MOS 2026-10-30) | — | — (complements `39600348`) |
 
 **Reports `39600348` key fixes:** a superset of `38827528`'s fixes
@@ -94,8 +98,13 @@ registration, cgicmd.dat encryption for password values) plus additional
 fixes for this cycle — see
 the bug list in the README of the Reports patch.
 
-**Forms `39842516`:** superset of `38874285`'s fixes — only relevant if
-Forms is actually installed in this `ORACLE_HOME`.
+**Forms `40313904`:** merge on top of 14.1.2.0.0 that contains `39842516`
+(CVE-2026-127467 … -127470, up to 9.9; mapping only in CPU471, the README
+names no CVE) — only relevant if Forms is installed in this `ORACLE_HOME`.
+It ships a **new `frmsal.jar`**: after the patch the FSAL clients need it –
+[`40-oracle_forms_client_bundle.sh --apply`](40-forms_client_distribution.md)
+(`06-` prints the hint). Live 2026-12-16: OPatch deactivated 39842516 as a
+subset, relink with the known-harmless warnings below.
 
 > **Note on KA204 platform confusion:** the KA204 article has repeatedly
 > listed QPR entries under inconsistent version labels (e.g. "12.2.1.19")
@@ -125,8 +134,8 @@ The manual procedure is versioned **per patch cycle** – one folder per cycle
 with the analysis (patch list, facts of every patch README) and a
 step-by-step guide:
 
-- **current:** [70-Customer-Projects/FormsReports14_patch_cpu_2026-10/install_14c_patch_set_october_2026_manual.md](../../70-Customer-Projects/FormsReports14_patch_cpu_2026-10/install_14c_patch_set_october_2026_manual.md)
-  (CSPU November 2026)
+- **current:** [70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_full.md](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_full.md)
+  (CSPU December 2026; from November: [cumulative guide](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md))
 - older cycles: the folders `70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/`
   and the frozen `00-patch-references_<month>_<year>.md` snapshots – see the
   cycle table in [00-patch-references.md](00-patch-references.md)
@@ -155,7 +164,7 @@ UMS bundle of January 2026); they aged with every cycle and were removed on
 - Reads current patch inventory via `opatch lspatches`
 - **Automatic rollback of superseded QPRs**: for each patch about to be
   applied, checks a `SUPERSEDES` map (currently `39600348`→`38827528`,
-  `39842516`→`38874285`, PERL `39951765`→`38590500`) and rolls back the old patch first if found
+  `39842516`→`38874285`, `40313904`→`39842516`, PERL `39951765`→`38590500`) and rolls back the old patch first if found
   installed — same idiom as the `23335292` pre-check in
   [`05-oracle_patch_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/05-oracle_patch_weblogic.sh)
 - Skips patches already installed (idempotent)
@@ -213,8 +222,8 @@ harmless:
   bridge). A real conflict here would produce a hard
   `multiple definition` error, not a warning.
 
-The Forms QPR `39842516` also ends with "completed with warnings"
-(confirmed 2026-10-14): `the use of 'tempnam' is dangerous` (iebrw.c,
+The Forms QPRs `39842516` and `40313904` also end with "completed with warnings"
+(confirmed 2026-10-14 / 2026-12-16): `the use of 'tempnam' is dangerous` (iebrw.c,
 siedt.c, sdejm.c) and `ld: warning: -z lazyload ignored` (Solaris-only
 linker option) – both harmless, the relink itself succeeds.
 
@@ -235,6 +244,28 @@ patch, it is not covered by the two patterns above — check
 off after testing.
 
 ---
+
+## FMW JDK patch – bundled oracle_common/jdk (since CSPU December 2026)
+
+Since December 2026 Oracle ships the JDK inside the Oracle Home
+(`$ORACLE_HOME/oracle_common/jdk`, OPatch component `oracle.jdk`, used by the
+Reports server / engines and the Forms / Reports tools) as an OPatch patch:
+**FMW JDK SPU 40348873** (14.1.2.0.261130) = **17.0.21.1** (17.0.12 before).
+CSV role `fmw_jdk` → `FMW_JDK_PATCH_NR`.
+
+| Item | Rule (README, live 2026-12-16) |
+|---|---|
+| OPatch | ≥ 13.9.4.2.20; OPatch must run on an **external** JDK: `opatch apply -jre $JDK_HOME`, never on `oracle_common/jdk` itself – same for `prereq` and `rollback` |
+| Processes | nothing may run on the bundled JDK – `06-` fails with `--apply` while a PID uses `oracle_common/jdk/bin/java` (stop the domain) |
+| Order | applied **last**, after the QPRs |
+| After | `06-` logs `java -version` before / after and sets `securerandom.source=file:/dev/./urandom` in the new `java.security` (backup) – the new JDK ships `file:/dev/random`, like every Oracle JDK |
+| Rollback | `opatch rollback -id 40348873 -silent -jre $JDK_HOME` |
+| Live 2026-12-16 | ~4 min, 17.0.12 → 17.0.21.1+4-LTS-14, Reports engines start normally on it |
+
+17.0.21.1 is outside the Java4Shell range (CVE-2026-114938) –
+`02-Checks/java_check.sh` reports it. The mitigation flag
+`-XX:-UseBASE64Intrinsics` set by `13-` stays harmless; removing it needs a
+change of the `13-` logic (TODO).
 
 ## Forms relink fails after a Reports QPR – libzrc.so / glibc (OL9, confirmed 2026-10-14)
 

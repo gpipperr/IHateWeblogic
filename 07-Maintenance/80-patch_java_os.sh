@@ -18,7 +18,8 @@
 #                gate and the follow-up checks.
 #            The FMW-bundled JDK ($ORACLE_HOME/oracle_common/jdk, OPatch
 #            component oracle.jdk) is NOT handled here – OPatch patch
-#            FMW_JDK_PATCH_NR (to be determined) via 82-patch_forms_reports.sh.
+#            FMW_JDK_PATCH_NR (role fmw_jdk, CSPU Dec 2026: 40348873) via
+#            82-patch_forms_reports.sh (= 06-, opatch apply -jre JDK_HOME).
 # Call     : ./07-Maintenance/80-patch_java_os.sh            # read-only
 #            ./07-Maintenance/80-patch_java_os.sh --apply    # upgrade (domain stopped)
 # Options  : --apply   upgrade JDK_HOME from the patch repository
@@ -143,7 +144,7 @@ if [ "$APPLY" -eq 1 ]; then
     info "Start the domain: 01-Run/startStop.sh start-all --apply"
 fi
 info "FMW-bundled JDK (oracle_common/jdk, OPatch component oracle.jdk): not handled here –"
-info "  OPatch patch FMW_JDK_PATCH_NR (oracle_software_version.conf, still to be determined)"
+info "  OPatch patch FMW_JDK_PATCH_NR=${FMW_JDK_PATCH_NR:-(none)} – applied by 82-patch_forms_reports.sh (= 06-)"
 
 printLine
 print_summary

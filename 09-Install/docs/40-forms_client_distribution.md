@@ -172,8 +172,8 @@ Not in the interview (software versions, one source):
   First download **confirmed (live) 2026-10-22**: `p35702194_2100_MSWIN-x86-64.zip`
   (518 MB) holds `jdk-21.0.13.1_windows-x64_bin.zip` (the source for
   `jlink`), `.exe`, `.msi`, `SHA256_VALUES` – already the alert release.
-  Same version target as the server (`JDK_VERSION_MIN`, CSPU November 2026:
-  21.0.13.1).
+  Same version target as the server (`JDK_VERSION_MIN`, CSPU November /
+  December 2026: 21.0.13.1).
 - **Slim runtime with `jlink` (default):** "Forms also supports using a
   custom JRE distribution that you create using Oracle Java version 17 or
   newer … jdeps … jlink … jpackage" (**documented**, Forms 14.1.2 FSAL,
@@ -701,7 +701,7 @@ Not yet included: see §12.
 | 8 | 14c self-update of `frmsal.jar` vs. our installer | test 12; then decide: keep `fsalEnableAutoUpdate` (default) or rely on `40-` only |
 | 9 | Proxy start options | test 13 |
 | 6 | Licence of the jlink runtime (1557737.1) | confirm with Oracle / the customer |
-| 7 | Client JDK of the cycle | the Windows client JDK is 21.0.13.0.2 (CPU October 2026); the CSPU November 2026 replaces 21.0.13.0.2 – after the new client JDK download: `40- --apply` |
+| 7 | Client JDK and `frmsal.jar` of the cycle | after a new client JDK download **or a Forms QPR** (it ships a new `frmsal.jar` – CSPU December 2026, Forms QPR 40313904): `40- --apply` (live 2026-12-16, Windows client updated itself) |
 
 ---
 

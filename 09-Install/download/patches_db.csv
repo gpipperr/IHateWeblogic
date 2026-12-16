@@ -1,4 +1,4 @@
-# Patch list Oracle Database 19c RCU repository (60-RCU-DB-19c, LOCAL_REP_DB=true) - CSPU Nov 2026 (19.33 + MRP 19.33.0.0.261117)
+# Patch list Oracle Database 19c RCU repository (60-RCU-DB-19c, LOCAL_REP_DB=true) - CSPU Dec 2026 (19.33 + MRP 19.33.0.0.261215)
 # Only for the OFFLINE route: normally 60-RCU-DB-19c/01-db_install_software.sh lets
 # AutoUpgrade download the current set itself (DB_TARGET_RU="RECOMMENDED").
 # Host without MOS access: download on a host that may, copy PATCH_STORAGE:
@@ -13,7 +13,11 @@
 #   MRP of the month (db_mrp) on top. The MRP lives in database/mrp/<nr>/ - NOT in
 #   database/patches/, which 01- links into the AutoUpgrade patchdir; it is applied
 #   in-place on the RU home (opatch napply + datapatch, 60-RCU-DB-19c/docs/09-db_patch_rcu.md
-#   "Monthly MRP"; live 2026-11-18). CPU431 = DB PAD of CSPU Nov 2026.
+#   "Monthly MRP"; live 2026-11-18 / 2026-12-16). CPU465 = DB PAD of CSPU Dec 2026.
+# An MRP can REPLACE a one-off of the previous MRP (Dec 2026: 40087469 replaces 40130806) -
+#   the README demands its rollback first, else the prereq fails with ZOP-40. The ids
+#   to roll back stand in the description as "rollback=<id>[,<id>]" - 09-db_patch_rcu.sh
+#   --mrp rolls back exactly these (and only if the prereq names them as conflicts).
 # DB RU: AutoUpgrade "RECOMMENDED" delivers a gold image (db_goldimage_19_33_*.zip,
 #   4.9 GB, no MOS patch number) instead of the RU ZIP - the offline route needs the
 #   RU row below (39915792 = DATABASE RELEASE UPDATE 19.33.0.0.0, 2.2 GB, SHA-256
@@ -24,4 +28,4 @@ patch;platform;file_regexp;required;step;description;dir;sha256;aru
 39803650;226P;p39803650_190000_Linux-x86-64\.zip;yes;ojvm;OJVM Release Update 19.33.0.0.0;database/patches/39803650;d7f01ac27d13ca9d6ab261a8699d276daded1bfce7efd24068dd0509ab3f161b;
 40057600;226P|2000P;p40057600_1933000DBRU_Generic\.zip;yes;dpbp;Data Pump Bundle Patch 19.33.0.0.0;database/patches/40057600;a26a37844042956d0c0cdd421f1f63473039580a37b456abc879ff52c3d10c45;
 40245331;226P;p40245331_190000_Linux-x86-64\.zip;yes;db_jdk;JDK Bundle Patch 19.0.0.0.261117 (DB home JDK 8u513, CSPU Nov 2026, replaces 39902051, DB OPatch >= 12.2.0.1.54);database/patches/40245331;0b0a8ca39b1320f3a9b3e34eec04b2d67221fa98ecbfef8ad8c169a64e13efbc;29556470
-40196156;226P;p40196156_1933000DBRU_Linux-x86-64\.zip;yes;db_mrp;DATABASE MRP 19.33.0.0.261117 (CSPU Nov 2026, in-place on the 19.33 home, then datapatch, DB OPatch >= 12.2.0.1.52);database/mrp/40196156;3b2eb60cc8e7812ab9dd126ecfc56fcf495abfd4b212135cd375374bef22678e;
+40384939;226P;p40384939_1933000DBRU_Linux-x86-64\.zip;yes;db_mrp;DATABASE MRP 19.33.0.0.261215 (CSPU Dec 2026, CVE-2026-127506 / -127507, in-place on the 19.33 home, then datapatch, DB OPatch >= 12.2.0.1.52) rollback=40130806;database/mrp/40384939;cc121037a495dc8e2712203ae4ae84d2c1d0daa5127109c1210dd1cab4cdb96f;

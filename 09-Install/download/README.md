@@ -33,7 +33,7 @@ release – file names and SHA-256 stay in `oracle_software_version.conf` /
 ```
 patch;platform;file_regexp;required;step;description;dir;sha256;aru
 40289362;226P|2000P;p40289362_141200_Generic\.zip;yes;spb;WLS Stack Patch Bundle 14.1.2.0.261112;patches/40289362;2b5a09…;
-40181911;226P;p40181911_141200_Linux-x86-64\.zip;yes;fr_common;OHS (native) Bundle Patch 14.1.2.0.261020;patches/40181911;111a47…;29522371
+40247005;226P;p40247005_141200_Linux-x86-64\.zip;yes;fr_common;OHS (native) Bundle Patch 14.1.2.0.261103;patches/40247005;3dcc5d…;29556968
 ```
 
 | Column | Meaning |
@@ -58,6 +58,7 @@ Roles of [`patches_fmw.csv`](https://github.com/gpipperr/IHateWeblogic/blob/main
 | `fr_common` | `INSTALL_PATCHES_FR_COMMON` | always | `06-` |
 | `reports` / `forms` | `INSTALL_PATCHES_REPORTS` / `_FORMS` | Reports always / Forms only with Forms in `INSTALL_COMPONENTS` | `06-` |
 | `fr_optional` | `INSTALL_PATCHES_FR_OPTIONAL` | `REPORTS_BIDIPARENTHESIS=YES` | `06-` |
+| `fmw_jdk` | `FMW_JDK_PATCH_NR` | always (since CSPU Dec 2026) | `06-` – last, `opatch apply -jre $JDK_HOME` (bundled `oracle_common/jdk`) |
 | `jdk` | `JDK_PATCH_NR` | always | `02b- --upgrade-jdk`, `07-Maintenance/80-` |
 | `client_jdk` | `CLIENT_JDK_PATCH_NR`, `CLIENT_JDK_PLATFORM` | `FORMS_CLIENT_DIST=true` (Forms) | [`40-oracle_forms_client_bundle.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/40-oracle_forms_client_bundle.sh) |
 | `cvu` | `DB_CVU_PATCH_NR`, `DB_CVU_REGEXP` | `LOCAL_REP_DB=true` | `60-RCU-DB-19c/00b-` |
@@ -111,7 +112,7 @@ patch number stays, the ARU changes
 cp 70-Customer-Projects/tools/bash/mos_patch_download.sh 09-Install/download/patches_fmw.csv <share>/
 cd <share> && ./mos_patch_download.sh -c patches_fmw.csv -d <share>/patch_storage --all          # plan
 cd <share> && ./mos_patch_download.sh -c patches_fmw.csv -d <share>/patch_storage --all --apply  # download
-#    only some roles: --steps spb,wls,fr_common,reports,forms,jdk,opatch
+#    only some roles: --steps spb,wls,fr_common,reports,forms,fmw_jdk,jdk,opatch
 # 2. copy to the target host (same layout as PATCH_STORAGE)
 rsync -a <share>/patch_storage/ oracle@<target>:$PATCH_STORAGE/
 # 3. target host: inventory only, nothing is downloaded

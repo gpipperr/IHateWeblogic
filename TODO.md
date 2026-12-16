@@ -1,6 +1,6 @@
 # IHateWeblogic – Open Items / TODO
 
-Only what is still open (state 2026-12-15). Everything finished is described
+Only what is still open (state 2026-12-16). Everything finished is described
 in the folder READMEs, in [CHANGELOG.md](CHANGELOG.md) and in `git log`; the
 review of 2026-10-19/20 is summarised in each README ("Review 2026-10-19").
 Overview and status: [docs/project_status.md](docs/project_status.md#project-status).
@@ -66,15 +66,34 @@ Still open:
 - [ ] Autostart / start-stop: generated `report_env.sh` (values from step 0)
   and `start_wls_all.sh` reading `patch_install.ini` – first real run.
 
-## Patch cycle CSPU November 2026 – remaining
+## Patch cycle CSPU December 2026 – remaining
 
-Applied on the test host 2026-11-18 (FMW home, DB MRP + DB JDK, APEX 26.2.1,
-ORDS 26.3.1) and the library switched (release `v1.0.202611`) – details,
-runtimes, open points:
-[`70-Customer-Projects/FormsReports14_patch_cspu_2026-11/`](70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md)
-(CPU October 2026: [frozen folder](70-Customer-Projects/FormsReports14_patch_cpu_2026-10/README.md)).
-Next cycle: CSPU December 2026 (published 2026-12-15 US time, advisory data from 2026-12-16) –
-`patch_cycle_analysis.sh prepare`; include the Apache httpd 2.4.72 CVEs for OHS (heise 2026-12-14).
+Applied on the test host 2026-12-16 (FMW home incl. Forms QPR 40313904 and the
+first bundled-JDK patch 40348873, DB MRP 40384939, APEX 26.2.2) and the library
+switched (release `v1.0.202612`) – details, runtimes, open points:
+[`70-Customer-Projects/FormsReports14_patch_cspu_2026-12/`](70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md)
+(November: [frozen folder](70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md)).
+Customer cookbooks stay at the November state in this cycle (decision 2026-12-16).
+Next cycle: **CPU January 2027** (2027-01-19, also the Java CPU) – `patch_cycle_analysis.sh prepare`.
+
+- [ ] **Reports QPR 40357873 (14c) / 40357906 (12c) – addendum** when on MOS (KA1182 lists
+  them, patch search empty 2026-12-16): CSV row, `SUPERSEDES [40357873]=39600348`, guides;
+  CVE-2026-127483 (4.7, local) stays open until then.
+- [ ] **OHS = Apache 2.4.62** after the December bundle – the Apache 2.4.72 CVEs (mod_http2 /
+  mod_ssl 9.8) are open in OHS; watch the next OHS bundle (relevant only with an OHS instance).
+- [ ] **`09-db_patch_rcu.sh --mrp` rollback step** (`rollback=` in `patches_db.csv`, 2026-12-16):
+  dry-run and the conflict parsing tested; the `--apply` path runs with the next MRP that
+  replaces a one-off (the December MRP was applied by hand).
+- [ ] **`06-` FMW JDK path** (`-jre`, process gate, SecureRandom fix): the test host already had
+  40348873 (applied by hand) – first `--apply` at the next bundled-JDK patch or on a fresh home.
+- [ ] **CVE-2026-127467 (Forms 12c)** mapped to no 12c patch in CPU471, **CVE-2026-127566 /
+  -127511 / -144304 (Oracle Analytics)** to no patch in CPU472 – ask Oracle (SR) before telling a
+  customer they are closed.
+- [ ] **12c blueprint December 2026** (Forms QPR 40384992 for 12.2.1.19, Linux + Windows; Reports
+  40357906 not on MOS) – only when a 12c customer is due; `rules/patch_windows_na.txt`: Forms
+  fallback 38744525 can go once 40384992 is the target.
+- [ ] **`40-` frmsal freshness check** (read-only: bundle `frmsal` ≠ home `frmsal.jar` → WARN) –
+  the December Forms QPR showed the need.
 
 - [ ] **Forms & Reports 12.2.1.19 CSPU Nov 2026 – blueprint, open after 2026-12-09**
   ([FormsReports12_patch_cspu_2026-11/](70-Customer-Projects/FormsReports12_patch_cspu_2026-11/README.md),
@@ -104,8 +123,8 @@ Next cycle: CSPU December 2026 (published 2026-12-15 US time, advisory data from
   `file:/dev/random` at the next visit.
 
 - [ ] **`09-db_patch_rcu.sh --mrp --apply`** – first real run with the next
-  MRP (CSPU December 2026; dry-run tested 2026-11-18, the November MRP was
-  applied by hand) – [09-db_patch_rcu.md](60-RCU-DB-19c/docs/09-db_patch_rcu.md#monthly-mrp-in-place-cspu-months----mrp);
+  MRP (dry-run tested 2026-11-18 / 2026-12-16; the November and December MRPs
+  were applied by hand) – [09-db_patch_rcu.md](60-RCU-DB-19c/docs/09-db_patch_rcu.md#monthly-mrp-in-place-cspu-months----mrp);
   plus: does AutoUpgrade `recommended` deliver the MRP for a new home?
 - [ ] **OpenSSL CVE-2026-72897** (DB 19.32–19.33, Oracle's own crypto):
   no 19c fix named in CPU431 – check the next MRP / RU.
@@ -384,31 +403,24 @@ WebLogic-deployed ORDS at a customer; verify
   `UseBASE64Intrinsics=false` at runtime); roll out at the 14c customers
   (`13- --apply` + Reports server restart); on Windows see "PowerShell tools
   on Windows – rest" above (CPU source `jvm`, `reports.bat`).
-- [ ] **Java4Shell: remove `-XX:-UseBASE64Intrinsics` again** as soon as
-  Oracle ships a patch for the bundled JDK (`oracle_common/jdk` ≥ 17.0.21.1 –
-  watch KA1182 every cycle, see "FMW-bundled JDK" below). Then: patch the
-  bundled JDK; take the flag out of `13-oracle_setup_reports.sh` (reports.sh
+- [ ] **Java4Shell: remove `-XX:-UseBASE64Intrinsics` again** – Oracle ships
+  the patch since CSPU Dec 2026 (FMW JDK SPU 40348873 = 17.0.21.1, applied on
+  the test host 2026-12-16, `java_check.sh` rates it "not affected"). Open:
+  `13-` must tell "bundled JDK fixed" from "Java 8" (today `reports_b64_opt`
+  returns "" for both and `13-` would FAIL on a set flag) before the flag can
+  go; take the flag out of `13-oracle_setup_reports.sh` (reports.sh
   + engine `jvmOptions`, also strip it from existing lines) and
   `engine_perf_settings.sh`; `java_check.sh` / collectors already rate a
   fixed JDK as "not affected" (`java4shell_affected`) – the check stays;
   update `13-reports-detail-settings.md`, `00-patch-references.md`
   "Java4Shell" and `80-FMW-Architecture/security_overview.md`; at the customers
   `13- --apply` + Reports server restart.
-- [ ] **FMW-bundled JDK** (`oracle_common/jdk` 17.0.12, OPatch component
-  `oracle.jdk`, used by the Reports server/engines and the Forms/Reports
-  tools): find the MOS patch number (`FMW_JDK_PATCH_NR` in
-  `oracle_software_version.conf`), then download in `04-` and apply in
-  `06-`/`82-`. The JDK at `JDK_HOME` is done (`80-patch_java_os.sh --apply`).
-  State 2026-10-20: the Oracle Support AI knows no published patch and no
-  Doc ID; it says "Do not manually replace that JDK directory" – only a MOS
-  patch for component `oracle.jdk` / FMW 14.1.2 is supported, and points to
-  the KA1182 / CPU October 2026 patch-availability rows. **State
-  2026-10-22:** the KA1182 of October 2026 (PDF) has no patch for the
-  bundled JDK (only Java SE for `JDK_HOME`). **State 2026-10-24:** Reports
-  QPR Bug 37866660 ("alternative JAVA_HOME") is no way out (tools only, JDK 21
-  not certified for Reports 14.1.2, `rwengine.sh` hard-codes
-  `oracle_common/jdk`). **SR draft ready** (local `SR/sr_bundled_jdk17.txt`,
-  incl. the FMW DBCLIENT question since 2026-10-26) – submit.
+- [ ] **FMW-bundled JDK – customers**: the patch exists since CSPU Dec 2026
+  (FMW JDK SPU 40348873, 17.0.12 → 17.0.21.1, role `fmw_jdk`, `06-` with
+  `opatch apply -jre $JDK_HOME`, live on the test host 2026-12-16). Open: the
+  14c customers at their next patch window; the SR draft
+  `SR/sr_bundled_jdk17.txt` (local) is obsolete for the JDK part – keep only
+  the FMW DBCLIENT question.
 - [ ] **Trust-store check / sync script** (`08-SSL/`): central trust-anchor
   directory (customer root + intermediates, interception CA, local CA) →
   OS `anchors/` + `update-ca-trust`, server JDK `cacerts` as symlink to the

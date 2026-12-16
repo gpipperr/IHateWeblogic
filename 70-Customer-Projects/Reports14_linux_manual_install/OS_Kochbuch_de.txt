@@ -702,7 +702,7 @@ SCHRITT 4: Java (Oracle JDK 21) installieren  (als root)
   # Quelle: JDK-21-Updates gibt es seit Oktober 2026 nur noch ueber MOS,
   # Patch 35702194 ("Oracle JDK 21" latest, ZIP-Name bleibt immer gleich:
   # p35702194_2100_Linux-x86-64.zip). Die Version steht nur IM ZIP -
-  # vorher pruefen (Stand CSPU November 2026: jdk-21.0.13.1; 21.0.13.0.2
+  # vorher pruefen (Stand CSPU Dez 2026: jdk-21.0.13.1, seit Nov; 21.0.13.0.2
   # aus dem Oktober ist betroffen, u.a. Java4Shell CVE-2026-114938):
 
   echo "JDK_BASE=$JDK_BASE JDK_HOME=$JDK_HOME MEDIA=$MEDIA"
@@ -1070,7 +1070,7 @@ SCHRITT 7: Installationsmedien bereitstellen  (als oracle)
   # Java: JDK-21-Updates gibt es seit Oktober 2026 nur noch ueber MOS
   # (Patch 35702194, ZIP mit jdk-21.0.x_linux-x64_bin.tar.gz) - die
   # oeffentliche Download-Seite bleibt bei 21.0.12.1 (NFTC endete 09/2026).
-  # Stand CSPU November 2026: 21.0.13.1 - schliesst auch den Security
+  # Stand CSPU Dezember 2026: 21.0.13.1 (seit Nov) - schliesst auch den Security
   # Alert CVE-2026-114820 (eMudhra, 2026-10-24: Wurzeln entfernt) und
   # Java4Shell (CVE-2026-114938). Naechster Java-CPU: 19.01.2027.
 

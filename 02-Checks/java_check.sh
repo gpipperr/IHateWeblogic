@@ -476,7 +476,8 @@ fi
 # =============================================================================
 # Java4Shell (CVE-2026-114938) – Base64 intrinsic of the FMW-bundled JDK
 # Reports server (native rwserver, embedded JVM) and engines run on
-# $ORACLE_HOME/oracle_common/jdk; no FMW patch yet -> -XX:-UseBASE64Intrinsics
+# $ORACLE_HOME/oracle_common/jdk; fixed by the FMW JDK patch (FMW_JDK_PATCH_NR,
+# 40348873 = 17.0.21.1, CSPU Dec 2026), until then -> -XX:-UseBASE64Intrinsics
 # (09-Install/13-oracle_setup_reports.sh). Severity: missing on an AVX-512
 # VBMI CPU = WARN, otherwise INFO (not reachable, but a VM can move).
 # Spec: 09-Install/docs/00-patch-references.md "Java4Shell"
@@ -504,7 +505,7 @@ else
     elif ! java4shell_affected "$_bv"; then
         ok "Bundled JDK ${_bv} – not in the affected range"
     else
-        info "Bundled JDK ${_bv} in the affected range – no FMW patch yet, mitigation $IHW_B64_OPT"
+        info "Bundled JDK ${_bv} in the affected range – FMW JDK patch ${FMW_JDK_PATCH_NR:-(see 00-patch-references)} via 06-/82-, until then mitigation $IHW_B64_OPT"
         # configuration: reports.sh (rwserver + inherited by the engines)
         _rsh="$DOMAIN_HOME/reports/bin/reports.sh"
         if [ -f "$_rsh" ] && grep '^REPORTS_JVM_OPTIONS=' "$_rsh" | grep -q -- "$IHW_B64_OPT"; then

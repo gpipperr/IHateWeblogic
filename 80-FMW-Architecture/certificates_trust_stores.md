@@ -182,7 +182,8 @@ the emSign roots of the eMudhra incident):
 | in both | 61 | 61 |
 | only here | **49** – e.g. older DigiCert (Global Root CA, Assured ID Root CA), GeoTrust / thawte / VeriSign legacy roots, Entrust EC1 / G2, QuoVadis Root CA 3, Starfield Class 2, **emSign Root CA – G2 (eMudhra)** | **57** |
 
-The bundled JDK 17.0.12 differs from the OS in 55 roots. Consequences: an
+The bundled JDK 17.0.12 (until the FMW JDK patch 40348873 = 17.0.21.1 of the
+CSPU Dec 2026) differs from the OS in 55 roots. Consequences: an
 outbound connection can work with `curl` and fail in Java or vice versa; a
 root removed by an OS erratum (eMudhra, ELSA-2026-88459) stays trusted in
 both JDKs until their own update. All outbound targets of this stack verify

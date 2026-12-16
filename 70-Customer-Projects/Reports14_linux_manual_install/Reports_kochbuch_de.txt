@@ -12,7 +12,7 @@
 
   WICHTIG: Dieses Kochbuch behandelt AUSSCHLIESSLICH Oracle Reports.
   Alle Forms-spezifischen Schritte (forms_template.jar, WLS_FORMS,
-  Forms-Patch 39842516, Forms-Detaileinstellungen) sind bewusst
+  Forms-Patch 40313904, Forms-Detaileinstellungen) sind bewusst
   WEGGELASSEN. Die externe Datenbank wird in keinem Schritt angelegt -
   es werden nur Schemas in einer bereits bestehenden Datenbank
   registriert.
@@ -111,9 +111,10 @@ WAS WO LANDET
     39600348  p39600348_*.zip       Reports-QPR (Stand Aug 2026)       2.2
     39951765  p39951765_*.zip       FMW PERL SPU 14.1.2                2.3
                                     (ersetzt 38590500)
-    40181911  p40181911_*.zip       OHS Bundle 14.1.2.0.261020         2.4
+    40247005  p40247005_*.zip       OHS Bundle 14.1.2.0.261103         2.4
     39100536  p39100536_*.zip       WebGate Bundle 14.1.2.0.260318     2.4
-    39842516                        Forms-QPR - NICHT einspielen       -
+    40348873  p40348873_*.zip       FMW JDK SPU (JDK im Home)          2.4b
+    40313904                        Forms-QPR - NICHT einspielen       -
 
     Nur die Linux-x86-64-Variante laden (bzw. Generic, wenn MOS nur diese
     anbietet). Aktuelle Nummern: MOS KA1182 / KA204,
@@ -430,14 +431,16 @@ SCHRITT 2: Reports-Patch einspielen  (als oracle)
   NUR der Reports-Patch eingespielt. Der zweite (Forms-QPR) wird
   bewusst WEGGELASSEN, da reines Forms-Patch ohne Reports-Bezug.
     Reports-Patch (einspielen):      39600348  (Stand Aug 2026)
-    Forms-Patch (NICHT einspielen):  39842516  (Stand Sep 2026)
-  Beide sind auch im CSPU November 2026 unveraendert aktuell (KA1182).
+    Forms-Patch (NICHT einspielen):  40313904  (Stand Dez 2026)
+  Stand CSPU Dezember 2026 (KA1182): der Reports-QPR des Dezember
+  (40357873) ist noch nicht auf MOS - bis dahin bleibt 39600348.
   Dazu kommen Patches fuer Komponenten, die erst die Forms-&-Reports-
-  Installation mitbringt (Stand CSPU November 2026, auf dem Testsystem
-  am 2026-11-18 eingespielt; PERL / WebGate seit 2026-10-24):
+  Installation mitbringt (Stand CSPU Dezember 2026, auf dem Testsystem
+  am 2026-12-16 eingespielt; PERL / WebGate seit 2026-10-24):
     39951765  FMW PERL SPU 14.1.2 (ersetzt 38590500)       ~4,5 min
-    40181911  OHS Bundle 14.1.2.0.261020 (nur Binaries)     ~4,5 min
+    40247005  OHS Bundle 14.1.2.0.261103 (nur Binaries)     ~3,5 min
     39100536  WebGate Bundle 14.1.2.0.260318 (nur Binaries) ~3,5 min
+    40348873  FMW JDK SPU - JDK im Home 17.0.21.1           ~4 min
   Aktuelle Patchnummern per MOS KA1182 / KA204 ermitteln (aendern sich
   monatlich) - siehe IHateWeblogic/09-Install/docs/00-patch-references.md
   und oracle_software_version.conf fuer den jeweils aktuellen Stand.
@@ -447,7 +450,7 @@ SCHRITT 2: Reports-Patch einspielen  (als oracle)
   ls -l $PATCH_STORAGE/patches/39600348 $PATCH_STORAGE/patches/39951765
   # Erwartet: je ein p<nr>_*.zip
 
-  ls -l $PATCH_STORAGE/patches/40181911 $PATCH_STORAGE/patches/39100536
+  ls -l $PATCH_STORAGE/patches/40247005 $PATCH_STORAGE/patches/39100536 $PATCH_STORAGE/patches/40348873
   # Erwartet: je ein p<nr>_*.zip
 
   mkdir -p $MW_PATCHES
@@ -522,18 +525,18 @@ SCHRITT 2: Reports-Patch einspielen  (als oracle)
   # ist Perl in diesem Home nicht installiert - dann nicht anwendbar.
 
   ----------------------------------------------------------------------------
-  2.4 OHS-Bundle 40181911 und WebGate-Bundle 39100536
+  2.4 OHS-Bundle 40247005 und WebGate-Bundle 39100536
   ----------------------------------------------------------------------------
   # OHS- und WebGate-Bundle: die Binaries liegen in jedem Forms-&-Reports-
   # Home, auch wenn Nginx davor steht und keine OHS-Instanz existiert -
   # alles, was auf der Platte liegt, wird gepatcht (Scanner melden es sonst).
   # Ohne OHS-Instanz ist laut MOS KB559857 nach dem Einspielen nichts zu tun.
 
-  # --- OHS-Bundle 40181911 ---
+  # --- OHS-Bundle 40247005 ---
 
-  unzip -q -o $PATCH_STORAGE/patches/40181911/p40181911_*.zip -d $MW_PATCHES
+  unzip -q -o $PATCH_STORAGE/patches/40247005/p40247005_*.zip -d $MW_PATCHES
 
-  cd $MW_PATCHES/40181911
+  cd $MW_PATCHES/40247005
 
   $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .
   # Pruefen: "Prereq ... passed" - sonst NICHT weitermachen
@@ -557,9 +560,45 @@ SCHRITT 2: Reports-Patch einspielen  (als oracle)
 
   # --- Kontrolle beider Bundles ---
 
-  $OPATCH lspatches | grep -E "40181911|39100536"
-  # Erwartet: "OHS (NATIVE) BUNDLE PATCH 14.1.2.0.260907" und
+  $OPATCH lspatches | grep -E "40247005|39100536"
+  # Erwartet: "OHS (NATIVE) BUNDLE PATCH 14.1.2.0.261103" und
   #           "OAM WEBGATE BUNDLE PATCH 14.1.2.0.260318"
+
+  ----------------------------------------------------------------------------
+  2.4b JDK im Home - FMW JDK Patch 40348873
+  ----------------------------------------------------------------------------
+  # Das JDK im Home ($ORACLE_HOME/oracle_common/jdk) betreibt Reports-Server,
+  # Engines und Tools. Seit CSPU Dezember 2026 gibt es dafuer einen
+  # OPatch-Patch (17.0.12 -> 17.0.21.1). OPatch muss dabei mit einem FREMDEN
+  # JDK laufen: -jre $JDK_HOME, NIE oracle_common/jdk selbst (README).
+  # Es darf nichts mehr auf dem JDK im Home laufen.
+
+  pgrep -af "$ORACLE_HOME/oracle_common/jdk/bin/java"
+  # Erwartet: keine Ausgabe
+
+  unzip -q -o $PATCH_STORAGE/patches/40348873/p40348873_*.zip -d $MW_PATCHES
+
+  cd $MW_PATCHES/40348873
+
+  $OPATCH prereq CheckConflictAgainstOHWithDetail -ph . -jre $JDK_HOME
+  # Pruefen: "Prereq ... passed" - sonst NICHT weitermachen
+
+  $OPATCH apply -silent -jre $JDK_HOME
+
+  cd $MW_PATCHES
+
+  $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | head -1
+  # Erwartet: java version "17.0.21.1" 2026-11-17 LTS
+
+  JS=$ORACLE_HOME/oracle_common/jdk/conf/security/java.security
+
+  cp -p $JS $JS.bak_$(date +%Y%m%d_%H%M%S)
+
+  sed -i 's|^securerandom.source=file:/dev/random$|securerandom.source=file:/dev/./urandom|' $JS
+
+  grep '^securerandom.source' $JS
+  # Erwartet: securerandom.source=file:/dev/./urandom (das neue JDK bringt
+  # file:/dev/random mit, wie jedes Oracle JDK)
 
   ----------------------------------------------------------------------------
   2.5 Aufraeumen und bekannte Warnungen

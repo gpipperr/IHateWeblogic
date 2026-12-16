@@ -427,7 +427,7 @@ DOWNLOAD_APEX=false
 [ "${INSTALL_APEX:-false}" = "true" ] && DOWNLOAD_APEX=true
 
 # Roles of download/patches_fmw.csv this installation needs (column "step")
-MOS_STEPS="opatch spb wls fr_common reports jdk"
+MOS_STEPS="opatch spb wls fr_common reports fmw_jdk jdk"   # fmw_jdk = bundled oracle_common/jdk (since CSPU Dec 2026)
 case "${INSTALL_COMPONENTS:-FORMS_AND_REPORTS}" in
     FORMS_AND_REPORTS|FORMS_ONLY) MOS_STEPS="$MOS_STEPS forms" ;;
 esac

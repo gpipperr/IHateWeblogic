@@ -77,7 +77,7 @@ WAS WO LANDET
     /etc/nginx/ssl.bak-<zeit>/         <- SCHRITT 4.2 (Sicherung)
 
   Quelldateien (alle "Generic", in $PATCH_STORAGE/patches/<nr>/,
-  Stand CSPU November 2026 - kompletter Satz inkl. CPU Oktober 2026):
+  Stand CSPU Dezember 2026 - kompletter Satz inkl. CPU Okt / CSPU Nov 2026):
 
     Nummer    Datei                         Inhalt                    Schritt
     --------  ----------------------------  ------------------------  -------
@@ -89,10 +89,10 @@ WAS WO LANDET
                                             13.9.4.2.25 = p28186730)
     40155248  p40155248_141200_Generic.zip  ADF BP                    3.4
     40035984  p40035984_141200_Generic.zip  WebCenter Core BP         3.4
-    40024749  p40024749_141200_Generic.zip  OWSM BP                   3.4
+    40352802  p40352802_141200_Generic.zip  OWSM BP                   3.4
     39995927  p39995927_141200_Generic.zip  FMW Control (EM) BP       3.4
     40057999  p40057999_141200_Generic.zip  OAMCLIENT BP              3.4
-    40145610  p40145610_141200_Generic.zip  UMS BP                    3.4
+    40301110  p40301110_141200_Generic.zip  UMS BP                    3.4
     40154045  p40154045_141200_Generic.zip  OPSS BP                   3.4
     39726399  p39726399_141200_Generic.zip  LibOVD BP                 3.4
 
@@ -340,9 +340,9 @@ SCHRITT 2: JVM-Einstellungen fuer die FMW-eigene JDK  (als oracle)
 SCHRITT 3: FMW-Infrastruktur patchen  (als oracle, alles gestoppt)
 ================================================================================
 
-  # Stand: CSPU November 2026, kompletter Satz (Patchnummern
-  # aus MOS KA1182, PDF 2026-10-22). Auf dem Testsystem am 2026-10-24
-  # eingespielt und getestet. Vor JEDEM Patch-Lauf im aktuellen KA1182
+  # Stand: CSPU Dezember 2026, kompletter Satz (Patchnummern
+  # aus MOS KA1182, Stand 2026-12-15). Auf dem Testsystem am 2026-10-24
+  # eingespielt und getestet, Dezember-Bundles am 2026-12-16. Vor JEDEM Patch-Lauf im aktuellen KA1182
   # pruefen, ob sich Nummern geaendert haben - Oracle liefert inzwischen
   # monatlich (CPU im Quartal, CSPU in den Monaten dazwischen, Alerts).
   # Aktueller Stand und Historie: IHateWeblogic/09-Install/docs/
@@ -516,7 +516,7 @@ SCHRITT 3: FMW-Infrastruktur patchen  (als oracle, alles gestoppt)
 
   mkdir -p /tmp/mw_patches
 
-  for PATCHNR in 40155248 40035984 40024749 39995927 40057999 40145610 40154045 39726399; do
+  for PATCHNR in 40155248 40035984 40352802 39995927 40057999 40301110 40154045 39726399; do
       echo "===== Patch $PATCHNR ====="
       unzip -q -o $PATCH_STORAGE/patches/$PATCHNR/p${PATCHNR}_*.zip -d /tmp/mw_patches
       cd /tmp/mw_patches/$PATCHNR
@@ -542,8 +542,8 @@ SCHRITT 3: FMW-Infrastruktur patchen  (als oracle, alles gestoppt)
   ----------------------------------------------------------------------------
   $ORACLE_HOME/OPatch/opatch lspatches | tee $WORK/03_lspatches_after.txt
   # Erwartet u.a.: 40289390, 40205408, 40288205 (Third-Party), 39984190
-  # (Coherence), 40155248, 40035984, 40024749, 39995927, 40057999,
-  # 40145610, 40154045, 39726399
+  # (Coherence), 40155248, 40035984, 40352802, 39995927, 40057999,
+  # 40301110, 40154045, 39726399
 
   $ORACLE_HOME/OPatch/opatch lsinventory -bugs_fixed | grep -E "39924025|40073770"
   # Erwartet: zwei Zeilen mit 40205408 (Fix des September-Einzelpatches

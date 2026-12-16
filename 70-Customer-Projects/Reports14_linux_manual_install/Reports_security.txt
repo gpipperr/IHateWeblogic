@@ -1035,7 +1035,7 @@ SCHRITT 12: Patchstand  (als oracle)
   # Oracle liefert inzwischen MONATLICH: Critical Patch Update (CPU) im
   # Quartal (Jan/Apr/Jul/Okt), Critical Security Patch Update (CSPU) in
   # den Monaten dazwischen, dazu Security Alerts. Sicherheit heisst auch:
-  # regelmaessig patchen. Stand dieser Kochbuecher: CSPU November 2026.
+  # regelmaessig patchen. Stand dieser Kochbuecher: CSPU Dezember 2026.
   # Ein CSPU ist kein "Zusatz" zum CPU: MOS KA1182 ist kumulativ - die
   # Patchliste des aktuellen Monats enthaelt die Patches des letzten CPU
   # schon (ein Lauf, auch fuer ein ungepatchtes Home).
@@ -1061,9 +1061,10 @@ SCHRITT 12: Patchstand  (als oracle)
   $JDK/bin/java -version 2>&1 | head -1
   # Mit dem aktuellen Stand aus MOS KA1182 vergleichen - Vorgehen siehe
   # FMW_Kochbuch_de.txt Schritt 3 / Reports_kochbuch_de.txt Schritt 2.
-  # Erwartet (CSPU Nov 2026) u.a.: 40289390 (SPB), 40205408 (WLS-PSU),
-  # die acht Infrastruktur-Bundles, 39951765 (PERL), 40181911 (OHS),
-  # 39100536 (WebGate), 39600348 (Reports-QPR); JDK 21.0.13.1 oder neuer.
+  # Erwartet (CSPU Dez 2026) u.a.: 40289390 (SPB), 40205408 (WLS-PSU),
+  # die acht Infrastruktur-Bundles, 39951765 (PERL), 40247005 (OHS),
+  # 39100536 (WebGate), 39600348 (Reports-QPR), 40348873 (JDK im Home
+  # 17.0.21.1); JDK 21.0.13.1 oder neuer.
   # Auch nginx und ca-certificates (dnf update) aktuell halten.
 
   ----------------------------------------------------------------------------

@@ -221,10 +221,11 @@ The patches come from the patch list `09-Install/download/patches_db.csv`
 |---|---|---|
 | 1a | patches | `db_mrp` row: ZIP present (FAIL otherwise); sub-patches = the numbered directories in the ZIP; `db_jdk` row optional (missing ZIP = WARN, the MRP still goes in); SHA-256 / ARU soft check against the list. Every sub-patch and the JDK patch already in `opatch lspatches` → **"already applied"**, nothing to do (rc 0, `--apply` stops here as well) |
 | 1b | home / DB | instance runs from `DB_ORACLE_HOME` (`/proc/<pmon>/exe`); base RU of the MRP (`prereq_oneoffs` in the sub-patch `etc/config/inventory.xml`) in `lspatches` – otherwise FAIL (wrong RU: out-of-place first). The MRP README may name a different RU (template error 2026-11) – the inventory decides; OPatch of the DB home ≥ the highest `minimum_opatch_version` of all patches – otherwise WARN and, with `--apply`, OPatch is replaced from the `db_opatch` ZIP (old one kept as `OPatch.bak_<ts>`), FAIL without that ZIP; disk: home ≥ 3 GB free (OPatch backup in `.patch_storage`), stage ≥ 1 GB; `PDB$SEED` READ ONLY, `db_securefile` not `FORCE` (same as the out-of-place checks – a later MRP can carry SQL) |
-| 1c | conflict check | ZIPs unpacked into `DB_PATCH_STAGE` (default `$ORACLE_BASE/stage/db_mrp_<ts>`), `opatch prereq CheckConflictAgainstOHWithDetail -ph <MRP dir>` and `-ph <JDK dir>` – must say `passed`; also in the dry-run (read-only for the home, the stage is removed again) |
+| 1c | conflict check | ZIPs unpacked into `DB_PATCH_STAGE` (default `$ORACLE_BASE/stage/db_mrp_<ts>`), `opatch prereq CheckConflictAgainstOHWithDetail -ph <MRP dir>` and `-ph <JDK dir>` – must say `passed`, or (MRP only) name as conflicts exactly the `rollback=` ids of step 4b; also in the dry-run (read-only for the home, the stage is removed again) |
 | 2 | backup | `opatch lsinventory` (before), copy of `dbs/`, `network/admin/`, `environment_db.conf` to `log/<date>/rcu_mrp_<ts>/`; invalid objects counted (`cdb_objects`). No Data Pump – the way back is `opatch nrollback` (below) + VM snapshot |
 | 3 | stop | `01-Run/startStop.sh stop-all` (with `LOCAL_REP_DB=true`, otherwise confirmation that the remote domain is down), `SHUTDOWN IMMEDIATE`, `lsnrctl stop`; no process may run from the home any more (`/proc/*/exe`); VM snapshot pause (`confirm_snapshot`) |
 | 4 | OPatch | only when 1b found it too old: `OPatch` → `OPatch.bak_<ts>`, `db_opatch` ZIP unpacked |
+| 4b | replaced one-offs | an MRP can replace a one-off of the previous MRP (Dec 2026: 40087469 replaces 40130806 – README "Rollback bug … before updating"); the ids stand in the `db_mrp` description of `patches_db.csv` as `rollback=<id>[,<id>]`. Step 1c accepts the conflict (ZOP-40) **only** when it names exactly these ids; `--apply` runs `opatch rollback -id <id> -silent` for each installed one before step 5 (live by hand 2026-12-16, ~1.5 min) |
 | 5 | MRP | `opatch napply <stage>/<nr> -silent` (~9 min); OPatch rc 0 is no proof – the output must contain `OPatch succeeded`, no `failed` / `SKIPPED` / `not applicable`, and every sub-patch must be in `lspatches` afterwards |
 | 6 | DB JDK | `opatch apply -silent` in `<stage>/<jdk nr>` (~3 min), same evaluation |
 | 7 | start | listener + `STARTUP` (`TNS_ADMIN` = the home's `network/admin`), `ALTER PLUGGABLE DATABASE ALL OPEN`, `ALTER SYSTEM REGISTER`, wait ≤ 120 s for the PDB service |
@@ -240,7 +241,12 @@ opatch rollback -id <jdk nr> -silent                         # only if the JDK p
 # start, datapatch -verbose (rolls SQL of the MRP back, if it had any)
 ```
 
-### Manual equivalent (confirmed live 2026-11-18)
+### Manual equivalent (confirmed live 2026-11-18 / 2026-12-16)
+
+December 2026 (MRP 40384939 on top of the November MRP): `opatch rollback -id
+40130806 -silent` first (README), then `opatch napply` – only 40087469 is new,
+the other sub-patches are skipped as duplicates; `datapatch` had nothing to
+apply; DB downtime ~11 min. The November run:
 
 MRP 40196156 = 19.33.0.0.261117 + DB home JDK 40245331 on the 19.33 home,
 downtime ~17 min incl. domain:

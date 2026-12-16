@@ -15,11 +15,12 @@ description: "Update OPatch and apply the WebLogic 14.1.2 patches (Stack Patch B
 > Stack Patch Bundle applied with `opatch napply` **does** again since CSPU
 > Sep 2026 – see the [SPB note](#note-on-spbat-and-stack-patch-bundles) below.
 >
-> **Current set: CSPU November 2026** (live on the test host 2026-11-18):
-> OPatch 13.9.4.2.25, SPB `40289362` (marker `40289390`), then the eight FMW
-> Infrastructure bundle patches in `INSTALL_PATCHES`. Manual procedure and the
-> facts of every patch README:
-> [`70-Customer-Projects/FormsReports14_patch_cpu_2026-10/`](../../70-Customer-Projects/FormsReports14_patch_cpu_2026-10/README.md).
+> **Current set: CSPU December 2026** (live on the test host 2026-12-16):
+> OPatch 13.9.4.2.25, SPB `40289362` (marker `40289390`, unchanged since
+> November – the December SPB 40360254 was not taken), then the eight FMW
+> Infrastructure bundle patches in `INSTALL_PATCHES` (new in December: OWSM
+> 40352802, UMS 40301110). Manual procedure and the facts of every patch README:
+> [`70-Customer-Projects/FormsReports14_patch_cspu_2026-12/`](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md).
 
 Background – what OPatch patches (components of the Oracle Home, the central
 inventory, the JDK in `.globalEnv.properties`) and why all processes of the
@@ -37,7 +38,7 @@ cumbersome as possible, and they usually succeed admirably.
 > The walkthrough below uses the January 2026 CPU (Patch 38566996) as a
 > worked example of the discovery process itself — it is still the correct
 > *procedure*, but the *numbers* are already out of date. For the current
-> patch set (CSPU November 2026: WLS Stack Patch Bundle + FMW Infrastructure
+> patch set (CSPU December 2026: WLS Stack Patch Bundle + FMW Infrastructure
 > bundle patches), see
 > [`docs/00-patch-references.md`](00-patch-references.md) and
 > [`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) directly.
@@ -142,8 +143,8 @@ The manual procedure is versioned **per patch cycle** – one folder per cycle
 with the analysis (patch list, facts of every patch README) and a
 step-by-step guide:
 
-- **current:** [70-Customer-Projects/FormsReports14_patch_cpu_2026-10/install_14c_patch_set_october_2026_manual.md](../../70-Customer-Projects/FormsReports14_patch_cpu_2026-10/install_14c_patch_set_october_2026_manual.md)
-  (CSPU November 2026)
+- **current:** [70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_full.md](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_full.md)
+  (CSPU December 2026; from November: [cumulative guide](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md))
 - older cycles: the folders `70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/`
   and the frozen `00-patch-references_<month>_<year>.md` snapshots – see the
   cycle table in [00-patch-references.md](00-patch-references.md)
@@ -201,9 +202,9 @@ UMS bundle of January 2026); they aged with every cycle and were removed on
 - All OPatch calls that would ask "Do you want to proceed? [y|n]" (`napply`,
   `rollback`, `apply`) run with `-silent` – otherwise they fail with rc=73 when
   no terminal is attached (confirmed 2026-10-14)
-- **Applies patches** in the order they appear in `INSTALL_PATCHES` – CSPU Nov
-  2026: ADF 40155248, WebCenter Core 40035984, OWSM 40024749, FMW Control
-  39995927, OAMCLIENT 40057999, UMS 40145610, OPSS 40154045, LibOVD 39726399
+- **Applies patches** in the order they appear in `INSTALL_PATCHES` – CSPU Dec
+  2026: ADF 40155248, WebCenter Core 40035984, OWSM 40352802, FMW Control
+  39995927, OAMCLIENT 40057999, UMS 40301110, OPSS 40154045, LibOVD 39726399
   (KA1182 tab "FMW Infrastructure 14.1.2.0" – required whenever only the WLS
   SPB is applied; missing in the Sep set). ADF only after the SPB (same-cycle
   rule ADF BP + WLS PSU + Third-Party BP, MOS PNEWS2138). A patch whose
@@ -324,7 +325,7 @@ manual guide of the current cycle, linked under "Without the Script").
 ### SPB – what the script does
 
 Introduced with CSPU September 2026 (SPB `39925660`, 14.1.2.0.260825);
-current: CSPU November 2026, SPB `40289362` (14.1.2.0.261112, marker
+current: CSPU November 2026 (kept in December 2026), SPB `40289362` (14.1.2.0.261112, marker
 `40289390`, WLS PSU 40205408, OPatch 13.9.4.2.25 in `tools/opatch/generic/`).
 
 [`05-oracle_patch_weblogic.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/05-oracle_patch_weblogic.sh) runs this automatically when `WLS_SPB_PATCH_NR`
@@ -386,7 +387,7 @@ rolling back individual patches out of an SPB.
 > one — logged either way as `OPatch upgrade ZIP found (<source>): ...`.
 > The SPB archive is unzipped only once and the same staging directory is
 > reused by the later `opatch napply` step, instead of unzipping the
-> multi-GB archive twice. CSPU Nov 2026: the same – OPatch 13.9.4.2.25 is in
+> multi-GB archive twice. CSPU Nov / Dec 2026: the same – OPatch 13.9.4.2.25 is in
 > `WLS_SPB_14.1.2.0.261112/tools/opatch/generic/` (SPB README).
 
 ```bash
@@ -451,8 +452,8 @@ opatch nrollback -oh $ORACLE_HOME -idFile rollback_patchlist.txt
 > `6880880/opatch_generic.jar`, no `inventory.xml`) — those are staged and
 > applied through their own, already-existing mechanisms described above.
 >
-> CSPU Nov 2026 (2026-11-17) checked against KA1182 (2026-11-17 19:11) and
-> the READMEs from the ZIPs (2026-11-18) – see the current set at the top.
+> CSPU Dec 2026 (2026-12-15) checked against KA1182 (2026-12-15) and the
+> READMEs (2026-12-16) – see the current set at the top.
 
 ### November 2026 PSU: JAX-WS gate ON by default (F41372-26, KB694158)
 

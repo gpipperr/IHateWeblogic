@@ -14,7 +14,8 @@ the manual procedure stays as the reference (section 5a).
 
 **Status:** live on the test host since 2026-10-23 (APEX 26.2 + ORDS 26.3,
 workspace + application tested through Nginx); patched 2026-11-18 (APEX
-26.2.1, ORDS 26.3.1) and 2026-12-08 (ORDS 26.3.2). Sources: the author's wiki
+26.2.1, ORDS 26.3.1), 2026-12-08 (ORDS 26.3.2) and 2026-12-16 (APEX 26.2.2 –
+re-release of the patch set bundle 40040466). Sources: the author's wiki
 guide (APEX / ORDS 26.1 standalone + Nginx on OL9) and a real customer
 upgrade (ORDS 23 → 26.3, APEX 23 → 26.2, Tomcat removed, October 2026 –
 anonymised).
@@ -125,7 +126,7 @@ Manager (5556). In the steps below `N` = 1 or 2, shown for `ords_1`.
 | Item | Value |
 |---|---|
 | APEX | 26.2 (released 2026-10-06), `apex_26.2.zip` + language packs inside |
-| ORDS | **26.3 or later** – APEX 26.2 installation guide: "Oracle APEX requires Oracle REST Data Services (ORDS) 26.3.0 or later" (SQLcl as well 26.3.0+); the APEXlang compiler of APEX lives in ORDS, so ORDS, APEX and SQLcl are patched as one set ([ords_architecture.md §1a](../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)). Security minimum since the CSPU November 2026 (CPU431): ORDS 26.3.1, APEX 26.2.1 (patch set bundle 40040466); test host 2026-12-08: ORDS 26.3.2 |
+| ORDS | **26.3 or later** – APEX 26.2 installation guide: "Oracle APEX requires Oracle REST Data Services (ORDS) 26.3.0 or later" (SQLcl as well 26.3.0+); the APEXlang compiler of APEX lives in ORDS, so ORDS, APEX and SQLcl are patched as one set ([ords_architecture.md §1a](../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x)). Security minimum since the CSPU November 2026 (CPU431): ORDS 26.3.1, APEX 26.2.1 (patch set bundle 40040466, PATCH_VERSION 1); CSPU December 2026 has no APEX / ORDS row. Test host: ORDS 26.3.2 (2026-12-08), APEX 26.2.2 (40040466 PATCH_VERSION 2, 2026-12-16) |
 | Java | Oracle JDK 21 at `JDK_HOME` (rule 7) |
 | Database | 19c or 26ai, PDB; APEX 26.2 is supported on both |
 | DB sizing | `processes` ≥ Σ `jdbc.MaxLimit` of all ORDS on this DB + 50–100, `sessions` ≈ processes × 1.1 (else `ORA-00020`) |
@@ -171,8 +172,8 @@ is open to whom).
 ## 5. Installation
 
 **Scripts** (live-tested on the test host 2026-10-23; real patch runs of
-`03-` / `06-` on 2026-11-18 (APEX 26.2.1, ORDS 26.3.1) and of `06-` on
-2026-12-08 (ORDS 26.3.2); of the checks added on 2026-12-09 – see the table –
+`03-` / `06-` on 2026-11-18 (APEX 26.2.1, ORDS 26.3.1), of `06-` on
+2026-12-08 (ORDS 26.3.2) and of `03-` on 2026-12-16 (APEX 26.2.2); of the checks added on 2026-12-09 – see the table –
 only `ords_java_check` / `ords_feature_check` ran against ORDS 26.3.2, the dry
 runs of `01-` … `06-` and the `--apply` paths are still to do; the manual
 steps in §5a stay as the reference). Every script is read-only
@@ -556,6 +557,19 @@ the images per patch level and switches the link, compares `gApexVersion` of
 starts ORDS and asks for the APEX sign-in page (200). Way back for the images:
 link back; the database part of a patch has no way back but the database
 backup. Whether the language packs need a reload after a patch is **open**.
+
+**Re-release under the same number (since 2026-12-16):** Oracle replaced the
+bundle 40040466 on 2026-11-23 under the same number and file name
+(PATCH_VERSION 1 = 26.2.1, PATCH_VERSION 2 = 26.2.2). `03-` therefore reads
+the PATCH_VERSION from `<nr>/README.txt` of the ZIP and compares it with the
+highest `PATCH_VERSION` of the number in `APEX_PATCHES` – equal or higher =
+"already installed", lower = `catpatch.sql` runs again. From PATCH_VERSION 2
+on the directories carry the version (`APEX_<ver>_patch_<nr>_v<n>`,
+`/srv/apex/APEX_<ver>_p<nr>_v<n>`), so the link back to the images of the
+previous version stays possible. `APEX_PATCHES.INSTALLED_ON` is a VARCHAR2 and
+`PATCH_VERSION` only a counter (the version is `IMAGES_VERSION`) – both read
+wrongly before 2026-12-16. Rule for every cycle: compare "Last Updated" of the
+MOS page with the download date; same number ≠ same content.
 
 The same by hand, from the customer upgrade, generic:
 

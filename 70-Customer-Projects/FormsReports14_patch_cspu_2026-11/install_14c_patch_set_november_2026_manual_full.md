@@ -6,6 +6,9 @@ description: "Step-by-step manual installation of the full CSPU November 2026 pa
 
 # Install the CSPU November 2026 Patch Set – Forms & Reports 14.1.2 (manual, full)
 
+> **Frozen – do not edit.** Guide of the CSPU November 2026 cycle. Current
+> cycle: [FormsReports14_patch_cspu_2026-12](../FormsReports14_patch_cspu_2026-12/README.md) (CSPU December 2026).
+
 Manual, step-by-step installation of the **complete cumulative CSPU
 November 2026** patch set on an Oracle Forms & Reports 14.1.2.0.0 home
 (FMW / WebLogic 14.1.2, Oracle Linux 9, Nginx frontend) on **any older

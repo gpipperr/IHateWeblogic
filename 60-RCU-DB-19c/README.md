@@ -173,10 +173,11 @@ and skips the download. The list holds the DB RU too (19.33 = **39915792**,
 2.2 GB) – online AutoUpgrade `RECOMMENDED` delivers a gold image instead. The
 19.3 base ZIP comes from eDelivery as before.
 
-Patch level of the list (state 2026-12-15, CSPU November 2026): RU and OJVM
+Patch level of the list (state 2026-12-16, CSPU December 2026): RU and OJVM
 19.33, Data Pump bundle 19.33, DB home JDK bundle 19.0.0.0.261117 (JDK 8u513),
-MRP 19.33.0.0.261117 (in-place with `09- --mrp`). The CSPU December 2026
-(published 2026-12-15) is not in the list yet.
+MRP **19.33.0.0.261215** (40384939, in-place with `09- --mrp`; it replaces the
+one-off 40130806 of the November MRP – `09-` rolls it back first, live on the
+test host 2026-12-16).
 
 ---
 
