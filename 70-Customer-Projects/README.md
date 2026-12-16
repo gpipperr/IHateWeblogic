@@ -124,7 +124,7 @@ live run on the test host 2026-11-18 (FMW home, repository DB MRP, APEX
 (any older level, one run – the list contains the October CPU patches) and
 [cumulative from CPU October 2026](FormsReports14_patch_cspu_2026-11/install_14c_patch_set_november_2026_manual_cumulativ_from_cpu102026.md)
 (JDK 21.0.13.1, SPB 40289362, ADF / OPSS / UMS, OHS). The library switch of
-this cycle: [update_plan.md](FormsReports14_patch_cspu_2026-11/update_plan.md)
+this cycle: `update_plan.md` (local)
 with [docs/update_lib_to_act_cpu.md](../docs/update_lib_to_act_cpu.md).
 
 ### Oracle Forms & Reports 14.1.2 – Patch Set CPU October 2026 (English, frozen)

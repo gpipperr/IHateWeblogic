@@ -787,7 +787,7 @@ details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpippe
 First release after `v1.0.0`: the library is switched to the **CSPU November 2026** in one commit
 (release tag scheme `v1.0.<yyyymm>`). Procedure: new fixed step list
 [docs/update_lib_to_act_cpu.md](docs/update_lib_to_act_cpu.md); facts of this cycle:
-[update_plan.md](70-Customer-Projects/FormsReports14_patch_cspu_2026-11/update_plan.md).
+`update_plan.md` (local).
 
 - **Analysis** (`patch_cycle_analysis.sh prepare` / `analyse --mode maintainer`, first real run): final advisory
   (differs from the pre-release: ORDS 26.3.0 affected), KA1182 of 2026-11-17, CPU450 / CPU435 / CPU431, every

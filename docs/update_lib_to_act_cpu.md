@@ -32,7 +32,7 @@ splits a cycle into three stages:
 Start of stage 3 (one Claude session, from the repository root):
 
 ```bash
-claude "Follow docs/update_lib_to_act_cpu.md with the facts of 70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/update_plan.md"
+claude "Follow docs/update_lib_to_act_cpu.md with the facts of 10-Monitoring/Patch-Doku/<yyyy-mm>_<cycle>/update_plan.md"
 ```
 
 `update_plan.md` holds the facts (patch table old → new, SPB marker,
@@ -54,7 +54,7 @@ Created in stage 1; the switch only sets their status.
 | Manual guide – cumulative | `install_14c_patch_set_<month>_<yyyy>_manual_cumulativ_from_<cpu\|cspu><mm><yyyy>.md` – only the patches newer than the **directly previous** cycle | `install_14c_patch_set_november_2026_manual_cumulativ_from_cpu102026.md` |
 | Patch references (archive) | the current `09-Install/docs/00-patch-references.md` is copied to `00-patch-references_<month>_<yyyy>.md` – the month it **describes** – plus the "Frozen snapshot … Do not edit" header | `00-patch-references_october_2026.md` |
 | Patch references (current) | `00-patch-references.md` rewritten for the new cycle, new row in the cycle table | |
-| Switch prompt | `update_plan.md` in the new folder | |
+| Switch prompt | `update_plan.md` in `10-Monitoring/Patch-Doku/<cycle>/` – local, not in Git (since 2026-12) | |
 
 Rule for the cumulative guide: it always goes back **one** cycle. A home
 that is older than the previous cycle uses the full guide. Same pattern as

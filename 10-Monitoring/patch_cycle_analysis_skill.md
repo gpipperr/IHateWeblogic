@@ -33,7 +33,7 @@ Precondition: Claude Code set up as in [setup_claude.md](setup_claude.md)
 | | **customer** (uses the lib, default) | **maintainer** (develops the lib) |
 |---|---|---|
 | analysis output | `Patch-Doku/<cycle>/result/` – nothing in the repo is touched | archive `00-patch-references_<month>_<yyyy>.md` (the month it describes) + new [`09-Install/docs/00-patch-references.md`](../09-Install/docs/00-patch-references.md), new `70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/` with README + **two** guides (full / cumulative from the previous cycle) |
-| `update_plan.md` | not created | created in the 70 folder |
+| `update_plan.md` | not created | created **locally** in `Patch-Doku/<cycle>/` (not in Git – a working list, the public facts are in the 70 folder) |
 | end of the cycle | patches by hand; for automation pull the current release of the lib | session with [`docs/update_lib_to_act_cpu.md`](../docs/update_lib_to_act_cpu.md) + `update_plan.md` → lib switched in **one** commit, release tag `v1.0.<yyyymm>` → the customer's next pull closes the loop |
 
 `Patch-Doku/` lives in `10-Monitoring/Patch-Doku/<yyyy-mm>_<cycle>/` and is
@@ -45,6 +45,7 @@ and customer data. Layout:
   cycle.info        cycle id, advisory URL, release date, configured cycle, mode
   readme_list.md    phase 1 result: checklist of documents to download
   readmes/          the user drops every README / KA1182 PDF / MOS note here
+  update_plan.md    maintainer: facts + change list of the lib switch (local only, since 2026-12)
   env/              collector archive(s) (70-Customer-Projects/tools/bash/collect_fmw_env.sh --full);
                     an encrypted .zip.enc is decrypted + unpacked by patch_cycle_analysis.sh --env
   result/           customer mode: analysis README + manual guide
@@ -159,7 +160,7 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
      2. new folder `70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/`;
         the previous folder stays as it is (only the header "Frozen – do
         not edit", set at the switch)
-     3. **`update_plan.md`** in the new folder (section 5)
+     3. **`update_plan.md`** in `Patch-Doku/<cycle>/` – local, not in Git (section 5)
 6. **No** conf / script change and **no** commit in this phase.
 
 ## 4. Rules learned (CPU October 2026, CSPU November / December 2026)
@@ -256,7 +257,7 @@ page [`docs/update_lib_to_act_cpu.md`](../docs/update_lib_to_act_cpu.md).
 Started after the live run with
 
 ```bash
-claude "Follow docs/update_lib_to_act_cpu.md with the facts of 70-Customer-Projects/FormsReports14_patch_<cpu|cspu>_<yyyy>-<mm>/update_plan.md"
+claude "Follow docs/update_lib_to_act_cpu.md with the facts of 10-Monitoring/Patch-Doku/<yyyy-mm>_<cycle>/update_plan.md"
 ```
 
 Structure:

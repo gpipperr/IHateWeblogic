@@ -171,7 +171,7 @@ if [ "$ACTION" = "status" ]; then
 
     section "update_plan.md (maintainer, stage 3)"
     _found=false
-    for _p in "$ROOT_DIR"/70-Customer-Projects/*/update_plan.md; do
+    for _p in "$DOKU_BASE"/*/update_plan.md; do   # local since 2026-12 (Patch-Doku is not in Git)
         [ -f "$_p" ] || continue
         _found=true
         _open="$(grep -c '^ *- \[ \]' "$_p")"
@@ -235,7 +235,7 @@ Phase 2 of the IHateWeblogic patch-cycle analysis for ${CYCLE} (${CYCLE_URL}).
 Follow ${SKILL_DOC} section 3: check ${DOKU_DIR}/readmes/ against readme_list.md, read
 every README and the environment in ${DOKU_DIR}/env/, ask the open questions, then write
 the analysis README and the manual guide. Mode ${MODE}: $( [ "$MODE" = maintainer ] \
-  && printf 'freeze and rework 09-Install/docs/00-patch-references.md, new 70-Customer-Projects folder, previous one frozen, and update_plan.md (section 5) as the prompt for switching the lib.' \
+  && printf 'freeze and rework 09-Install/docs/00-patch-references.md, new 70-Customer-Projects folder, previous one frozen, and ${DOKU_DIR}/update_plan.md (section 5, local - not in Git) as the prompt for switching the lib.' \
   || printf 'write only into %s/result/ - do not change the repository.' "$DOKU_DIR" )
 No conf / script changes, no commit. Answer in German."
 fi

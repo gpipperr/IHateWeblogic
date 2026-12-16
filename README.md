@@ -611,8 +611,7 @@ IHateWeblogic/
     ├── FormsReports14_patch_cspu_2026-11/ – one folder per patch cycle (current: CSPU Nov 2026)
     │   ├── README.md                     – analysis, README facts from the ZIPs, live run 2026-11-18
     │   ├── install_14c_patch_set_november_2026_manual_full.md – complete set, any older level
-    │   ├── install_14c_patch_set_november_2026_manual_cumulativ_from_cpu102026.md – only the new patches
-    │   └── update_plan.md                – facts for the library switch (docs/update_lib_to_act_cpu.md)
+    │   └── install_14c_patch_set_november_2026_manual_cumulativ_from_cpu102026.md – only the new patches
     ├── FormsReports14_patch_cpu_2026-10/   – previous cycle, frozen (history of the manual procedure)
     │   ├── README.md                     – 14.1.2 patch set CPU Oct 2026: test-host inventory,
     │   │                                     facts of every patch README
