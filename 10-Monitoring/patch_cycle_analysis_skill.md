@@ -8,7 +8,8 @@ description: "Analyse Oracle Critical Patch Updates, CSPU and Security Alerts fo
 How a patch cycle (CPU quarterly, CSPU in the months between, Security Alerts)
 is analysed and documented with Claude. Written from the CPU October 2026 run
 (2026-10-22 … 26), extended with the CSPU November 2026 run (2026-11-17 … 18:
-first complete cycle prepare → analyse → live run → library switch). Started by
+first complete cycle prepare → analyse → live run → library switch) and the
+out-of-scope rule of the CSPU December 2026 run (2026-12-16). Started by
 [`patch_cycle_analysis.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/10-Monitoring/patch_cycle_analysis.sh) or directly with the
 Claude Code skill `/patch-cycle-analysis` (`.claude/skills/patch-cycle-analysis/`,
 local – `.claude/` is not in Git; template
@@ -71,6 +72,12 @@ Inputs: `cycle.info` (cycle id, URL), the current
    WebGate, Forms, Reports, Perl, Coherence, third-party components). Java SE
    rows for the JDK at `JDK_HOME` and the client JRE. Database / Instant
    Client / SQLcl / APEX / ORDS rows separately (own release cycles).
+   Second filter group **out of scope, shown only**: products that customers
+   run next to Forms & Reports in their own homes or domains, today the
+   **Oracle Access Manager** server and **BI Publisher** (part of Oracle
+   Analytics Server / BI EE; the matrix of December 2026 has no own BI
+   Publisher row, it is in the "Oracle Analytics" matrix). Their rows go into
+   the risk-matrix table with the marker "outside scope, recommendation only".
 3. **Compare** with the patch list of the current 00-patch-references: which
    areas get a new patch, which stay.
 4. **Write `readme_list.md`** – a checklist for the user, one line per
@@ -100,6 +107,10 @@ Inputs: `cycle.info` (cycle id, URL), the current
      / not yet"; search MOS for a KB "... not available for Windows" naming
      a fallback patch; re-check every entry of the Windows exception list
      (below) – drop it once the Windows file exists
+   - **patch recommendation outside the lib** (own block at the end): for
+     every out-of-scope product with a row, the KA1182 tab or PAD part, the
+     bundle number and its README. No patch guide, no cookbook step, no
+     `patches_fmw.csv` row.
    Ask the user before writing when the cycle has no FMW rows at all
    (possible for a CSPU) – then the result is a short "nothing to do" note.
 
@@ -135,6 +146,9 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
      prerequisites … known problems, each step names the script that
      automates it; markers **documented** / **confirmed (live)** /
      **assumption**
+   - out-of-scope products: the analysis README lists them in a section
+     "Recommendation, not processed" (bundle, README facts, prerequisites);
+     the manual guides and `update_plan.md` leave them out
    - customer mode: both into `Patch-Doku/<cycle>/result/` (German cookbook
      style if the customer wants German – ask)
    - maintainer mode:
@@ -148,7 +162,7 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
      3. **`update_plan.md`** in the new folder (section 5)
 6. **No** conf / script change and **no** commit in this phase.
 
-## 4. Rules learned (CPU October 2026, CSPU November 2026)
+## 4. Rules learned (CPU October 2026, CSPU November / December 2026)
 
 - Fetch oracle.com with `curl -A "Mozilla/5.0"`; `ops.java` pages can be down
   – note it, do not guess their content.
@@ -220,6 +234,15 @@ Inputs: `readmes/`, `env/` (optional), `readme_list.md`, the current
 - CVEs from the news (Nov 2026: "Java4Shell") – check them against the
   matrix of the cycle and document them in `00-patch-references.md` with the
   stack assessment per JVM (JDK_HOME, bundled JDK, client).
+- **Products outside the scope are named, never guided** (CSPU Dec 2026):
+  OAM server and BI Publisher run at customers next to Forms & Reports, so
+  their matrix rows and the bundle number belong into the analysis as a
+  recommendation. The lib has no tests for them, so there is no patch guide.
+  Naming trap like UMS: BI Publisher is listed as **"Oracle Business
+  Intelligence Enterprise Edition"** in the Oracle Analytics matrix, with the
+  versions 12.2.1.4.0 (BI 12c) and 26.01.0.0.0 / 8.2.0.0.0 (Oracle Analytics
+  Server); the collector shows the release of the BI home ("OAS BUNDLE
+  PATCH 26.01...").
 - Never read secret files (`*.des3`, `boot.properties`, wallets, keys) – the
   deny rules / sandbox of setup_claude.md block them; do not work around a
   block, ask the user.
