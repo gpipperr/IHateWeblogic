@@ -2,8 +2,8 @@
 # First version 2026-12-16, derived from patches_cspu_forms_reports_12c_nov2026_windows.csv (two Windows runs,
 # run A 2026-12-02 and run B 2026-12-08). Source of the December numbers: MOS KA1182 ("LATEST for DECEMBER 2026",
 # history 2026-12-15), the patch pages and READMEs of all new patches, read online 2026-12-16. No December row has
-# run on Windows. "[delta]" = new since November. File names from the patch pages; UMS 40300672 and Forms QPR 40384992
-# were not noted exactly and still match with ".*".
+# run on Windows. "[delta]" = new since November. File names from the patch pages and the MOS
+# download dialog (2026-12-16): UMS is 122130, the Forms QPR 1221190.
 # Used by: 05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_Kochbuch_de.txt (steps 5-9, 9.4 = JDK in the home)
 #      and 05-Forms_Reports_Patch_CSPU_Dec2026_kumulativ_auf_cspu112026_Windows_Kochbuch_de.txt (only the
 #      [delta] rows, loaded with -Only). Row step 01 = cookbook 01 (Java) of the November folder.
@@ -35,15 +35,15 @@ patch;platform;file_regexp;required;step;description
 39995014;2000P;p39995014_122140_Generic\.zip;yes;7;FMW Control (EM) Bundle Patch 12.2.1.4.260908
 40059055;2000P;p40059055_122140_Generic\.zip;yes;7;OAMCLIENT Bundle Patch 12.2.1.4.260922
 40154178;2000P;p40154178_122140_Generic\.zip;yes;7;OPSS Bundle Patch 12.2.1.4.261013
-40300672;2000P;p40300672_.*_Generic\.zip;yes;7;[delta] UMS Bundle Patch 12.2.1.3.261113 (release 12.2.1.3 is correct) - replaces 40132160 - README: CVE-2026-127430..127433, OPatch >= 13.9.4.2.17, no post-install
+40300672;2000P;p40300672_122130_Generic\.zip;yes;7;[delta] UMS Bundle Patch 12.2.1.3.261113 (release 12.2.1.3 is correct) - replaces 40132160 - README: CVE-2026-127430..127433, OPatch >= 13.9.4.2.17, no post-install
 39726402;2000P;p39726402_122140_Generic\.zip;yes;7;LibOVD Bundle Patch 12.2.1.4 (before the first start with a JDK >= 8u331)
 39425385;233P;p39425385_.*_MSWIN-x86-64\.zip;yes;8;DB Client 19.31 Update for FMW - roll back 35037811 / 35522383 (and 34976606) first - skip if already installed
 39951739;233P;p39951739_.*_MSWIN-x86-64\.zip;yes;8;PERL Security Patch Update for FMW 12.2.1.4.0 (needs DB client >= 19.29)
-40384992;233P;p40384992_.*_MSWIN-x86-64\.zip;yes;8;[delta] Oracle Forms QPR 12.2.1.19 - Windows x64 file available since 2026-12-14 - replaces the Windows fallback 38744525 - replaces frmsal.jar: clarify the FSAL clients first (cookbook 05 step 8.4)
+40384992;233P;p40384992_1221190_MSWIN-x86-64\.zip;yes;8;[delta] Oracle Forms QPR 12.2.1.19 - Windows x64 file available since 2026-12-14 - replaces the Windows fallback 38744525 - replaces frmsal.jar: clarify the FSAL clients first (cookbook 05 step 8.4)
 38787322;233P;p38787322_.*_MSWIN-x86-64\.zip;yes;8;Reports QPR for Windows (previous stable QPR, MOS KB933265) - stays the target while 40357906 is not on MOS - always when Reports is in the home inventory, also for a Forms-only domain
 40357906;233P;p40357906_.*_MSWIN-x86-64\.zip;no;8;[delta] Oracle Reports Developer QPR 12.2.1.19 - number confirmed (KA1182, CPU471, 39600813 marked Superseded by it) but NOT released on MOS (2026-12-16, any platform) - do not plan it - Windows keeps 38787322
 40307479;233P;p40307479_122140_MSWIN-x86-64\.zip;optional;9;[delta] OHS (Native) DB19c Bundle Patch 12.2.1.4.261116 (25.7 MB) - replaces 40176880 - CVE-2026-45447 - only if the OHS component is in the home and the DB client is 19c (KB585169) (load with -Only)
 39114058;233P;p39114058_.*_MSWIN-x86-64\.zip;optional;9;OAM WebGate DB19c Bundle Patch 12.2.1.4.260323 - only if the WebGate component is in the home - roll back one-off 35702029 first (load with -Only)
-40350247;233P;p40350247_122140_MSWIN-x86-64\.zip;yes;9.4;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common\jdk (108.4 MB) - every home - opatch apply -jre <server JDK>, OPatch >= 13.9.4.2.20 - README title wrongly says 14.1.2.0.0, names no target Java version
+40350247;233P;p40350247_122140_MSWIN-x86-64\.zip;yes;9.4;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common\jdk (108.4 MB) - every home - opatch apply -jre <server JDK>, OPatch >= 13.9.4.2.20 - README title wrongly says 14.1.2.0.0; ZIP read 2026-12-16: brings Java 1.8.0_513-b04, deletes and replaces the whole directory incl. cacerts / java.security
 38098858;233P;p38098858_.*_MSWIN-x86-64\.zip;no;9;LIBDMS2 SPU 12.2.1.4.260120 - Linux x86-64 only
 38832179;233P;p38832179_.*_MSWIN-x86-64\.zip;no;9;LIBIAU SPU 12.2.1.4.260120 - Linux x86-64 only

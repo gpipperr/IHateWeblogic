@@ -667,7 +667,7 @@ SCHRITT 4: Server-JDK 8u513 einspielen  (als oracle, README 3.1)
   ----------------------------------------------------------------------------
   # Kunde: 1.8.0_341-b10. Damit laufen die Reports-Engines (rwrun.jar) - der
   # Link-Wechsel oben erreicht sie NICHT. Seit Dezember 2026 gibt es dafuer
-  # den FMW JDK SPU 40350247 (SCHRITT 9a).
+  # den FMW JDK SPU 40350247 (SCHRITT 9a, bringt 1.8.0_513-b04).
 
   $ORACLE_HOME/oracle_common/jdk/bin/java -version
 
@@ -1230,50 +1230,70 @@ SCHRITT 9: OHS-Satz  (als oracle, NUR wenn OHS im Forms-&-Reports-Home liegt, RE
 SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
 ================================================================================
 
-  PRUEFEN: Schritt ist auf 12c noch nicht gelaufen. README (online
-  gelesen 2026-12-16): Linux x86-64 und Windows x64, Aufruf
-  "opatch apply -jre <JDK ausserhalb des Homes>", nie mit
-  oracle_common/jdk selbst; OPatch >= 13.9.4.2.20; Rollback ebenfalls mit
-  -jre. Die README nennt KEINE Zielversion und hat im Titel faelschlich
-  "14.1.2.0.0" (Patchseite und ZIP-Name _122140_ zeigen 12.2.1.4).
-  Erwartet wird ein Java-8-Build auf dem November-Stand (8u513) - nur
-  Annahme, 9a.4 zeigt es. Eigene Aenderungen in diesem JDK (cacerts,
-  java.security) werden vermutlich ersetzt -> 9a.1 sichert sie.
+  Das JDK im Home ($ORACLE_HOME/oracle_common/jdk, Kunde: 1.8.0_341)
+  betreibt die Reports-Engines und Tools (rwrun, rwconverter). Seit
+  Dezember 2026 gibt KA1182 dafuer erstmals einen OPatch-Patch an.
 
-  Das JDK im Home ($ORACLE_HOME/oracle_common/jdk, Kunde: 1.8.0_341) betreibt
-  die Reports-Engines und Tools (rwrun, rwconverter). Seit Dezember 2026
-  gibt KA1182 dafuer erstmals einen OPatch-Patch an. Das Vorgehen unten
-  ist das des 14c-Gegenstuecks 40348873 (live auf unserem 14c-Testhost
-  2026-12-16) und deckt sich mit der 12c-README: OPatch laeuft mit einem
-  FREMDEN JDK (-jre $JDK_HOME, hier das Server-JDK 8u513 aus SCHRITT 4);
-  vorher darf nichts auf dem JDK im Home laufen.
-  Als LETZTER Patch: alle anderen OPatch-Aufrufe laufen vorher mit dem JDK
-  aus .globalEnv.properties.
+  Was der Patch tut (ZIPs Linux und Windows am 2026-12-16 ausgepackt und
+  gelesen, nicht eingespielt; Pruefsummen = MOS-Werte):
+    - bringt Java 1.8.0_513-b04 (Datei jdk/release). Die README nennt
+      keine Version und hat im Titel faelschlich "14.1.2.0.0".
+    - LOESCHT das ganze Verzeichnis oracle_common/jdk und packt ein neues
+      aus (etc/config/actions.xml). OPatch sichert das alte Verzeichnis
+      vorher als ZIP, der Rollback holt es zurueck.
+    - bringt eigene cacerts (107 Eintraege, alle mit "[jdk]", ohne emSign /
+      eMudhra) und java.security (securerandom.source=file:/dev/random)
+      mit. Eigene Zertifikate und eigene Aenderungen im alten JDK sind
+      danach WEG -> 9a.1 sichert, 9a.4 und 9a.5 holen gezielt zurueck.
+    - Komponente oracle.jdk 1.8.0.341.10, als optional markiert: passt sie
+      nicht zum Inventory, kann OPatch den Patch ueberspringen und trotzdem
+      "succeeded" melden -> 9a.3 prueft java -version, nicht nur lspatches.
+    - OPatch >= 13.9.4.2.20 (.25 reicht). Aufruf mit -jre <JDK ausserhalb
+      des Homes>, nie mit oracle_common/jdk selbst; Rollback ebenfalls -jre.
+  Gleiches Vorgehen wie beim 14c-Gegenstueck 40348873 (live auf unserem
+  14c-Testhost 2026-12-16). Als LETZTER Patch vor dem ersten Start: alle
+  anderen OPatch-Aufrufe laufen vorher mit dem JDK aus
+  .globalEnv.properties.
+  PRUEFEN: auf einem 12c-Home noch nicht gelaufen.
 
   ----------------------------------------------------------------------------
-  9a.1 Brauche ich den Schritt?
+  9a.1 Vorbereitung  (Stand, Inventory, Platz, Prozesse, Sicherung)
   ----------------------------------------------------------------------------
-  $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_vorher.txt
-  # Kunde (Sammellauf 2026-10-23): java version "1.8.0_341"
-
   OCJ=$ORACLE_HOME/oracle_common/jdk
 
-  tar -czpf $BACKUP/oracle_common_jdk_vorher.tgz -C $ORACLE_HOME/oracle_common jdk
-  # Sicherung des JDK im Home (cacerts, java.security) - Vergleich in 9a.4
+  $OCJ/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_vorher.txt
+  # Kunde (Sammellauf 2026-10-23): java version "1.8.0_341"
 
   $ORACLE_HOME/OPatch/opatch lspatches | grep 40350247
   # "40350247;..." -> schon drin, SCHRITT 9a ueberspringen
-  # keine Ausgabe  -> weiter mit 9a.2
+  # keine Ausgabe  -> weiter
 
-  ----------------------------------------------------------------------------
-  9a.2 Laeuft noch etwas auf dem JDK im Home?
-  ----------------------------------------------------------------------------
-  pgrep -af "$ORACLE_HOME/oracle_common/jdk"
+  ls -ld $OCJ
+  # Erwartet: ein echtes Verzeichnis (drwx...). Ein Link (lrwx...) oder ein
+  # von Hand ausgetauschtes JRE (KB175049 liess das zu) -> NICHT weiter:
+  # erst das Original-Verzeichnis aus der Installation zurueckholen
+  # (PRUEFEN: was der Patch mit einem Link macht, ist nicht getestet).
+
+  $ORACLE_HOME/OPatch/opatch lsinventory -details -invPtrLoc $INV_PTR -jre $JDK_HOME | grep -i 'jdk' | tee $LOGDIR/09a_inventory_jdk.txt
+  # Erwartet: eine Zeile zur Komponente Oracle JDK mit 1.8.0.341.10
+  # (PRUEFEN: genaue Schreibweise). Andere Version oder keine Zeile ->
+  # der Patch wird vermutlich uebersprungen; 9a.3 zeigt es.
+
+  df -h $ORACLE_HOME
+  # Erwartet: mindestens 1 GB frei (neues JDK ca. 350 MB ausgepackt, dazu
+  # die ZIP-Sicherung von OPatch in .patch_storage - Schaetzung).
+
+  pgrep -af "$OCJ"
   # Erwartet: keine Ausgabe (alles in SCHRITT 2 gestoppt).
   # Zeigt es Prozesse: NICHT weiter - Prozesse sauber beenden.
 
+  tar -czpf $BACKUP/oracle_common_jdk_vorher.tgz -C $ORACLE_HOME/oracle_common jdk
+
+  tar -tzf $BACKUP/oracle_common_jdk_vorher.tgz | grep -E 'security/(cacerts|java.security)$'
+  # Erwartet: jdk/jre/lib/security/cacerts und jdk/jre/lib/security/java.security
+
   ----------------------------------------------------------------------------
-  9a.3 Einspielen  (Aufruf laut README)
+  9a.2 Einspielen  (Aufruf laut README)
   ----------------------------------------------------------------------------
   cd $STAGE/40350247
 
@@ -1282,26 +1302,37 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
 
   $ORACLE_HOME/OPatch/opatch apply -silent -invPtrLoc $INV_PTR -jre $JDK_HOME 2>&1 | tee $LOGDIR/09a_fmw_jdk.txt
   # Erwartet: "Patch 40350247 successfully applied."
+  # Steht dort "skipped" oder "not applicable" -> 9a.3 entscheidet.
 
   cd $STAGE
 
   ----------------------------------------------------------------------------
-  9a.4 Kontrolle und SecureRandom
+  9a.3 Version kontrollieren
   ----------------------------------------------------------------------------
-  $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_nachher.txt
-  # Erwartet: neuer als in 9a.1. PRUEFEN: welche Version (README nennt
-  # keine; erwartet 1.8.0_513) - Wert im Lauf-Protokoll festhalten.
+  $OCJ/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_nachher.txt
+  # Erwartet: java version "1.8.0_513"
+  # Noch "1.8.0_341" -> der Patch wurde uebersprungen (Komponente, siehe
+  # 9a.1). Ausgabe von 9a.2 lesen, NICHT starten, Ursache klaeren.
 
-  JS=$ORACLE_HOME/oracle_common/jdk/jre/lib/security/java.security
+  $ORACLE_HOME/OPatch/opatch lspatches | grep 40350247
+  # Erwartet: 40350247;...
 
-  ls -l $JS
-  # Java 8: die Datei liegt unter jre/lib/security. Fehlt sie dort ->
-  # PRUEFEN, ob der Patch ein JDK mit anderem Aufbau bringt
-  # (dann conf/security/java.security).
+  ----------------------------------------------------------------------------
+  9a.4 java.security  (SecureRandom, eigene Aenderungen)
+  ----------------------------------------------------------------------------
+  JS=$OCJ/jre/lib/security/java.security
+
+  tar -xzf $BACKUP/oracle_common_jdk_vorher.tgz -O jdk/jre/lib/security/java.security > $BACKUP/java.security_home_vorher
+
+  diff $BACKUP/java.security_home_vorher $JS | tee $LOGDIR/09a_java_security_diff.txt
+  # Viele Zeilen sind normal (neue Oracle-Vorgaben von 8u341 auf 8u513).
+  # Gesucht sind EIGENE Aenderungen von frueher, z.B. securerandom.source
+  # oder eine von Hand gelockerte jdk.tls.disabledAlgorithms fuer alte
+  # Gegenstellen. Nur diese bewusst neu setzen - nie die alte Datei ganz
+  # zurueckkopieren.
 
   grep '^securerandom.source' $JS
-  # Ein neu ausgeliefertes Oracle JDK bringt "file:/dev/random" mit (14c:
-  # bestaetigt). Wie beim Server-JDK (4.9) auf /dev/./urandom stellen:
+  # Erwartet direkt nach dem Patch: securerandom.source=file:/dev/random
 
   cp -p $JS $JS.bak_$(date +%Y%m%d_%H%M%S)
 
@@ -1310,15 +1341,52 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
   grep '^securerandom.source' $JS
   # Erwartet: securerandom.source=file:/dev/./urandom
 
-  tar -xzf $BACKUP/oracle_common_jdk_vorher.tgz -O jdk/jre/lib/security/cacerts | sha256sum
+  grep -A1 '^jdk.tls.disabledAlgorithms' $JS
+  # Erwartet: SSLv3, TLSv1, TLSv1.1, ... - TLS 1.0 / 1.1 sind aus (Oracle-
+  # Standard seit 8u291). War TLS 1.0 / 1.1 im alten JDK von Hand wieder
+  # eingeschaltet (diff oben), gehen alte Reports-Ziele (Mailserver,
+  # https-Quellen, WebDAV) jetzt nicht mehr -> in SCHRITT 10 gezielt testen;
+  # lieber die Gegenstelle anheben als TLS 1.0 wieder einschalten.
 
-  sha256sum $ORACLE_HOME/oracle_common/jdk/jre/lib/security/cacerts
-  # Verschieden = cacerts wurde ersetzt. Hatte das alte JDK eigene
-  # Zertifikate (z.B. fuer https-Quellen der Reports), diese einzeln neu
-  # importieren - nie die alte cacerts ganz zurueckkopieren.
+  ----------------------------------------------------------------------------
+  9a.5 cacerts  (eigene Zertifikate einzeln zurueckholen)
+  ----------------------------------------------------------------------------
+  KT="$JDK_HOME/bin/keytool -J-Duser.language=en"
+
+  tar -xzf $BACKUP/oracle_common_jdk_vorher.tgz -O jdk/jre/lib/security/cacerts > $BACKUP/cacerts_home_vorher
+
+  $KT -list -keystore $BACKUP/cacerts_home_vorher </dev/null > $LOGDIR/09a_cacerts_vorher.txt 2>&1
+
+  $KT -list -keystore $OCJ/jre/lib/security/cacerts </dev/null > $LOGDIR/09a_cacerts_nachher.txt 2>&1
+  # </dev/null = leeres Passwort: nur lesen, die WARNING zur Integritaet
+  # in den Dateien ist dabei normal.
+
+  grep 'contains' $LOGDIR/09a_cacerts_vorher.txt $LOGDIR/09a_cacerts_nachher.txt
+  # Erwartet nachher: "Your keystore contains 107 entries"
+
+  awk '/fingerprint/{print $NF}' $LOGDIR/09a_cacerts_vorher.txt | sort > $LOGDIR/09a_fp_vorher.txt
+
+  awk '/fingerprint/{print $NF}' $LOGDIR/09a_cacerts_nachher.txt | sort > $LOGDIR/09a_fp_nachher.txt
+
+  comm -23 $LOGDIR/09a_fp_vorher.txt $LOGDIR/09a_fp_nachher.txt > $LOGDIR/09a_fp_nur_vorher.txt
+
+  grep -B1 -F -f $LOGDIR/09a_fp_nur_vorher.txt $LOGDIR/09a_cacerts_vorher.txt | grep 'Entry,'
+  # Zeigt die Eintraege, die NUR im alten cacerts standen (Alias, Datum).
+  # Keine Ausgabe -> nichts zu tun.
+  # Alias mit "[jdk]" = alte Oracle-Wurzel -> NICHT zurueckholen.
+  # Alias ohne "[jdk]" = vermutlich EIGENER Eintrag (Firmen-CA, Zertifikat
+  # einer https-Quelle der Reports) -> einzeln neu importieren:
+  #   $KT -exportcert -rfc -alias "<alias>" -keystore $BACKUP/cacerts_home_vorher -file $BACKUP/<alias>.pem </dev/null
+  #   $KT -importcert -alias "<alias>" -file $BACKUP/<alias>.pem -keystore $OCJ/jre/lib/security/cacerts
+  #   (das Passwort des cacerts fragt keytool ab)
+  # NIE die alte cacerts als Ganzes zurueckkopieren - alte Wurzeln kaemen
+  # zurueck.
 
   # Zurueck (nur wenn Reports danach nicht startet):
   #   $ORACLE_HOME/OPatch/opatch rollback -id 40350247 -silent -invPtrLoc $INV_PTR -jre $JDK_HOME
+  #   OPatch holt das alte Verzeichnis (1.8.0_341) aus seiner Sicherung.
+  #   $BACKUP/oracle_common_jdk_vorher.tgz nur zusammen mit dem Restore
+  #   aus SCHRITT 12 (sonst passt das Inventory nicht mehr).
 
 
 ================================================================================
@@ -1522,7 +1590,7 @@ SCHRITT 12: Rollback  (nur im Notfall, Home gestoppt)
   # - nach OPSS: AdminServer + alle Managed Server neu starten
   # - LibOVD zurueck -> mit JDK >= 8u331 fallen die Konsolen aus
   #   (34065178 wieder einspielen oder Restore)
-  # - FMW JDK SPU 40350247: Rollback ebenfalls mit -jre $JDK_HOME (9a.4)
+  # - FMW JDK SPU 40350247: Rollback ebenfalls mit -jre $JDK_HOME (9a.5)
 
   ----------------------------------------------------------------------------
   C) SPB komplett  (nicht einzelne SPB-Patches - Oracle raet ab)

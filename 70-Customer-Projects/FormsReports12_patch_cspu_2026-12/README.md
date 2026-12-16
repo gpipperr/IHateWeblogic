@@ -39,7 +39,7 @@ the README details of every patch that did not change are only there.
 | Reports QPR 12.2.1.19 | 39600813 (Linux), Windows fallback 38787322 | 40357906: the number is right (KA1182, CPU471, MOS marks 39600813 as superseded by it), but the patch is not released (2026-12-16): stays as before, addendum later |
 | WLS SPB | 40213323 | **40360171** (marker 40360263, Third-Party BP 40330187 inside, PSU unchanged) |
 | OWSM / UMS / OHS | 40047683 / 40132160 / 40176880 | **40357395 / 40300672 / 40307479** |
-| JDK inside the home (`oracle_common/jdk`) | no patch | **FMW JDK SPU 40350247** (Linux and Windows x64, `opatch apply -jre`), first patch for it; the README names no target Java version |
+| JDK inside the home (`oracle_common/jdk`) | no patch | **FMW JDK SPU 40350247** (Linux and Windows x64, `opatch apply -jre`), first patch for it; the README names no target Java version, the ZIP brings **1.8.0_513-b04** and replaces the whole directory including `cacerts` and `java.security` |
 | Server JDK, client JRE, ORDS, APEX, nginx, Tomcat | 8u513, ORDS 26.3.2, APEX 26.2.2 | unchanged |
 
 ORDS and APEX on Linux:
@@ -116,7 +116,7 @@ the VPN, and keep the WLS_FORMS port unreachable from outside.
 | # | Question |
 |---|---|
 | 1 | Reports QPR 40357906 (Linux and Windows) registered but not released on 2026-12-16 |
-| 2 | READMEs of all new patches read online on 2026-12-16; the ZIPs are not downloaded yet, compare with `README.txt` inside |
-| 3 | Java version that the FMW JDK SPU 40350247 brings: not named in the README |
+| 2 | READMEs of all new patches read online on 2026-12-16; only the ZIPs of 40350247 were unpacked, compare the others with their `README.txt` |
+| 3 | FMW JDK SPU 40350247: Java 1.8.0_513-b04 and the shipped `cacerts` / `java.security` read from the ZIP (2026-12-16); the run on a 12c home is open |
 | 4 | No run of the December set on a 12c host yet: what only a run shows carries `PRUEFEN:` |
 | 5 | Further points per platform: [linux/README.md section 6](linux/README.md#6-open-points), end of [windows/README.md](windows/README.md) |

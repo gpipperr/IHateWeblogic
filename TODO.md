@@ -91,8 +91,8 @@ Next cycle: **CPU January 2027** (2027-01-19, also the Java CPU) – `patch_cycl
   customer they are closed.
 - [ ] **12c blueprint December 2026** – folder written 2026-12-16
   ([FormsReports12_patch_cspu_2026-12/](70-Customer-Projects/FormsReports12_patch_cspu_2026-12/README.md)),
-  READMEs read online 2026-12-16 and worked in; open: Java version of FMW JDK SPU 40350247 (README
-  names none), Reports 40357906 addendum (registered, not released; SR text in the local Patch-Doku),
+  READMEs read online 2026-12-16 and worked in; FMW JDK SPU 40350247 ZIPs read (1.8.0_513-b04,
+  replaces the whole `oracle_common/jdk` incl. `cacerts` / `java.security`, steps rewritten); open: Reports 40357906 addendum (registered, not released; SR text in the local Patch-Doku),
   first run (Linux / Windows); `rules/patch_windows_na.txt`:
   Forms fallback 38744525 can go once 40384992 is the target.
 - [ ] **`40-` frmsal freshness check** (read-only: bundle `frmsal` ≠ home `frmsal.jar` → WARN) –

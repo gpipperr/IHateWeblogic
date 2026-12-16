@@ -38,7 +38,7 @@ patch;platform;file_regexp;required;step;description
 39114058;226P;p39114058_.*Linux-x86-64\.zip;yes;9;OAM WebGate DB19c Bundle Patch 12.2.1.4.260323
 38098858;226P;p38098858_122140_Linux-x86-64\.zip;yes;9;LIBDMS2 SPU 12.2.1.4.260120
 38832179;226P;p38832179_122140_Linux-x86-64\.zip;yes;9;LIBIAU SPU 12.2.1.4.260120
-40350247;226P;p40350247_122140_Linux-x86-64\.zip;yes;9a;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common/jdk (opatch apply -jre <server JDK>, last)
+40350247;226P;p40350247_122140_Linux-x86-64\.zip;yes;9a;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common/jdk (opatch apply -jre <server JDK>, last; ZIP read 2026-12-16: brings Java 1.8.0_513-b04, replaces the whole directory incl. cacerts / java.security)
 # Client JRE of the Forms users (software deployment, not for the server), unchanged in December:
 # 32-bit Windows today - find the platform code with reset=yes, then remove the "#"
 #40239650;<code>;;optional;client;JRE 8u513 for the Forms clients (32-bit)

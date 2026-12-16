@@ -80,7 +80,7 @@ servers themselves usually have no route to Oracle.
 | UMS bundle | 40300672 (12.2.1.3.261113) | 40132160 | four UMS CVEs; check whether the domain has a UMS server |
 | Forms QPR | 40384992 | 38744525 | first 2026 Forms QPR with a Windows file; CVEs up to 9.9, 127468 (9.8) without login; FSAL clients need the new `frmsal.jar` |
 | OHS bundle | 40307479 | 40176880 | Windows file `p40307479_122140_MSWIN-x86-64.zip`; only with OHS in the home and DB client 19c; CVE-2026-45447 |
-| FMW JDK SPU | 40350247 (12.2.1.4.261130) | nothing | first patch for the bundled `oracle_common\jdk` of a 12c home; Windows file exists; `opatch apply -jre <server JDK>`, OPatch 13.9.4.2.20; README names no target Java version and wrongly says 14.1.2.0.0 in its title |
+| FMW JDK SPU | 40350247 (12.2.1.4.261130) | nothing | first patch for the bundled `oracle_common\jdk` of a 12c home; Windows file exists; `opatch apply -jre <server JDK>`, OPatch 13.9.4.2.20; README names no target Java version and wrongly says 14.1.2.0.0 in its title; the ZIP brings 1.8.0_513-b04 and replaces the whole directory including `cacerts` and `java.security` |
 | Reports QPR | 40357906 | (38787322) | number confirmed (39600813 is marked "Superseded" by it), but not released on MOS on 2026-12-16; not planned, Windows keeps 38787322 |
 
 Details, evidence and open points: [05-forms_reports_patch_windows.md](05-forms_reports_patch_windows.md).

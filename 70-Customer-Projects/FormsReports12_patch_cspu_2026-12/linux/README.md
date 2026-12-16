@@ -35,8 +35,9 @@ Both use the same full download list
 [patches_cspu_forms_reports_12c_dec2026.csv](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/FormsReports12_patch_cspu_2026-12/linux/patches_cspu_forms_reports_12c_dec2026.csv)
 (rows new since November marked `[delta]`), read by
 [tools/bash/mos_patch_download.sh](../../tools/README.md#mos_patch_downloadsh).
-The December file names in it are taken from the patch pages; the ZIPs
-were not downloaded yet.
+The December file names in it are taken from the patch pages and the MOS
+download dialog (2026-12-16): UMS 40300672 is `_122130_`, the Forms QPR
+40384992 `_1221190_`.
 
 ---
 
@@ -126,15 +127,44 @@ counterpart 40348873, which ran on our 14c test host on 2026-12-16
 the apply, and the new JDK shipped `securerandom.source=file:/dev/random`,
 which the cookbooks set to `file:/dev/./urandom`.
 
-Which Java version the patch brings is **open**: the README names none.
-A Java 8 build on the November level (8u513) is expected (**assumption**).
-Own changes inside this JDK (`cacerts`, `java.security`) are probably
-replaced (**assumption**), so the cookbooks back up the directory first and
-compare `cacerts` afterwards. KB175049 allowed a hand-copied newer JRE in
-this directory; with the patch OPatch is the official way, and a JRE
-copied by hand may conflict: restore the original first (**documented**,
-KB175049 and README notes). The step is the last OPatch call before the
-first start and stays `PRUEFEN:` until a first run.
+The README names no target Java version. The ZIPs for Linux and Windows were
+unpacked and read on 2026-12-16, not applied; both checksums match the MOS
+values (**confirmed (code)**, files named below):
+
+| Question | Finding | File in the ZIP |
+|---|---|---|
+| Java version | 1.8.0_513-b04 on Linux and Windows | `files/oracle_common/jdk.zip` -> `jdk/release` |
+| How it is applied | deletes the whole directory `oracle_common/jdk` and unpacks the new one; OPatch keeps the old directory as a ZIP for the rollback | `etc/config/actions.xml` |
+| Component | `oracle.jdk` 1.8.0.341.10, marked optional | `etc/config/inventory.xml` |
+| OPatch minimum | 13.9.4.2.20 | `etc/config/inventory.xml` |
+| `cacerts` | shipped, JKS, 107 entries, all aliases with `[jdk]`, no emSign / eMudhra; Linux and Windows file identical | `jdk/jre/lib/security/cacerts` |
+| `java.security` | shipped, `securerandom.source=file:/dev/random`, TLS 1.0 / 1.1 in `jdk.tls.disabledAlgorithms` | `jdk/jre/lib/security/java.security` |
+
+Consequences in both cookbooks (step 9a full, step 10 cumulative):
+
+- Own certificates and own changes in `java.security` are lost with the
+  patch. The step backs up the directory, lists the `cacerts` entries
+  before and after with `keytool`, shows the entries that existed only
+  before, and re-imports only those without `[jdk]` one by one. The old
+  `cacerts` is never copied back whole.
+- `securerandom.source` is set to `file:/dev/./urandom` again; a `diff` of
+  the old and new `java.security` shows own changes such as TLS 1.0 / 1.1
+  switched on again by hand.
+- The component is optional with version 1.8.0.341.10. If the inventory
+  holds another version, OPatch may skip the action and still report
+  success (**assumption**, from the optional flag). The step therefore
+  checks `java -version` after the patch, not only `lspatches`, and reads
+  the component from `lsinventory -details` before.
+- A link or a hand-replaced JRE in `oracle_common/jdk` stops the step: what
+  the delete action does with a link is **open**.
+- Free space: about 1 GB in the home file system (**assumption**: 350 MB
+  unpacked plus the OPatch backup).
+
+KB175049 allowed a hand-copied newer JRE in this directory; with the patch
+OPatch is the official way, and a JRE copied by hand may conflict: restore
+the original first (**documented**, KB175049 and README notes). The step is
+the last OPatch call before the first start and stays `PRUEFEN:` until a
+first run.
 
 ---
 
@@ -209,8 +239,8 @@ and have the client step.
 | # | Question | Closes with |
 |---|---|---|
 | 1 | Reports QPR 40357906 not released (2026-12-16): the number is right (KA1182, CPU471, and MOS marks 39600813 as "Superseded" by 40357906), but the patch search shows "No items to display" and KA204 does not list it. Same for 14c 40357873. The Oracle AI assistant first gave a release date of 30-Nov-2026 and then withdrew it; it is not in the visible KA204 | do not plan it; service request or check MOS again, then an addendum to both cookbooks |
-| 2 | READMEs read online only; the ZIPs were not downloaded | compare with `README.txt` in the ZIP at the download |
-| 3 | FMW JDK SPU on 12c: Java version afterwards, layout of `java.security`, what happens to own `cacerts` entries | first run (both cookbooks record version and `cacerts` before and after) |
+| 2 | READMEs read online; only the ZIPs of 40350247 were unpacked (section 2.2) | compare with `README.txt` in the other ZIPs at the download |
+| 3 | FMW JDK SPU on 12c: version and `cacerts` are known from the ZIP (section 2.2); open are the run itself, whether OPatch skips the optional component on a home with another `oracle.jdk` version, and what the delete action does with a link | first run |
 | 4 | CVE-2026-127467 (Forms, 7.5): the matrix lists 12.2.1.19, CPU471 maps it to the 14c patch only | SR at Oracle |
 | 5 | Way B on glibc 2.34 or newer: Forms QPR after the Reports QPR | test on a copy, or KB873815 / SR; until then the cumulative cookbook stops in 8.1 |
 | 6 | No run of the December set on a 12c host yet | first customer run, then replace the expected output |

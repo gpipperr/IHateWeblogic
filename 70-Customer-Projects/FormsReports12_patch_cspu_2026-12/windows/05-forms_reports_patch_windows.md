@@ -219,7 +219,7 @@ of step 01 is not touched. From the patch page and the README
 | `opatch apply -jre <external JDK>`, never with `oracle_common\jdk`; the rollback also with `-jre` | `-jre $env:JDK_LINK`, the server JDK 8u513 outside the home |
 | OPatch 13.9.4.2.20 or later | the home has .25 |
 | one fix entry, 40236027, no CVE, no row in CPU471 | none |
-| no target Java version, only "compare `java -version` before and after" | the version is written down before and after |
+| no target Java version, only "compare `java -version` before and after" | the ZIP says 1.8.0_513-b04 (see below); the version is written down before and after |
 | title and text say "14.1.2.0.0", the patch page (release 12.2.1.4.0) and the ZIP name (`_122140_`) say 12.2.1.4 | the cookbooks tell the reader to ignore the title |
 | Windows text: `set PATH=%ORACLE_HOME%\OPatch:%PATH%` with a colon (the OWSM README has the same error), correct is the semicolon | the cookbooks call OPatch with its full path and do not need the line; listed under known problems |
 
@@ -229,17 +229,32 @@ Manager or WebLogic as a service), otherwise OPatch fails with "Access is
 denied". The cookbooks check processes and services before the patch (step
 9.4 full, 9.1 cumulative).
 
-Expected is a Java 8 build on the November level (8u513); that is an
-**assumption** until the version is seen. That the patch replaces own
-changes in this JDK (`cacerts`, `java.security`) is an **assumption** too,
-so the cookbooks take a ZIP of `oracle_common\jdk` and the `cacerts` hash
-before the patch, compare the hash after it, and re-import own certificates
-one by one with `keytool`. The old `cacerts` is never copied back whole: it
-would bring back root certificates Oracle removed. KB175049 allowed a newer
-JRE copied into this directory by hand; with the patch OPatch is the
-official way, and a hand-copied JRE can conflict. The cookbooks stop when
-the version before the patch is newer than the installer's, and the
-original has to be restored first; how exactly is **open**.
+The Windows ZIP was unpacked and read on 2026-12-16, not applied; its
+checksum matches the MOS value (**confirmed (code)**): `jdk/release` says
+1.8.0_513-b04, `etc/config/actions.xml` deletes the whole directory
+`oracle_common\jdk` and unpacks the new one, `etc/config/inventory.xml`
+names the optional component `oracle.jdk` 1.8.0.341.10 and OPatch
+13.9.4.2.20. The shipped `cacerts` (107 entries, all with `[jdk]`, no
+emSign / eMudhra) is the same file as on Linux; `java.security` has
+`securerandom.source=file:/dev/random` and TLS 1.0 / 1.1 off. 494 files,
+294 MB unpacked.
+
+So own changes in this JDK are lost. The cookbooks take a ZIP of
+`oracle_common\jdk` before the patch, list the `cacerts` entries before and
+after with `keytool`, show the entries that were only in the old file, and
+re-import the ones without `[jdk]` one by one; a `Compare-Object` of the two
+`java.security` files shows own changes. The optional component may let
+OPatch skip the patch and still report success (**assumption**), so the
+cookbooks check `java -version` after it and read the component from
+`lsinventory -details` before. A junction or link in place of the directory
+stops the step (**open** what the delete does with it). Every open file in
+the directory makes the delete fail, which is why the process and service
+check comes first. The old `cacerts` is never copied back whole: it would
+bring back root certificates Oracle removed. KB175049 allowed a newer JRE
+copied into this directory by hand; with the patch OPatch is the official
+way, and a hand-copied JRE can conflict. The cookbooks stop when the version
+before the patch is newer than the installer's, and the original has to be
+restored first; how exactly is **open**.
 
 The 14c counterpart 40348873 ran on the Linux test host on 2026-12-16 with
 the same method and shipped `securerandom.source=file:/dev/random`
@@ -288,7 +303,7 @@ the two can be read side by side. Changes against November:
 | 8.4 | Forms QPR 40384992 always, with the FSAL decision |
 | 8.5 | 38787322 stays, note on 40357906 |
 | 9.1 | OHS 40307479 |
-| 9.4 to 9.7, appendix 9.A | new: JDK in the home with `-jre`, process and service check, backup ZIP and `cacerts` hash, version and `cacerts` compare after, way back |
+| 9.4 to 9.7, appendix 9.A | new: JDK in the home with `-jre`, link, inventory, space, process and service check, backup ZIP and `cacerts` hash, version 1.8.0_513 after, `keytool` list compare of `cacerts`, `java.security` compare, way back |
 | 10.8, 10.10 | FSAL test with the new `frmsal.jar`; UMS read-only check |
 | 11.1, 11.2 | December target list with marker 40360263; the old Forms QPR allowed as gone |
 
@@ -347,7 +362,7 @@ hold unchanged. New or changed in December:
 | Download FAIL for 40357906 | Reports QPR not released on MOS; `-All` selects it | download without `-All` |
 | OPatch for 40350247 fails, "Access is denied" or files of its own Java in use | OPatch ran with the bundled JDK (no `-jre`, or `.globalEnv.properties` points into the home, KB175049), or a process or service still uses the bundled JDK | repeat with `-jre` (README), process and service check |
 | After `set PATH=...` from a README the console finds no programs | the READMEs of 40350247 and 40357395 write the Windows `PATH` line with `:` instead of `;` | new window, step 0.2; the cookbooks do not need the line |
-| Own certificates missing in the bundled JDK after 40350247 | the patch replaces the JDK with its `cacerts` (**assumption**) | re-import them one by one with `keytool` from the ZIP of step 9.5 / 9.2; never copy the old `cacerts` back whole |
+| Own certificates missing in the bundled JDK after 40350247 | the patch replaces the whole directory with its own `cacerts` (**confirmed (code)**, `actions.xml`) | re-import them one by one with `keytool` from the ZIP of step 9.5 / 9.2; never copy the old `cacerts` back whole |
 | Cumulative step 0.4 reports "FEHLT" (missing) | the home is not on the November state | stop, take the full cookbook |
 | Forms does not start on the PC (FSAL), "signer information does not match" | old local `frmsal.jar` with the new `frmall.jar` of the Forms QPR | replace the local `frmsal*.jar` with the one of the server |
 
@@ -355,11 +370,11 @@ hold unchanged. New or changed in December:
 
 - SPB 40360171: real SPBAT output on Windows, directory name after
   unpacking, and whether `-log_dir` / `-skip_acl True` are needed.
-- FMW JDK 40350247: the Java version it brings (the README does not say),
-  whether it replaces `cacerts` and `java.security`, how to restore the
-  original after a hand-copied JRE (KB175049), and the run itself.
-- Exact ZIP names of UMS 40300672 and Forms QPR 40384992 not noted; the CSV
-  matches them with `.*`.
+- FMW JDK 40350247: version and shipped files are known from the ZIP;
+  open are the run itself, whether OPatch skips the optional component,
+  what the delete does with a junction, how to restore the original after
+  a hand-copied JRE (KB175049), and whether `keytool` reads the old
+  `cacerts` with an empty password from `$null |` on Windows.
 - Reports QPR 40357906: number confirmed, not released (2026-12-16);
   service request text prepared, addendum when it ships. CVE-2026-127483
   stays open until then.
