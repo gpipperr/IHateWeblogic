@@ -5,11 +5,15 @@
 #            ORDS instance – patch README "Patch Installation Instructions":
 #              1. patch ZIP from $PATCH_STORAGE/apex/patch/<nr>/ (or apex/<ver>/patch/<nr>/)
 #                 (04-oracle_pre_download.sh --apply --mos, platform 2000P)
-#              2. already in APEX_PATCHES -> nothing to do; base release check
+#              2. PATCH_VERSION of the ZIP (README.txt) vs. the highest
+#                 PATCH_VERSION of the number in APEX_PATCHES: equal or higher
+#                 -> nothing to do (Oracle re-releases a bundle under the same
+#                 number, e.g. 40040466 v1 = 26.2.1, v2 = 26.2.2); base release check
 #              3. stop ORDS (no access during the patch), catpatch.sql as SYS
 #                 in the PDB, start ORDS
-#              4. images: copy APEX_<ver> -> APEX_<ver>_p<nr>, patch images
-#                 over it, link apex_N -> new copy (rollback = link back)
+#              4. images: copy APEX_<ver> -> APEX_<ver>_p<nr>[_v<n>], patch images
+#                 over it, link apex_N -> new copy (rollback = link back);
+#                 suffix _v<n> only from PATCH_VERSION 2 on
 #            Patch = APEX_PATCHES row with PATCH_VERSION / IMAGES_VERSION /
 #            APEXLANG_VERSION (APEXlang compiler of ORDS must fit – see
 #            80-FMW-Architecture/ords_architecture.md).
@@ -86,23 +90,22 @@ IFS='|' read -r CUR_VER CUR_STAT SCHEMA <<< "$(printf '%s\n' "$R" | sed -n 's/^A
 [ -n "${CUR_VER:-}" ] || { fail "No APEX in the database – 02-install-apex.sh first"; print_summary; exit 2; }
 VER="$(printf '%s' "$CUR_VER" | cut -d. -f1-2)"
 [ "$CUR_STAT" = "VALID" ] && ok "APEX $CUR_VER VALID (schema $SCHEMA)" || warn "APEX $CUR_VER $CUR_STAT"
-PATCHES="$(_q "select 'P|'||patch_number||'|'||patch_version||'|'||images_version||'|'||apexlang_version||'|'||to_char(installed_on,'YYYY-MM-DD')
-  from ${SCHEMA}.apex_patches order by installed_on;" | sed -n 's/^P|//p')"
+# INSTALLED_ON is VARCHAR2(19) 'YYYY-MM-DD HH24:MI:SS' – no to_char (ORA-01722)
+PATCHES="$(_q "select 'P|'||patch_number||'|'||patch_version||'|'||images_version||'|'||apexlang_version||'|'||substr(installed_on,1,10)
+  from ${SCHEMA}.apex_patches order by id;" | sed -n 's/^P|//p')"
 while IFS='|' read -r _n _pv _iv _lv _on; do
     [ -n "$_n" ] && info "$(printf "  installed: patch %s  version %s  images %s  APEXlang %s  (%s)" "$_n" "$_pv" "$_iv" "$_lv" "$_on")"
 done <<< "$PATCHES"
-if printf '%s\n' "$PATCHES" | grep -q "^${NR}|"; then
-    ok "Patch $NR already installed – database part done"
-    DB_DONE=true
-else
-    DB_DONE=false
-fi
+# highest PATCH_VERSION of this number in the database – a re-release under
+# the same number adds a row (40040466: v1 2026-11-18, v2 later)
+PV_DB="$(printf '%s\n' "$PATCHES" | awk -F'|' -v n="$NR" '$1==n && $2+0>m {m=$2+0} END {print m+0}')"
 
 # apex/patch/<nr>/ = layout of download/patches_fmw.csv (role apex, written by
 # mos_patch_download.sh); apex/<ver>/patch/<nr>/ = older downloads
 PZ="$(ls "$PATCH_STORAGE/apex/$VER/patch/$NR"/p"${NR}"_*.zip "$PATCH_STORAGE/apex/patch/$NR"/p"${NR}"_*.zip 2>/dev/null | head -1)"
+PV_ZIP=""
 if [ -z "$PZ" ]; then
-    $DB_DONE || { fail "No patch ZIP in $PATCH_STORAGE/apex/patch/$NR/ (or apex/$VER/patch/$NR/) – 09-Install/04-oracle_pre_download.sh --apply --mos"; print_summary; exit 2; }
+    [ "$PV_DB" -gt 0 ] || { fail "No patch ZIP in $PATCH_STORAGE/apex/patch/$NR/ (or apex/$VER/patch/$NR/) – 09-Install/04-oracle_pre_download.sh --apply --mos"; print_summary; exit 2; }
 else
     ok "Patch ZIP: $PZ"
     # base release of the bundle = <ver> in p<nr>_<261>_Generic.zip -> 26.1
@@ -110,9 +113,27 @@ else
     if [ -n "$_base" ] && [ "$_base" != "$VER" ]; then
         fail "Patch $NR is for APEX $_base, the database has APEX $VER"; print_summary; exit 2
     fi
+    # PATCH_VERSION of the ZIP: README.txt has "PATCH_VERSION: 1" and, per
+    # re-release, "NEW IN PATCH_VERSION: <n>" – the highest one counts
+    PV_ZIP="$(unzip -p "$PZ" "$NR/README.txt" 2>/dev/null \
+        | grep -oE 'PATCH_VERSION: *[0-9]+' | grep -oE '[0-9]+$' | sort -n | tail -1)"
+    [ -n "$PV_ZIP" ] || warn "No PATCH_VERSION in $NR/README.txt of the ZIP – only the number is compared"
 fi
-PATCH_HOME="$SW_BASE/APEX_${VER}_patch_${NR}"
-IMG_NEW="$WEB/APEX_${VER}_p${NR}"
+printList "PATCH_VERSION" 20 "ZIP ${PV_ZIP:-?} / database ${PV_DB} (0 = not installed)"
+if [ "$PV_DB" -gt 0 ] && { [ -z "$PV_ZIP" ] || [ "$PV_DB" -ge "$PV_ZIP" ]; }; then
+    ok "Patch $NR version $PV_DB already installed – database part done"
+    DB_DONE=true
+else
+    [ "$PV_DB" -gt 0 ] && info "Patch $NR version $PV_DB installed, the ZIP has version $PV_ZIP (re-release) – catpatch.sql runs again"
+    DB_DONE=false
+fi
+# version 1 keeps the old names (hosts patched before 2026-12), from version 2
+# on the directories carry _v<n> – unpack and images run again, the link back
+# to the previous images stays possible
+_SFX=""; [ "${PV_ZIP:-0}" -gt 1 ] && _SFX="_v${PV_ZIP}"
+PATCH_HOME="$SW_BASE/APEX_${VER}_patch_${NR}${_SFX}"
+IMG_NEW="$WEB/APEX_${VER}_p${NR}${_SFX}"
+IMG_NAME="$(basename "$IMG_NEW")"
 ORDS_ACTIVE=false
 systemctl is-active --quiet "$UNIT" 2>/dev/null && ORDS_ACTIVE=true
 printList "ORDS ($UNIT)" 20 "$($ORDS_ACTIVE && printf 'running – stopped during catpatch' || printf 'not running')"
@@ -147,7 +168,7 @@ if ! $DB_DONE; then
     info "started $(date '+%H:%M:%S') – spool $SQLLOG"
     _run_sql_file "$PATCH_HOME/$NR" "$SQLLOG" "@catpatch.sql"
     info "finished $(date '+%H:%M:%S')"
-    R="$(_q "select 'P|'||patch_version||'|'||apexlang_version from ${SCHEMA}.apex_patches where patch_number = $NR;
+    R="$(_q "select 'P|'||patch_version||'|'||apexlang_version from ${SCHEMA}.apex_patches where patch_number = $NR order by id desc fetch first 1 row only;
 select 'APEX|'||status from dba_registry where comp_id = 'APEX';
 select 'INV|'||count(*) from dba_objects where owner = '$SCHEMA' and status = 'INVALID';")"
     _pv="$(printf '%s\n' "$R" | sed -n 's/^P|//p')"
@@ -155,6 +176,9 @@ select 'INV|'||count(*) from dba_objects where owner = '$SCHEMA' and status = 'I
     # not an error, the result is read from APEX_PATCHES
     [ -n "$_pv" ] && ok "Patch $NR installed: version ${_pv%%|*}, APEXlang ${_pv#*|}" \
         || fail "Patch $NR not in APEX_PATCHES – see $SQLLOG"
+    if [ -n "$_pv" ] && [ -n "$PV_ZIP" ] && [ "${_pv%%|*}" -lt "$PV_ZIP" ] 2>/dev/null; then
+        fail "Patch $NR: database has version ${_pv%%|*}, the ZIP version $PV_ZIP – see $SQLLOG"
+    fi
     # ORDS and APEX as a pair: the APEXlang compiler in the linked ords.war must
     # be at least the APEXlang version of the patch (ords_architecture.md 1a)
     _need="${_pv#*|}"; _al="$(ords_apexlang_ver "$APEX_ORDS_BASE/ords_${INST}/ords")"
@@ -179,7 +203,10 @@ fi
 # 3. Images – new copy per patch level, link switch (rollback = link back)
 # =============================================================================
 section "Images for Nginx"
-if [ -f "$IMG_NEW/apex_version.txt" ]; then
+if [ -z "$PZ" ]; then
+    # without a ZIP the version of the images is unknown – never switch the link
+    info "No patch ZIP – image step skipped (link $WEB/apex_${INST} -> $(readlink "$WEB/apex_${INST}" 2>/dev/null))"
+elif [ -f "$IMG_NEW/apex_version.txt" ]; then
     ok "already prepared: $IMG_NEW"
 elif [ -d "$PATCH_HOME/$NR/images" ]; then
     _src="$WEB/APEX_${VER}"
@@ -189,19 +216,28 @@ elif [ -d "$PATCH_HOME/$NR/images" ]; then
         && ok "copied: $IMG_NEW (base $(basename "$_src") + patch images)" || fail "image copy failed"
 fi
 _old="$(readlink "$WEB/apex_${INST}" 2>/dev/null)"
-if [ -d "$IMG_NEW" ] && [ "$_old" != "APEX_${VER}_p${NR}" ]; then
-    ln -sfn "APEX_${VER}_p${NR}" "$WEB/apex_${INST}" \
-        && ok "link $WEB/apex_${INST} -> APEX_${VER}_p${NR} (rollback: ln -sfn ${_old:-APEX_$VER} $WEB/apex_${INST})"
-elif [ -d "$IMG_NEW" ]; then
+if [ -n "$PZ" ] && [ -d "$IMG_NEW" ] && [ "$_old" != "$IMG_NAME" ]; then
+    ln -sfn "$IMG_NAME" "$WEB/apex_${INST}" \
+        && ok "link $WEB/apex_${INST} -> $IMG_NAME (rollback: ln -sfn ${_old:-APEX_$VER} $WEB/apex_${INST})"
+elif [ -n "$PZ" ] && [ -d "$IMG_NEW" ]; then
     ok "link $WEB/apex_${INST} -> $_old"
 fi
 # images = database: gApexVersion of apex_version.js carries the patch level
-# (apex_architecture.md 5c) – a forgotten image copy shows here
-_dbv="$(_q "select 'PV|'||patch_version from ${SCHEMA}.apex_patches order by installed_on desc fetch first 1 row only;" | sed -n 's/^PV|//p')"
+# (apex_architecture.md 5c) = IMAGES_VERSION of the newest row (PATCH_VERSION
+# is only the counter 1, 2, ...) – a forgotten image copy shows here
+_dbv="$(_q "select 'PV|'||images_version from ${SCHEMA}.apex_patches order by id desc fetch first 1 row only;" | sed -n 's/^PV|//p')"
 _jsv="$(sed -n 's/.*gApexVersion *= *"\([^"]*\)".*/\1/p' "$WEB/apex_${INST}/apex_version.js" 2>/dev/null | head -1)"
 if [ -n "$_dbv" ] && [ -n "$_jsv" ]; then
     [ "$_dbv" = "$_jsv" ] && ok "images $_jsv = patch level in the database" \
         || warn "images $_jsv <> patch level $_dbv in the database – image copy / link of step 3"
+fi
+if $APPLY && [ -n "$PV_ZIP" ]; then
+    _pvn="$(_q "select 'PN|'||max(to_number(patch_version)) from ${SCHEMA}.apex_patches where patch_number = $NR;" | sed -n 's/^PN|//p')"
+    if [ "${_pvn:-0}" -ge "$PV_ZIP" ] 2>/dev/null; then
+        ok "Patch $NR: PATCH_VERSION $_pvn in the database >= $PV_ZIP of the ZIP"
+    else
+        fail "Patch $NR: PATCH_VERSION ${_pvn:-none} in the database < $PV_ZIP of the ZIP"
+    fi
 fi
 
 # =============================================================================
