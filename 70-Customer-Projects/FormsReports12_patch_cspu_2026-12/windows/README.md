@@ -14,9 +14,10 @@ December 2026 (released 2026-12-15) only step 05 changes. Steps 01 to 04
 hold unchanged and stay in the November folder.
 
 State: **CSPU December 2026**, first version 2026-12-16, written from KA1182
-(the Oracle patch advisor note for Fusion Middleware) and the READMEs that
-were readable on that day. Nothing of the December set has run on Windows
-yet; every new cookbook step carries `PRUEFEN:` ("check").
+(the Oracle patch advisor note for Fusion Middleware) and the patch pages
+and READMEs of all new patches, read online on 2026-12-16. Nothing of the
+December set has run on Windows yet; every new cookbook step whose output
+still needs a run carries `PRUEFEN:` ("check").
 
 ## Full or cumulative
 
@@ -74,13 +75,13 @@ servers themselves usually have no route to Oracle.
 
 | Patch | December | Replaces | Note |
 |---|---|---|---|
-| WLS SPB | 40360171 (12.2.1.4.261125) | 40213323 | new Third-Party bundle 40330187 inside, WLS PSU 40205342 unchanged; README not read yet |
-| OWSM bundle | 40357395 | 40047683 | CVE-2026-91776 |
+| WLS SPB | 40360171 (12.2.1.4.261125) | 40213323 | Generic ZIP, same for Windows; only marker 40360263 and Third-Party bundle 40330187 are new, WLS PSU 40205342 unchanged |
+| OWSM bundle | 40357395 | 40047683 | Generic, CVE-2026-91776, no post-install |
 | UMS bundle | 40300672 (12.2.1.3.261113) | 40132160 | four UMS CVEs; check whether the domain has a UMS server |
 | Forms QPR | 40384992 | 38744525 | first 2026 Forms QPR with a Windows file; CVEs up to 9.9, 127468 (9.8) without login; FSAL clients need the new `frmsal.jar` |
-| OHS bundle | 40307479 | 40176880 | only with OHS in the home; Windows file not checked yet |
-| FMW JDK SPU | 40350247 (12.2.1.4.261130) | nothing | first patch for the bundled `oracle_common\jdk` of a 12c home; README not read yet, method taken from 14c |
-| Reports QPR | 40357906 | (38787322) | listed in KA1182, not on MOS on 2026-12-16; Windows keeps 38787322 |
+| OHS bundle | 40307479 | 40176880 | Windows file `p40307479_122140_MSWIN-x86-64.zip`; only with OHS in the home and DB client 19c; CVE-2026-45447 |
+| FMW JDK SPU | 40350247 (12.2.1.4.261130) | nothing | first patch for the bundled `oracle_common\jdk` of a 12c home; Windows file exists; `opatch apply -jre <server JDK>`, OPatch 13.9.4.2.20; README names no target Java version and wrongly says 14.1.2.0.0 in its title |
+| Reports QPR | 40357906 | (38787322) | number confirmed (39600813 is marked "Superseded" by it), but not released on MOS on 2026-12-16; not planned, Windows keeps 38787322 |
 
 Details, evidence and open points: [05-forms_reports_patch_windows.md](05-forms_reports_patch_windows.md).
 
@@ -127,8 +128,8 @@ host gets its real paths there and nowhere else.
 
 | # | Question |
 |---|---|
-| 1 | READMEs of SPB 40360171 and FMW JDK 40350247 not read; Windows file of OHS 40307479 and FMW JDK 40350247 not checked |
-| 2 | Reports QPR 40357906: addendum when it is on MOS |
+| 1 | FMW JDK 40350247: Java version it brings, effect on `cacerts` / `java.security`; SPB 40360171: real SPBAT output and directory name on Windows |
+| 2 | Reports QPR 40357906: number confirmed, not released; addendum when it is on MOS |
 | 3 | CVE-2026-127467 (Forms): CPU471 maps it only to the 14c patch, 12.2.1.19 listed as affected; service request |
 | 4 | Nothing of the December set has run on Windows; the `PRUEFEN:` steps are listed at the end of guide 05 |
 | 5 | From November: release date of ORDS 26.4 and its Tomcat / Java requirements; ORDS standalone as a Windows service via NSSM not run yet |

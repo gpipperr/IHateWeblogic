@@ -1,8 +1,9 @@
 # Patch list Forms & Reports 12.2.1.19 (WLS 12.2.1.4) - CSPU December 2026 - MICROSOFT WINDOWS x64
 # First version 2026-12-16, derived from patches_cspu_forms_reports_12c_nov2026_windows.csv (two Windows runs,
 # run A 2026-12-02 and run B 2026-12-08). Source of the December numbers: MOS KA1182 ("LATEST for DECEMBER 2026",
-# history 2026-12-15) and the patch pages of 40384992 / 40300672, read 2026-12-16. No December row has run on Windows.
-# "[delta]" = new since November. File names of the [delta] rows are not seen yet, so they match with ".*".
+# history 2026-12-15), the patch pages and READMEs of all new patches, read online 2026-12-16. No December row has
+# run on Windows. "[delta]" = new since November. File names from the patch pages; UMS 40300672 and Forms QPR 40384992
+# were not noted exactly and still match with ".*".
 # Used by: 05-Forms_Reports_Patch_CSPU_Dec2026_full_Windows_Kochbuch_de.txt (steps 5-9, 9.4 = JDK in the home)
 #      and 05-Forms_Reports_Patch_CSPU_Dec2026_kumulativ_auf_cspu112026_Windows_Kochbuch_de.txt (only the
 #      [delta] rows, loaded with -Only). Row step 01 = cookbook 01 (Java) of the November folder.
@@ -12,25 +13,25 @@
 #       (plan only, loads nothing)
 #   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_dec2026\patches_cspu_forms_reports_12c_dec2026_windows.csv -Dir E:\oracle\patch\cspu_dec2026\zip -Java E:\Java\jdk-21\bin\java.exe -Apply
 #       (full run: all rows with required=yes; asks once for the MOS account; behind a proxy add -Proxy <host>:<port>)
-#   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_dec2026\patches_cspu_forms_reports_12c_dec2026_windows.csv -Dir E:\oracle\patch\cspu_dec2026\zip -Java E:\Java\jdk-21\bin\java.exe -Only 40350247,40307479,39114058 -Apply
-#       (full run: the JDK in the home always; OHS / WebGate only if the components are in the home)
+#   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_dec2026\patches_cspu_forms_reports_12c_dec2026_windows.csv -Dir E:\oracle\patch\cspu_dec2026\zip -Java E:\Java\jdk-21\bin\java.exe -Only 40307479,39114058 -Apply
+#       (full run: OHS / WebGate only if the components are in the home)
 #   powershell -ExecutionPolicy Bypass -File C:\tools\fmw_tools\tools\mos_patch_download.ps1 -Csv E:\oracle\patch\cspu_dec2026\patches_cspu_forms_reports_12c_dec2026_windows.csv -Dir E:\oracle\patch\cspu_dec2026\zip -Java E:\Java\jdk-21\bin\java.exe -Only 40360171,40357395,40300672,40384992,40350247 -Apply
 #       (cumulative on CSPU November 2026: only the [delta] rows; add 40307479 if OHS is in the home)
 #   Do NOT use -All: it also selects the rows with required=no, which have no Windows file.
 # Columns : patch;platform;file_regexp;required;step;description
 #   platform    233P = Microsoft Windows x64 (64-bit), 2000P = Generic
 #   required    yes      = always loaded
-#               optional = only with -Only <nr> (component-dependent or platform still open, see description)
-#               no       = no Windows file / not on MOS yet - never loaded
+#               optional = only with -Only <nr> (component-dependent, see description)
+#               no       = no Windows file / not released on MOS - never loaded
 #   step        01 = cookbook 01 (Java), 5-9 = steps of the full cookbook 05 (9.4 = JDK in the home)
 patch;platform;file_regexp;required;step;description
 40239638;233P;p40239638_.*_MSWIN-x86-64\.zip;yes;01;JDK 8u513 server for Windows x64 (CPU435, unchanged in December) - cookbook 01 of the November folder - alternative 18143322 "JDK 8 latest" (check the version inside)
 28186730;2000P;p28186730_1394225_Generic\.zip;yes;5;OPatch 13.9.4.2.25 - also inside the SPB (tools\opatch\generic)
-40360171;2000P;p40360171_.*_Generic\.zip;yes;6;[delta] WLS Stack Patch Bundle 12.2.1.4.261125 (SPBAT on Windows) - replaces 40213323 - PSU 40205342 unchanged, new Third-Party BP 40330187 - unpack to a short path (E:\SPB) - README not read yet
+40360171;2000P;p40360171_122140_Generic\.zip;yes;6;[delta] WLS Stack Patch Bundle 12.2.1.4.261125 (SPBAT on Windows, 1.0 GB) - replaces 40213323 - marker 40360263, new Third-Party BP 40330187, PSU 40205342 unchanged - Java >= 1.8.0_211, OPatch >= 13.9.4.2.13 - unpack to a short path (E:\SPB)
 40081766;2000P;p40081766_122140_Generic\.zip;yes;7;ADF Bundle Patch 12.2.1.4.260927
 34809489;2000P;p34809489_122140_Generic\.zip;yes;7;ADF conflict fix CVE-2021-42575 (with any ADF BP) - load it even if installed (re-apply if the ADF BP removes it)
 40022647;2000P;p40022647_122140_Generic\.zip;yes;7;WebCenter Core Bundle Patch 12.2.1.4.260914
-40357395;2000P;p40357395_.*_Generic\.zip;yes;7;[delta] OWSM Bundle Patch 12.2.1.4.261124 - replaces 40047683 - CVE-2026-91776 (CPU471)
+40357395;2000P;p40357395_122140_Generic\.zip;yes;7;[delta] OWSM Bundle Patch 12.2.1.4.261124 (11.3 MB) - replaces 40047683 - CVE-2026-91776 - OPatch >= 13.9.4.2.17, no post-install
 39995014;2000P;p39995014_122140_Generic\.zip;yes;7;FMW Control (EM) Bundle Patch 12.2.1.4.260908
 40059055;2000P;p40059055_122140_Generic\.zip;yes;7;OAMCLIENT Bundle Patch 12.2.1.4.260922
 40154178;2000P;p40154178_122140_Generic\.zip;yes;7;OPSS Bundle Patch 12.2.1.4.261013
@@ -40,9 +41,9 @@ patch;platform;file_regexp;required;step;description
 39951739;233P;p39951739_.*_MSWIN-x86-64\.zip;yes;8;PERL Security Patch Update for FMW 12.2.1.4.0 (needs DB client >= 19.29)
 40384992;233P;p40384992_.*_MSWIN-x86-64\.zip;yes;8;[delta] Oracle Forms QPR 12.2.1.19 - Windows x64 file available since 2026-12-14 - replaces the Windows fallback 38744525 - replaces frmsal.jar: clarify the FSAL clients first (cookbook 05 step 8.4)
 38787322;233P;p38787322_.*_MSWIN-x86-64\.zip;yes;8;Reports QPR for Windows (previous stable QPR, MOS KB933265) - stays the target while 40357906 is not on MOS - always when Reports is in the home inventory, also for a Forms-only domain
-40357906;233P;p40357906_.*_MSWIN-x86-64\.zip;no;8;[delta] Oracle Reports Developer QPR 12.2.1.19 - in KA1182 but NOT on MOS yet for any platform (2026-12-16) - Windows keeps 38787322
-40307479;233P;p40307479_.*_MSWIN-x86-64\.zip;optional;9;[delta] OHS (Native) DB19c Bundle Patch 12.2.1.4.261116 - replaces 40176880 - only if the OHS component is in the home (load with -Only) - Windows x64 file not checked yet
+40357906;233P;p40357906_.*_MSWIN-x86-64\.zip;no;8;[delta] Oracle Reports Developer QPR 12.2.1.19 - number confirmed (KA1182, CPU471, 39600813 marked Superseded by it) but NOT released on MOS (2026-12-16, any platform) - do not plan it - Windows keeps 38787322
+40307479;233P;p40307479_122140_MSWIN-x86-64\.zip;optional;9;[delta] OHS (Native) DB19c Bundle Patch 12.2.1.4.261116 (25.7 MB) - replaces 40176880 - CVE-2026-45447 - only if the OHS component is in the home and the DB client is 19c (KB585169) (load with -Only)
 39114058;233P;p39114058_.*_MSWIN-x86-64\.zip;optional;9;OAM WebGate DB19c Bundle Patch 12.2.1.4.260323 - only if the WebGate component is in the home - roll back one-off 35702029 first (load with -Only)
-40350247;233P;p40350247_.*_MSWIN-x86-64\.zip;optional;9.4;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common\jdk - needed for EVERY home; optional only because platform and file name are open (README not read) - if MOS shows it as Generic: change platform to 2000P and the regexp to _Generic
+40350247;233P;p40350247_122140_MSWIN-x86-64\.zip;yes;9.4;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common\jdk (108.4 MB) - every home - opatch apply -jre <server JDK>, OPatch >= 13.9.4.2.20 - README title wrongly says 14.1.2.0.0, names no target Java version
 38098858;233P;p38098858_.*_MSWIN-x86-64\.zip;no;9;LIBDMS2 SPU 12.2.1.4.260120 - Linux x86-64 only
 38832179;233P;p38832179_.*_MSWIN-x86-64\.zip;no;9;LIBIAU SPU 12.2.1.4.260120 - Linux x86-64 only

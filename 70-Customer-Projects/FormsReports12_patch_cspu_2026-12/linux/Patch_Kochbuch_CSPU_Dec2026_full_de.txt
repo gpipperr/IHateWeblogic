@@ -6,9 +6,9 @@
   Stand      : erste Fassung 2026-12-16, abgeleitet aus dem Kochbuch CSPU
                November 2026 (full) mit dessen Nachtraegen "[2026-12-09]".
                Die Dezember-Patches sind NOCH AUF KEINEM 12c-HOST GELAUFEN:
-               Grundlage sind KA1182 und CPU471, die READMEs von SPB, OWSM,
-               OHS und FMW-JDK-SPU sind noch nicht gelesen. Jeder neue
-               Schritt traegt "PRUEFEN:".
+               Grundlage sind KA1182, CPU471 und die READMEs aller neuen
+               Patches (online gelesen 2026-12-16; die README im ZIP gilt).
+               Was erst ein Lauf zeigt, traegt "PRUEFEN:".
   Zielgruppe : DBA / Systemadministrator der Forms-&-Reports-Umgebung
   Umgebung   : Linux x86-64, Oracle Forms & Reports 12.2.1.19,
                FMW-Infrastruktur / WebLogic 12.2.1.4, Oracle JDK 8
@@ -42,7 +42,7 @@ ZIELSTAND (CSPU Dezember 2026)
   Server-JDK unter $JDK_LINK        1.8.0_513 (b04 oder neuer)     4
                                     18143322 oder 40239638
   OPatch                            13.9.4.2.25                    5
-  WLS Stack Patch Bundle (napply)   40360171 (Marker: PRUEFEN)     6
+  WLS Stack Patch Bundle (napply)   40360171 (Marker 40360263)     6
   FMW-Infrastruktur-Bundles         40081766 34809489 40022647     7
                                     40357395 39995014 40059055
                                     40154178 40300672 39726402
@@ -110,7 +110,7 @@ VORAUSSETZUNGEN
         patches_sha256.txt, mos_patch_download_<zeit>.log
       stage/                            $STAGE  <- SCHRITT 1 (entpackt, >= 6 GB)
         WLS_SPB_12.2.1.4.261125/  40081766/  40384992/ ...
-        (SPB-Verzeichnisname nach dem Namensschema - PRUEFEN)
+        (SPB-Verzeichnisname nach dem Namensschema - PRUEFEN mit ls)
         jdk-8u513-linux-x64.tar.gz      aus Patch 18143322 / 40239638 (SCHRITT 4)
         opatch/  tmp/                   <- SCHRITT 5
         logs/                           $LOGDIR (alle tee-Ausgaben der Schritte,
@@ -240,7 +240,7 @@ VORAUSSETZUNGEN
     39114058   p39114058_*_Linux-x86-64.zip *            WebGate BP       9
     38098858   p38098858_122140_Linux-x86-64.zip         LIBDMS2 SPU      9
     38832179   p38832179_122140_Linux-x86-64.zip         LIBIAU SPU       9
-    40350247   p40350247_*.zip *  (PRUEFEN: Plattform)   FMW JDK SPU      9a
+    40350247   p40350247_122140_Linux-x86-64.zip         FMW JDK SPU      9a
     40239650   (Windows, Bitness der Clients)            Client-JRE 8u513 11
     * genauen Dateinamen im MOS-Download pruefen
 
@@ -249,8 +249,7 @@ VORAUSSETZUNGEN
 
   ACHTUNG Plattform: Forms-QPR, Reports-QPR, DB Client, PERL, JDK, FMW JDK
   SPU und die OHS-Patches gibt es unter derselben Patchnummer fuer mehrere
-  Plattformen. Nur "*Linux-x86-64*.zip" verwenden (FMW JDK SPU: falls es
-  nur eine Generic-ZIP gibt, diese). UMS hat bewusst die Release-Kennung 122130
+  Plattformen. Nur "*Linux-x86-64*.zip" verwenden. UMS hat bewusst die Release-Kennung 122130
   (12.2.1.3) - das ist richtig, die UMS-Komponente eines 12.2.1.4-Homes ist
   12.2.1.3.
 
@@ -755,9 +754,7 @@ SCHRITT 5: OPatch auf 13.9.4.2.25  (als oracle, README 3.2b)
   $ORACLE_HOME/OPatch/opatch version
   # schon "13.9.4.2.25" -> Schritt 5 entfaellt, weiter mit Schritt 6.
   # Der Dezember bringt kein neues OPatch.
-  # PRUEFEN: Mindeststand fuer den FMW JDK SPU 40350247 (README noch nicht
-  # gelesen). Das 14c-Gegenstueck 40348873 verlangt 13.9.4.2.20 - .25
-  # reicht dort.
+  # Der FMW JDK SPU 40350247 verlangt 13.9.4.2.20 (README) - .25 reicht.
 
   ----------------------------------------------------------------------------
   5.1 Patch 23335292 VOR dem Upgrade zurueckrollen  (nur wenn vorhanden)
@@ -859,8 +856,8 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per napply  (als oracle, README 3.2a)
   6.4 Pruefen
   ----------------------------------------------------------------------------
   $ORACLE_HOME/OPatch/opatch lspatches | tee $LOGDIR/06_lspatches_nach_spb.txt
-  # Erwartet u.a.: der Marker des Dezember-SPB (Nummer PRUEFEN - README
-  # von 40360171 noch nicht gelesen; November: 40213450), 40205342 (WLS
+  # Erwartet u.a.: 40360263 (Marker des Dezember-SPB laut README;
+  # November: 40213450), 40205342 (WLS
   # PSU, seit November unveraendert), 40330187 (Third-Party-BP, NEU),
   # 1221433 (= Coherence CP33 39984205 - so zeigt es lspatches an, live
   # auf Windows 2026-12-08), 39487427, 39646867, 39567777, 37056593,
@@ -941,8 +938,8 @@ SCHRITT 7: FMW-Infrastruktur-Bundles  (als oracle, README 3.3 / 3.3a)
   #   MDS-Schritt. Post-Install ist jeweils nur "lspatches" + Start
   #   (README-Stand November 2026-11-18). UMS 40300672: laut README
   #   ebenso, OPatch >= 13.9.4.2.17 (gelesen 2026-12-16).
-  # - PRUEFEN: OWSM 40357395 - README noch nicht gelesen; vor dem Termin
-  #   README.txt im ZIP auf Post-Install-Schritte durchsehen.
+  # - OWSM 40357395 (README 2026-12-01): CVE-2026-91776, "opatch apply",
+  #   OPatch >= 13.9.4.2.17, kein zusaetzlicher Post-Install-Schritt.
   # - OPSS 40154178 und UMS 40300672 brauchen OPatch >= 13.9.4.2.17.
   # - WebCenter Core 40022647 verweist auf MOS 2662881.1 / 2658914.1 -
   #   gelten fuer WebCenter PORTAL-Domains, hier sehr wahrscheinlich nicht.
@@ -1026,7 +1023,8 @@ SCHRITT 8: DB Client, PERL, Forms-QPR, Reports-QPR  (als oracle, README 3.4 / 3.
   8.5 Reports-QPR 12.2.1.19  (39600813)
   ----------------------------------------------------------------------------
   # Die Dezember-QPR 40357906 (CVE-2026-127483, 4.7, lokal) steht in KA1182,
-  # ist am 2026-12-16 aber nicht auf MOS. Bis dahin bleibt 39600813 das
+  # ist am 2026-12-16 aber nicht freigegeben (Nummer stimmt: MOS markiert
+  # 39600813 als "Superseded" durch 40357906). Bis dahin bleibt 39600813 das
   # Ziel; 40357906 kommt spaeter als Nachtrag. Nicht auf sie warten - die
   # Forms-CVEs (8.4) sind das Dringende.
 
@@ -1091,18 +1089,18 @@ SCHRITT 9: OHS-Satz  (als oracle, NUR wenn OHS im Forms-&-Reports-Home liegt, RE
   (Post-Install-Schritte des OHS-BP).
 
   Neu in 40307479 (12.2.1.4.261116): CVE-2026-45447 im OSSL-Modul
-  (OpenSSL, bis 8.8; laut Matrix dazu 20 weitere OpenSSL-CVEs). Die
-  README ist noch nicht gelesen - PRUEFEN: Post-Install-Schritte und ob
-  KB187736 einen Dezember-Abschnitt hat. Laut Matrix nur OpenSSL, keine
-  Apache-httpd-CVEs. Seit dem November-Bundle 40176880 enthalten: der
+  (OpenSSL, bis 8.8; laut Matrix dazu 20 weitere OpenSSL-CVEs). Laut
+  README (gelesen 2026-12-16) nur dieser Fix (Bug 39818367), keine
+  httpd-/OpenSSL-Version und keine Apache-httpd-CVEs genannt; OPatch
+  >= 13.9.4.2.13; nur fuer Homes mit DB Client 19c (KB585169). Seit dem November-Bundle 40176880 enthalten: der
   curl-Fix CVE-2026-9545. Mit dem Oktober-Bundle 40005842 kam: die
   Haertungen der CSPU-Fixes Juli/August 2026 sind per Flag
   standardmaessig AUS (Bugs 39902419, 39901639, 39901695) - gewuenschte
   Haertung nach KB187736 ausdruecklich einschalten (9.6 c). Das Bundle ist
   kumulativ ab 2022 und entfernt veraltete Ciphers aus der OHS-
   Standardkonfiguration (34646873) - Clients danach testen.
-  KB187736 war am 2026-11-18 seit 2026-10-20 unveraendert (kein November-
-  Abschnitt); fuer Dezember PRUEFEN (siehe oben).
+  KB187736 ist seit 2026-10-20 unveraendert - auch kein Dezember-
+  Abschnitt (geprueft 2026-12-16).
   KA1182 verweist in der OHS-12.2.1.4-Zeile irrtuemlich auf KB559857 (das
   ist die Note fuer OHS 14.1.2) - fuer 12.2.1.4 gilt KB187736.
   39114058 (WebGate) hat auf MOS keine README - README.txt im ZIP lesen,
@@ -1232,19 +1230,23 @@ SCHRITT 9: OHS-Satz  (als oracle, NUR wenn OHS im Forms-&-Reports-Home liegt, RE
 SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
 ================================================================================
 
-  PRUEFEN: Schritt ist auf 12c noch nicht gelaufen, die README von
-  40350247 (12.2.1.4.261130) ist noch nicht gelesen. Vor dem Termin
-  README.txt im ZIP lesen: Plattform, OPatch-Mindeststand, Aufruf, welche
-  Java-Version danach im Home steht.
+  PRUEFEN: Schritt ist auf 12c noch nicht gelaufen. README (online
+  gelesen 2026-12-16): Linux x86-64 und Windows x64, Aufruf
+  "opatch apply -jre <JDK ausserhalb des Homes>", nie mit
+  oracle_common/jdk selbst; OPatch >= 13.9.4.2.20; Rollback ebenfalls mit
+  -jre. Die README nennt KEINE Zielversion und hat im Titel faelschlich
+  "14.1.2.0.0" (Patchseite und ZIP-Name _122140_ zeigen 12.2.1.4).
+  Erwartet wird ein Java-8-Build auf dem November-Stand (8u513) - nur
+  Annahme, 9a.4 zeigt es. Eigene Aenderungen in diesem JDK (cacerts,
+  java.security) werden vermutlich ersetzt -> 9a.1 sichert sie.
 
   Das JDK im Home ($ORACLE_HOME/oracle_common/jdk, Kunde: 1.8.0_341) betreibt
   die Reports-Engines und Tools (rwrun, rwconverter). Seit Dezember 2026
   gibt KA1182 dafuer erstmals einen OPatch-Patch an. Das Vorgehen unten
   ist das des 14c-Gegenstuecks 40348873 (live auf unserem 14c-Testhost
-  2026-12-16): OPatch muss mit einem FREMDEN JDK laufen (-jre $JDK_HOME,
-  hier das Server-JDK 8u513 aus SCHRITT 4), nie mit oracle_common/jdk
-  selbst; vorher darf nichts auf dem JDK im Home laufen. Ob das fuer den
-  12c-Patch genauso gilt: PRUEFEN (README).
+  2026-12-16) und deckt sich mit der 12c-README: OPatch laeuft mit einem
+  FREMDEN JDK (-jre $JDK_HOME, hier das Server-JDK 8u513 aus SCHRITT 4);
+  vorher darf nichts auf dem JDK im Home laufen.
   Als LETZTER Patch: alle anderen OPatch-Aufrufe laufen vorher mit dem JDK
   aus .globalEnv.properties.
 
@@ -1253,6 +1255,11 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
   ----------------------------------------------------------------------------
   $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_vorher.txt
   # Kunde (Sammellauf 2026-10-23): java version "1.8.0_341"
+
+  OCJ=$ORACLE_HOME/oracle_common/jdk
+
+  tar -czpf $BACKUP/oracle_common_jdk_vorher.tgz -C $ORACLE_HOME/oracle_common jdk
+  # Sicherung des JDK im Home (cacerts, java.security) - Vergleich in 9a.4
 
   $ORACLE_HOME/OPatch/opatch lspatches | grep 40350247
   # "40350247;..." -> schon drin, SCHRITT 9a ueberspringen
@@ -1266,7 +1273,7 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
   # Zeigt es Prozesse: NICHT weiter - Prozesse sauber beenden.
 
   ----------------------------------------------------------------------------
-  9a.3 Einspielen  (PRUEFEN: Aufruf gegen die README)
+  9a.3 Einspielen  (Aufruf laut README)
   ----------------------------------------------------------------------------
   cd $STAGE/40350247
 
@@ -1282,7 +1289,8 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
   9a.4 Kontrolle und SecureRandom
   ----------------------------------------------------------------------------
   $ORACLE_HOME/oracle_common/jdk/bin/java -version 2>&1 | head -1 | tee $LOGDIR/09a_jdk_nachher.txt
-  # Erwartet: eine neuere Version als in 9a.1 (welche: README / PRUEFEN)
+  # Erwartet: neuer als in 9a.1. PRUEFEN: welche Version (README nennt
+  # keine; erwartet 1.8.0_513) - Wert im Lauf-Protokoll festhalten.
 
   JS=$ORACLE_HOME/oracle_common/jdk/jre/lib/security/java.security
 
@@ -1301,6 +1309,13 @@ SCHRITT 9a: JDK im Home - FMW JDK SPU 40350247  (als oracle, NEU im Dezember)
 
   grep '^securerandom.source' $JS
   # Erwartet: securerandom.source=file:/dev/./urandom
+
+  tar -xzf $BACKUP/oracle_common_jdk_vorher.tgz -O jdk/jre/lib/security/cacerts | sha256sum
+
+  sha256sum $ORACLE_HOME/oracle_common/jdk/jre/lib/security/cacerts
+  # Verschieden = cacerts wurde ersetzt. Hatte das alte JDK eigene
+  # Zertifikate (z.B. fuer https-Quellen der Reports), diese einzeln neu
+  # importieren - nie die alte cacerts ganz zurueckkopieren.
 
   # Zurueck (nur wenn Reports danach nicht startet):
   #   $ORACLE_HOME/OPatch/opatch rollback -id 40350247 -silent -invPtrLoc $INV_PTR -jre $JDK_HOME

@@ -13,8 +13,8 @@
 # Always the full list - also for Patch_Kochbuch_CSPU_Dec2026_kumulativ_auf_cspu112026_de.txt
 # (home on CSPU Nov 2026): the ZIPs of the unchanged patches are already there,
 # a second run loads only what is missing. "[delta]" = new since November.
-# The December rows were not downloaded yet (2026-12-16): file names follow the
-# scheme of the predecessors; the platform of 40350247 is not known -> 226P|2000P.
+# The December rows were not downloaded yet (2026-12-16): file names from the patch
+# pages (README notes 2026-12-16).
 # Reports QPR 40357906 (December) is not on MOS yet (2026-12-16) - 39600813 stays.
 # Before the run: compare with the current KA1182 - numbers change every month.
 patch;platform;file_regexp;required;step;description
@@ -38,7 +38,7 @@ patch;platform;file_regexp;required;step;description
 39114058;226P;p39114058_.*Linux-x86-64\.zip;yes;9;OAM WebGate DB19c Bundle Patch 12.2.1.4.260323
 38098858;226P;p38098858_122140_Linux-x86-64\.zip;yes;9;LIBDMS2 SPU 12.2.1.4.260120
 38832179;226P;p38832179_122140_Linux-x86-64\.zip;yes;9;LIBIAU SPU 12.2.1.4.260120
-40350247;226P|2000P;p40350247_.*\.zip;yes;9a;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common/jdk (opatch apply -jre <server JDK>, last)
+40350247;226P;p40350247_122140_Linux-x86-64\.zip;yes;9a;[delta] FMW JDK SPU 12.2.1.4.261130 for oracle_common/jdk (opatch apply -jre <server JDK>, last)
 # Client JRE of the Forms users (software deployment, not for the server), unchanged in December:
 # 32-bit Windows today - find the platform code with reset=yes, then remove the "#"
 #40239650;<code>;;optional;client;JRE 8u513 for the Forms clients (32-bit)

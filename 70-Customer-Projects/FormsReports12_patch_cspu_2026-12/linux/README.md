@@ -18,8 +18,8 @@ of the OHS and the client JRE table stay there and are linked, not copied.
 | | |
 |---|---|
 | Sources | MOS KA1182 "CPU Patch Advisor for Oracle Fusion Middleware – LATEST for DECEMBER 2026" (tabs Forms and Reports 12.2.1.19, FMW Infrastructure 12.2.1.4, WebLogic Server 12.2.1.4, WLS Proxy Plug-In 12.2.1.4; document history 2026-12-15), MOS CPU471 (FMW Patch Availability Document of the cycle, patch to CVE), KA204 (Forms / Reports QPR), README of UMS 40300672, public advisory [CSPU Dec 2026](https://www.oracle.com/security-alerts/cspudec2026.html) |
-| State | read 2026-12-16; READMEs of SPB 40360171, OWSM 40357395, OHS 40307479 and FMW JDK SPU 40350247 **not read yet** |
-| Evidence | nothing of the December set has run on a 12c host. Every statement below is **documented** (named source) or **assumption**; the cookbooks mark the new steps with `PRUEFEN:` |
+| State | read 2026-12-16, READMEs of all new patches read online the same day (the README inside the ZIP is authoritative) |
+| Evidence | nothing of the December set has run on a 12c host. Every statement below is **documented** (named source) or **assumption**; the cookbooks mark what only a run shows with `PRUEFEN:` |
 | Previous cycle | [FormsReports12_patch_cspu_2026-11](../../FormsReports12_patch_cspu_2026-11/README.md): CSPU November 2026, README details per patch, open points 1 to 23 |
 | Counterpart for 14.1.2 | [FormsReports14_patch_cspu_2026-12](../../FormsReports14_patch_cspu_2026-12/README.md) (ran on our test host 2026-12-16) |
 | Windows | [../windows/](../windows/README.md) |
@@ -35,8 +35,8 @@ Both use the same full download list
 [patches_cspu_forms_reports_12c_dec2026.csv](https://github.com/gpipperr/IHateWeblogic/blob/main/70-Customer-Projects/FormsReports12_patch_cspu_2026-12/linux/patches_cspu_forms_reports_12c_dec2026.csv)
 (rows new since November marked `[delta]`), read by
 [tools/bash/mos_patch_download.sh](../../tools/README.md#mos_patch_downloadsh).
-The December file names in it follow the scheme of the predecessors; the
-ZIPs were not downloaded yet.
+The December file names in it are taken from the patch pages; the ZIPs
+were not downloaded yet.
 
 ---
 
@@ -95,22 +95,22 @@ inventory and the domain. Bold = new in December.
 |---|---|---|---|
 | 4 | 18143322 or 40239638 | JDK 8u513 server | unchanged |
 | 5 | 28186730 | OPatch 13.9.4.2.25 | unchanged |
-| 6 | **40360171** | WLS SPB 12.2.1.4.261125 (`opatch napply`) | README not read; content per KA1182 |
+| 6 | **40360171** | WLS SPB 12.2.1.4.261125 (`opatch napply`), marker 40360263 | only Third-Party BP and marker new |
 | 7 | 40081766 + 34809489, 40022647, **40357395**, 39995014, 40059055, 40154178, **40300672**, 39726402 | FMW infrastructure bundles | OWSM and UMS new |
 | 8 | 39425385, 39951739, **40384992**, 39600813 | DB client 19.31, PERL, Forms QPR, Reports QPR | Forms before Reports |
-| 9 | **40307479**, 39114058, 38098858, 38832179 | OHS set, only with OHS in the home | README of 40307479 not read |
-| 9a | **40350247** | FMW JDK SPU for `oracle_common/jdk` | last; README not read |
+| 9 | **40307479**, 39114058, 38098858, 38832179 | OHS set, only with OHS in the home | KB187736 has no December section |
+| 9a | **40350247** | FMW JDK SPU for `oracle_common/jdk` | last; `opatch apply -jre`, OPatch 13.9.4.2.20 |
 
-### 2.1 From the READMEs read so far
+### 2.1 From the READMEs (read online 2026-12-16)
 
 | Patch | What the source says | For the run |
 |---|---|---|
 | **40384992** Forms QPR | merge of 40313968 (QPR of 2026-11-25) and 39375251; platforms Linux x86-64, Windows x64, AIX, Solaris; the README names neither a relink nor `frmsal.jar` (**documented**, MOS patch page and README, 2026-12-16) | KA204 asks for the new `frmsal.jar` on FSAL clients, so the client step stays in both cookbooks |
 | **40300672** UMS BP | 12.2.1.3.261113, Generic, 2.5 MB; OPatch 13.9.4.2.17 or newer; `opatch apply` with the home stopped; no post-install step; names all four UMS CVEs (**documented**, README) | CPU471 maps 127433 only to the 14c patch, the README of 40300672 names it: covered for 12c |
-| **40360171** WLS SPB | KA1182: Third-Party BP 40330187 new inside, PSU 40205342 unchanged | **open**: README (marker number, directory name, rollback list) |
-| **40357395** OWSM BP | KA1182: includes the fix of CVE-2026-21992 (KB878741) | **open**: README, post-install |
-| **40307479** OHS BP | KA1182 row; CPU471: CVE-2026-45447 | **open**: README, whether KB187736 got a December section |
-| **40350247** FMW JDK SPU | KA1182 row only | **open**: README (platform, OPatch minimum, call, Java version after the patch) |
+| **40360171** WLS SPB | Generic, 1.0 GB, same ZIP for Linux and Windows; 12 parts, against November only the marker (**40360263**, interim 40360177) and the Third-Party BP (**40330187**, one new entry 40119750 without a CVE) are new; PSU 40205342 unchanged; Java 1.8.0_211 or newer; OPatch 13.9.4.2.13; SPBAT officially only for FMW Infrastructure / standalone WLS homes (**documented**) | `napply` on Linux as in November; KB694158 is still the November edition. Directory name after unpacking: check with `ls` |
+| **40357395** OWSM BP | 12.2.1.4.261124, Generic, 11.3 MB, README 2026-12-01; CVE-2026-91776 plus three fixes without a description; `opatch apply`, OPatch 13.9.4.2.17, no extra post-install step (**documented**). KA1182 adds that it contains the fix of CVE-2026-21992 (KB878741) | IDM patches of the README only for IDM homes |
+| **40307479** OHS BP | 12.2.1.4.261116, Linux 21.5 MB, Windows x64 25.7 MB; only CVE-2026-45447 (bug 39818367), no httpd or OpenSSL version named; only for homes with DB client 19c (KB585169); OPatch 13.9.4.2.13 (**documented**) | KB187736 unchanged since 2026-10-20, no December section |
+| **40350247** FMW JDK SPU | 12.2.1.4.261130; Linux x86-64 (125.0 MB) and Windows x64 (108.4 MB), also AIX / Solaris; `opatch apply -jre <external JDK>`, never with `oracle_common/jdk` itself; OPatch 13.9.4.2.20; rollback also with `-jre`; one fix entry (40236027), no CVE; **no target Java version named**; title and text say "14.1.2.0.0", patch page and ZIP name (`_122140_`) say 12.2.1.4 (**documented**) | see 2.2 |
 
 ### 2.2 The FMW JDK SPU 40350247
 
@@ -119,14 +119,22 @@ the customer home of October. The Reports engines and tools run on it,
 and the switch of the server JDK link does not reach it. Oracle says not
 to replace it by hand. Since December KA1182 names an OPatch patch for it.
 
-How it is applied on 12c is **open** until the README is read. The
-cookbooks use the method of the 14c counterpart 40348873, which ran on our
-14c test host on 2026-12-16 (**confirmed (live)** for 14c only): OPatch
-runs with an external JDK (`-jre $JDK_HOME`, here the server JDK 8u513),
-nothing may run on the bundled JDK during the apply, and the new JDK
-ships `securerandom.source=file:/dev/random`, which the cookbook sets to
-`file:/dev/./urandom`. The step is the last OPatch call of the run and is
-marked `PRUEFEN:` in both cookbooks.
+The README gives the call: `opatch apply -jre <external JDK>`, here the
+server JDK 8u513 (**documented**). This is the same method as for the 14c
+counterpart 40348873, which ran on our 14c test host on 2026-12-16
+(**confirmed (live)** for 14c): nothing may run on the bundled JDK during
+the apply, and the new JDK shipped `securerandom.source=file:/dev/random`,
+which the cookbooks set to `file:/dev/./urandom`.
+
+Which Java version the patch brings is **open**: the README names none.
+A Java 8 build on the November level (8u513) is expected (**assumption**).
+Own changes inside this JDK (`cacerts`, `java.security`) are probably
+replaced (**assumption**), so the cookbooks back up the directory first and
+compare `cacerts` afterwards. KB175049 allowed a hand-copied newer JRE in
+this directory; with the patch OPatch is the official way, and a JRE
+copied by hand may conflict: restore the original first (**documented**,
+KB175049 and README notes). The step is the last OPatch call before the
+first start and stays `PRUEFEN:` until a first run.
 
 ---
 
@@ -200,9 +208,9 @@ and have the client step.
 
 | # | Question | Closes with |
 |---|---|---|
-| 1 | Reports QPR 40357906 not on MOS (2026-12-16) | patch search / KA204 again, then an addendum to both cookbooks |
-| 2 | READMEs of 40360171 (SPB), 40357395 (OWSM), 40307479 (OHS), 40350247 (FMW JDK SPU) not read | download the ZIPs, read `README.txt`, replace the `PRUEFEN:` marks |
-| 3 | FMW JDK SPU on 12c: platform, OPatch minimum, `-jre` call, Java version afterwards, layout of `java.security` | README of 40350247 and a first run |
+| 1 | Reports QPR 40357906 not released (2026-12-16): the number is right (KA1182, CPU471, and MOS marks 39600813 as "Superseded" by 40357906), but the patch search shows "No items to display" and KA204 does not list it. Same for 14c 40357873. The Oracle AI assistant first gave a release date of 30-Nov-2026 and then withdrew it; it is not in the visible KA204 | do not plan it; service request or check MOS again, then an addendum to both cookbooks |
+| 2 | READMEs read online only; the ZIPs were not downloaded | compare with `README.txt` in the ZIP at the download |
+| 3 | FMW JDK SPU on 12c: Java version afterwards, layout of `java.security`, what happens to own `cacerts` entries | first run (both cookbooks record version and `cacerts` before and after) |
 | 4 | CVE-2026-127467 (Forms, 7.5): the matrix lists 12.2.1.19, CPU471 maps it to the 14c patch only | SR at Oracle |
 | 5 | Way B on glibc 2.34 or newer: Forms QPR after the Reports QPR | test on a copy, or KB873815 / SR; until then the cumulative cookbook stops in 8.1 |
 | 6 | No run of the December set on a 12c host yet | first customer run, then replace the expected output |

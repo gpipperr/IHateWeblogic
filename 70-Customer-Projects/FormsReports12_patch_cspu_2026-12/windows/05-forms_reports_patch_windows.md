@@ -26,10 +26,13 @@ why the steps are in this order, and what is still open:
 
 **State of this page:** first version 2026-12-16, written from KA1182 (the
 Oracle patch advisor note for Fusion Middleware), CPU471 (the patch to CVE
-table of the cycle) and the READMEs that were readable on that day.
-Nothing of the December set has run on Windows yet. Every new cookbook step
-carries `PRUEFEN:` ("check"), and its expected output is an expectation,
-not a copy of a log.
+table of the cycle) and the patch pages and READMEs of all new patches,
+read online on 2026-12-16 (the README inside the ZIP is authoritative).
+Nothing of the December set has run on Windows yet. A cookbook step whose
+output or effect still needs a run carries `PRUEFEN:` ("check"), and its
+expected output is an expectation, not a copy of a log. What the READMEs
+state (file names, OPatch minimum, method) is **documented** and carries no
+`PRUEFEN:`.
 
 ## Which cookbook
 
@@ -56,13 +59,13 @@ and 39726402 missing when OPatch called it "not required" in November.
 |---|---|---|
 | MOS KA1182, state "LATEST for DECEMBER 2026" (document history 2026-12-15) | the patch numbers, the delta to November | 2026-12-16 |
 | MOS CPU471 (FMW, release date 2026-12-15) | which CVE each patch closes | 2026-12-16 |
-| Patch pages and READMEs of 40384992 (Forms QPR) and 40300672 (UMS) | platforms, method, OPatch minimum, CVEs | 2026-12-16 |
-| MOS KA204 (Forms / Reports QPR note), KB933265 (Windows QPR note) | QPR availability, `frmsal.jar` rule | 2026-12-16 |
-| 14c counterpart of the FMW JDK patch, 40348873, run on the Linux test host | method of a bundled JDK patch | 2026-12-16 |
+| Patch pages and READMEs of 40360171 (SPB), 40357395 (OWSM), 40300672 (UMS), 40384992 (Forms QPR), 40307479 (OHS), 40350247 (FMW JDK), read online | platforms, file names, sizes, method, OPatch minimum, CVEs | 2026-12-16 |
+| MOS KA204 (Forms / Reports QPR note), KB933265 (Windows QPR note), KB175049 (JDK of the home), KB187736 and KB585169 (OHS) | QPR availability, `frmsal.jar` rule, OHS preconditions | 2026-12-16 |
+| 14c counterpart of the FMW JDK patch, 40348873, run on the Linux test host | live behaviour of a bundled JDK patch | 2026-12-16 |
 | November Windows runs **run A** (Windows Server 2022, Forms and Reports in the domain, 2026-12-02) and **run B** (Windows Server 2025, Forms-only domain with the Reports binaries in the home, 2026-12-08) | every step that did not change since November | 2026-12-09 |
 
-Not read yet: the README of the SPB 40360171 and of the FMW JDK patch
-40350247. Both are **open** and must be read from the ZIP before the window.
+The patch pages list "Last Updated" 2026-12-14 for all new patches; OPatch
+13.9.4.2.25 covers every minimum (**documented**).
 
 ## What changes
 
@@ -73,6 +76,7 @@ QPR cannot.
 | Component | November | December | Full step | Cumulative step |
 |---|---|---|---|---|
 | WLS Stack Patch Bundle (SPB) | 40213323 (12.2.1.4.261027) | 40360171 (12.2.1.4.261125), README ARU 29614328 | 6 | 4 |
+| SPB marker line in `lspatches` | 40213450 | 40360263 (interim 40360177) | 6 | 4 |
 | Third-Party bundle inside the SPB | 39988961 | 40330187 (.261119) | 6 | 4 |
 | WLS PSU inside the SPB | 40205342 | 40205342, unchanged | 6 | 4 |
 | OWSM bundle | 40047683 | 40357395 (.261124) | 7.3 | 5 |
@@ -129,35 +133,55 @@ charge, and names the stopgap if the QPR waits: limit `/forms/` on nginx
 to known networks and keep the WLS_FORMS port on 127.0.0.1. Oracle names
 no setting that closes the CVEs (**documented**, advisory and CPU471).
 
-### Reports QPR 40357906: listed, not downloadable
+### Reports QPR 40357906: the number is right, the patch is not released
 
-KA1182 and CPU471 list 40357906 with CVE-2026-127483 (4.7, local), but
-the patch search shows no file for any platform on 2026-12-16
-(**documented**). Windows keeps 38787322, which is already in the home after
-the November run. When 40357906 appears, an addendum follows; the cookbooks
-say so in step 8.5 (full).
+The number is confirmed three times: KA1182, CPU471 (CVE-2026-127483, 4.7,
+local) and the MOS page of 39600813, which is marked "Superseded" by
+40357906. The patch search still shows "No items to display" for every
+platform (several tries on 2026-12-16), and KA204 (2026-12-16 09:26) does
+not list it (**documented**). The Oracle AI support assistant first gave a
+release date of 30-Nov-2026 and then withdrew it; the visible KA204 has no
+such line. So the patch is registered but not released or not visible,
+and the cookbooks do not plan it. Windows keeps 38787322, which is already
+in the home after the November run; KB933265 (2026-11-19) names only the
+old QPRs. When 40357906 is released, an addendum follows (step 8.5 full).
 
 ### SPB 40360171
 
-The SPB replaces 40213323 and carries the new Third-Party bundle 40330187;
-the WLS PSU 40205342 stays the same (**documented**, KA1182). The SPB has no
-CVE row in CPU471. The Windows method stays SPBAT, which ran on both
-Forms & Reports homes in November without an objection (**confirmed (live,
-run A and B)** for the November SPB). For December:
+The SPB is one Generic ZIP for Linux and Windows,
+`p40360171_122140_Generic.zip`, 1.0 GB. From its README (**documented**,
+read 2026-12-16):
 
-- the SPBAT output (version, list of parts, count of "SUCCESSFUL - SPB
-  PATCH" lines) is **open**;
-- the unpack directory `E:\SPB\WLS_SPB_12.2.1.4.261125` is an
-  **assumption** from the naming pattern of earlier SPBs, and the cookbooks
-  compare it right after unpacking;
-- the number of the SPB marker line in `lspatches` is **open** (November:
-  40213450), so the after-check looks for the text
-  `WLS STACK PATCH BUNDLE 12.2.1.4.261125`, not for a number.
+- Only two parts are new: the marker 40360263 (interim 40360177, November
+  40213450) and the Third-Party bundle 40330187, which replaces 39988961 and
+  adds one entry, 40119750, without a CVE. The WLS PSU 40205342 and all
+  other parts are those of November. The SPB has no CVE row in CPU471.
+- Java 1.8.0_211 or later, OPatch 13.9.4.2.13 or later. KB694158 is still
+  the November edition.
+- SPBAT is officially meant for FMW Infrastructure and standalone WebLogic
+  installations only. On Windows it still ran on both Forms & Reports homes
+  in November without an objection (**confirmed (live, run A and B)** for the
+  November SPB), so the cookbooks keep it, with `napply` as the fallback.
+- Windows: virus scanner off, unpack with `jar -xvf` of the JDK to a short
+  path, `-log_dir` with a short path, `-skip_acl True` to keep the file
+  permissions. Runs A and B unpacked with `tar.exe` and called SPBAT
+  without the two switches; the cookbooks keep that and name the switches
+  and `jar -xvf` as the way out if paths or permissions fail.
+
+Still **open** for December: the real SPBAT output and the directory name
+after unpacking (`E:\SPB\WLS_SPB_12.2.1.4.261125` follows the naming pattern;
+the cookbooks compare it right after unpacking). Coherence: the README notes
+give 1221426 as the `lspatches` number, run B showed 1221433; the cookbooks
+follow the run.
 
 ### OWSM 40357395 and UMS 40300672
 
-OWSM 40357395 closes CVE-2026-91776 (**documented**, CPU471); KA1182 adds
-CVE-2026-21992 (KB878741) to the row.
+OWSM 40357395 is `p40357395_122140_Generic.zip`, 11.3 MB, README dated
+2026-12-01. It closes CVE-2026-91776 (fix 40317089) plus three fixes
+without a description, needs OPatch 13.9.4.2.17 or later, is applied with
+`opatch apply` on a stopped home and has no further post-install step; the
+extra patches its README names concern IDM homes only (**documented**,
+README and CPU471). KA1182 adds CVE-2026-21992 (KB878741) to the row.
 
 The README of UMS 40300672 names CVE-2026-127430, -127431, -127432 and
 -127433, needs OPatch 13.9.4.2.17 or later, is applied with `opatch apply`
@@ -172,36 +196,62 @@ patch is urgent, not routine.
 
 ### OHS 40307479
 
-Replaces 40176880 and closes CVE-2026-45447 (OpenSSL) (**documented**,
-CPU471). Whether a Windows x64 file exists is **open**. In runs A and B
-the OHS binaries were in the home without an OHS instance, which is why
-the patch applies at all.
+The Windows file exists: `p40307479_122140_MSWIN-x86-64.zip`, 25.7 MB.
+It replaces 40176880 and adds only CVE-2026-45447 (OpenSSL, bug 39818367);
+the README names no httpd or OpenSSL version. It is meant only for homes
+with the DB client 19c (KB585169), which every home has after step 8 or the
+November run. AdminServer, Node Manager, managed servers and OHS must be
+stopped. KB187736 (OHS post-install) has no December section
+(**documented**, README and notes read 2026-12-16). In runs A and B the OHS
+binaries were in the home without an OHS instance, which is why the patch
+applies at all.
 
 ### FMW JDK SPU 40350247: the first patch for the bundled JDK of a 12c home
 
 KA1182 lists 40350247 (12.2.1.4.261130) for the JDK under
-`oracle_common\jdk` (**documented**). Until November that JDK had no
-patch. Its README is not read, so platform, method, OPatch minimum and the
-Java version it brings are **open**.
+`oracle_common\jdk`. Until November that JDK had no patch; the server JDK
+of step 01 is not touched. From the patch page and the README
+(**documented**, read 2026-12-16):
 
-The cookbooks take the method of the 14c counterpart 40348873, which ran on
-the Linux test host on 2026-12-16 (**confirmed (live)** for 14c only):
-
-| 14c fact | Consequence in the Windows cookbooks |
+| README fact | Consequence in the Windows cookbooks |
 |---|---|
-| OPatch must run with an external JDK (`opatch apply -jre <jdk>`), never with `oracle_common/jdk`; the same for the rollback | `-jre $env:JDK_LINK`, the server JDK 8u513 outside the home |
-| nothing may run on the bundled JDK during the patch | process check before the patch (step 9.4 full, 9.1 cumulative) |
+| Windows x64 file `p40350247_122140_MSWIN-x86-64.zip`, 108.4 MB | CSV row `required=yes`, 17 required downloads in the full run |
+| `opatch apply -jre <external JDK>`, never with `oracle_common\jdk`; the rollback also with `-jre` | `-jre $env:JDK_LINK`, the server JDK 8u513 outside the home |
 | OPatch 13.9.4.2.20 or later | the home has .25 |
-| the README names no target version | `java -version` before and after, the value is written down |
-| the new JDK shipped `securerandom.source=file:/dev/random` | only read and noted; on Windows Java takes this value as the Windows random source according to the comments in `java.security` (**assumption**, to be read in the new file) |
+| one fix entry, 40236027, no CVE, no row in CPU471 | none |
+| no target Java version, only "compare `java -version` before and after" | the version is written down before and after |
+| title and text say "14.1.2.0.0", the patch page (release 12.2.1.4.0) and the ZIP name (`_122140_`) say 12.2.1.4 | the cookbooks tell the reader to ignore the title |
+| Windows text: `set PATH=%ORACLE_HOME%\OPatch:%PATH%` with a colon (the OWSM README has the same error), correct is the semicolon | the cookbooks call OPatch with its full path and do not need the line; listed under known problems |
 
-That the 12c patch works the same way is an **assumption**. If the README
-says otherwise, the README wins. The patch comes last, after every other
-patch of the run: if it fails, the security patches are already in, and the
-way back is a ZIP of `oracle_common\jdk` taken just before (step 9.5 full,
-9.2 cumulative) or the snapshot. Which processes on Windows use the bundled
-JDK (the Reports engine is a candidate) is **open**; step 10.5 lists the
-Java processes after the start.
+Windows specifics from the notes on the README: no process may hold files of
+`oracle_common\jdk` (Reports engines, `rwserver.exe`, `javaw.exe`, Node
+Manager or WebLogic as a service), otherwise OPatch fails with "Access is
+denied". The cookbooks check processes and services before the patch (step
+9.4 full, 9.1 cumulative).
+
+Expected is a Java 8 build on the November level (8u513); that is an
+**assumption** until the version is seen. That the patch replaces own
+changes in this JDK (`cacerts`, `java.security`) is an **assumption** too,
+so the cookbooks take a ZIP of `oracle_common\jdk` and the `cacerts` hash
+before the patch, compare the hash after it, and re-import own certificates
+one by one with `keytool`. The old `cacerts` is never copied back whole: it
+would bring back root certificates Oracle removed. KB175049 allowed a newer
+JRE copied into this directory by hand; with the patch OPatch is the
+official way, and a hand-copied JRE can conflict. The cookbooks stop when
+the version before the patch is newer than the installer's, and the
+original has to be restored first; how exactly is **open**.
+
+The 14c counterpart 40348873 ran on the Linux test host on 2026-12-16 with
+the same method and shipped `securerandom.source=file:/dev/random`
+(**confirmed (live)** for 14c only). On Windows Java takes this value as the
+Windows random source according to the comments in `java.security`
+(**assumption**, to be read in the new file).
+
+The patch comes last, after every other patch of the run: if it fails, the
+security patches are already in, and the way back is the ZIP of
+`oracle_common\jdk` taken just before (step 9.5 full, 9.2 cumulative) or
+the snapshot. Which processes on Windows really use the bundled JDK is
+**open**; step 10.5 lists the Java processes after the start.
 
 ## Order of the cumulative run
 
@@ -230,16 +280,17 @@ the two can be read side by side. Changes against November:
 | Step | Change |
 |---|---|
 | 1.2 | decision on 40384992 instead of 38744525 |
-| 2.2, 2.4 to 2.6 | 16 required downloads (counted from the CSV); `-Only` for the JDK patch, OHS and WebGate; 40350247 unpacked with the SPB and OPatch, outside the list of single patches |
+| 2.2, 2.4 to 2.6 | 17 required downloads (counted from the CSV, including the JDK patch); `-Only` for OHS and WebGate; 40350247 unpacked with the SPB and OPatch, outside the list of single patches; `jar -xvf` as the way out when `tar.exe` fails |
 | 3 | extra decision line for "Conflict with 38744525" (stop) |
-| 6 | SPB 40360171, December notes, the November output only as the form |
+| 4.8 | note: the SPB and JDK READMEs ask for the virus scanner off on Windows |
+| 6 | SPB 40360171 with the README facts, marker 40360263, the switches `-log_dir` / `-skip_acl` as the way out; the November output only as the form |
 | 7.3, 7.7 | OWSM 40357395, UMS 40300672 |
 | 8.4 | Forms QPR 40384992 always, with the FSAL decision |
 | 8.5 | 38787322 stays, note on 40357906 |
 | 9.1 | OHS 40307479 |
-| 9.4 to 9.7, appendix 9.A | new: JDK in the home with `-jre`, backup ZIP, way back |
+| 9.4 to 9.7, appendix 9.A | new: JDK in the home with `-jre`, process and service check, backup ZIP and `cacerts` hash, version and `cacerts` compare after, way back |
 | 10.8, 10.10 | FSAL test with the new `frmsal.jar`; UMS read-only check |
-| 11.1, 11.2 | December target list, SPB checked by text; the old Forms QPR allowed as gone |
+| 11.1, 11.2 | December target list with marker 40360263; the old Forms QPR allowed as gone |
 
 Everything else (variables, stop, backup, OPatch upgrade, conflict rule
 ZOP-47, DB client, PERL, WebGate, start, clean-up) is the November text
@@ -251,22 +302,22 @@ output comes from run B (**confirmed (live, run B)**).
 The run is good when all of this holds:
 
 - `opatch lspatches` after the run holds the December target list: the SPB
-  parts 40205342, 40330187, 39646867, 1221433, 39567777, 39487427,
-  37056593, 36789759, 35965629 plus one line
-  `WLS STACK PATCH BUNDLE 12.2.1.4.261125`; the FMW bundles with 40357395
+  parts 40360263 (marker), 40205342, 40330187, 39646867, 1221433, 39567777,
+  39487427, 37056593, 36789759, 35965629; the FMW bundles with 40357395
   and 40300672; 39425385, 39951739, 40384992, 38787322, 40350247; 40307479
-  and 39114058 where the components are in the home. The list of SPB parts
-  is put together from KA1182 and the November run B, not seen in a
-  December run (**assumption**).
+  and 39114058 where the components are in the home. The SPB parts come
+  from the SPB README (**documented**), Coherence as 1221433 from run B;
+  not yet seen in a December run.
 - Gone are only older parts and bundles: in the cumulative run exactly the
   November marker 40213450, Third-Party 39988961, OWSM 40047683, UMS
   40132160, Forms QPR 38744525 and OHS 40176880 (**assumption** from the
-  supersede chain). Anything else is reported.
+  supersede chain in the READMEs). Anything else is reported.
 - The count after equals the count before, minus the gone, plus the new.
   For a server like run B the cumulative run gives 26 - 6 + 7 = 27
   (counted, not run).
 - `oracle_common\jdk\bin\java.exe -version` shows a newer version than
-  before, and the value is written down.
+  before, and the value is written down; the `cacerts` hash is compared and
+  own certificates are back.
 - Console and `/forms/frmservlet` answer 200, EM shows its login page, the
   server logs after the start have no `<Error>`.
 - A real PC with the users' start method opens a Forms module. With FSAL it
@@ -283,7 +334,7 @@ The check does not cover CVE-2026-127467 (mapping open), the Reports QPR
 | SPB | `spbat.bat -phase rollback` (syntax **open**, never run); the November SPB does not come back by itself |
 | A single bundle or the Forms QPR | `opatch rollback -id <nr> -silent` in reverse order; the superseded November patch does not come back by itself (re-apply from its ZIP or the snapshot) |
 | Forms QPR rolled back | the PCs that got the new `frmsal.jar` need the old one again |
-| JDK in the home | `opatch rollback -id 40350247 -silent -jre <server JDK>`; if that fails, put `oracle_common\jdk` aside and unpack the ZIP from step 9.5 / 9.2; the inventory then still lists the patch, so the snapshot is the clean way |
+| JDK in the home | `opatch rollback -id 40350247 -silent -jre <server JDK>` (README); if that fails, put `oracle_common\jdk` aside and unpack the ZIP from step 9.5 / 9.2; the inventory then still lists the patch, so the snapshot is the clean way |
 
 ## Known problems
 
@@ -293,24 +344,25 @@ hold unchanged. New or changed in December:
 
 | Problem | Cause | Solution |
 |---|---|---|
-| Download FAIL for 40357906 | Reports QPR not on MOS yet; `-All` selects it | download without `-All` |
-| Download FAIL for 40350247 or 40307479 on Windows | Windows file not checked yet | look at the MOS patch page, report; skip that step, the rest of the run holds |
-| OPatch for 40350247 fails or finds files of its own Java in use | OPatch ran with the bundled JDK (no `-jre`, or `.globalEnv.properties` points into the home, KB175049), or a process still uses the bundled JDK | repeat with `-jre`, process check; derived from the 14c run, **assumption** for 12c |
+| Download FAIL for 40357906 | Reports QPR not released on MOS; `-All` selects it | download without `-All` |
+| OPatch for 40350247 fails, "Access is denied" or files of its own Java in use | OPatch ran with the bundled JDK (no `-jre`, or `.globalEnv.properties` points into the home, KB175049), or a process or service still uses the bundled JDK | repeat with `-jre` (README), process and service check |
+| After `set PATH=...` from a README the console finds no programs | the READMEs of 40350247 and 40357395 write the Windows `PATH` line with `:` instead of `;` | new window, step 0.2; the cookbooks do not need the line |
+| Own certificates missing in the bundled JDK after 40350247 | the patch replaces the JDK with its `cacerts` (**assumption**) | re-import them one by one with `keytool` from the ZIP of step 9.5 / 9.2; never copy the old `cacerts` back whole |
 | Cumulative step 0.4 reports "FEHLT" (missing) | the home is not on the November state | stop, take the full cookbook |
 | Forms does not start on the PC (FSAL), "signer information does not match" | old local `frmsal.jar` with the new `frmall.jar` of the Forms QPR | replace the local `frmsal*.jar` with the one of the server |
 
 ## Open points
 
-- README of SPB 40360171 not read: SPBAT version, JDK minimum, list of
-  parts, directory name `WLS_SPB_12.2.1.4.261125`, marker number in
-  `lspatches`.
-- README of FMW JDK 40350247 not read: platform (Windows x64 or Generic),
-  method (`-jre`), OPatch minimum, target Java version, rollback. The CSV row
-  is `optional` until this is clear.
-- Windows x64 file of OHS 40307479 not checked.
-- File names of all new patches not seen; the CSV matches them with `.*`.
-- Reports QPR 40357906 not on MOS (2026-12-16); addendum when it ships.
-  CVE-2026-127483 stays open until then.
+- SPB 40360171: real SPBAT output on Windows, directory name after
+  unpacking, and whether `-log_dir` / `-skip_acl True` are needed.
+- FMW JDK 40350247: the Java version it brings (the README does not say),
+  whether it replaces `cacerts` and `java.security`, how to restore the
+  original after a hand-copied JRE (KB175049), and the run itself.
+- Exact ZIP names of UMS 40300672 and Forms QPR 40384992 not noted; the CSV
+  matches them with `.*`.
+- Reports QPR 40357906: number confirmed, not released (2026-12-16);
+  service request text prepared, addendum when it ships. CVE-2026-127483
+  stays open until then.
 - CVE-2026-127467: CPU471 maps it only to the 14c Forms QPR although
   12.2.1.19 is listed as affected; service request.
 - Whether 40384992 changes `frmsal.jar`, and whether OPatch rolls back
@@ -331,8 +383,10 @@ hold unchanged. New or changed in December:
 |---|---|
 | MOS KA1182 (12c tabs: Forms and Reports 12.2.1.19, FMW Infrastructure 12.2.1.4, WebLogic Server 12.2.1.4) | 2026-12-16 |
 | MOS CPU471 (FMW patch availability document, CSPU December 2026) | 2026-12-16 |
-| Patch pages of 40384992 and 40357906, README of 40384992, MOS KA204, KB933265 | 2026-12-16 |
+| Patch pages of 40384992 and 40357906 (and of 39600813, "Superseded"), README of 40384992, MOS KA204, KB933265 | 2026-12-16 |
+| Patch pages and READMEs of 40360171, 40357395, 40307479, 40350247; KB175049, KB187736, KB585169 | 2026-12-16 |
 | README of 40300672 (UMS) and the advisory text of the UMS CVEs | 2026-12-16 |
+| Answer of the Oracle AI support assistant on 40357906 (withdrawn release date), checked against the visible KA204 | 2026-12-16 |
 | MOS KA961 and the Java patch pages (no new Java build in December) | 2026-12-16 |
 | [../../FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md](../../FormsReports14_patch_cspu_2026-12/install_14c_patch_set_december_2026_manual_cumulativ_from_cspu112026.md) section 9 (FMW JDK 40348873 with `-jre`, live run on the test host) | 2026-12-16 |
 | [November guide 05](../../FormsReports12_patch_cspu_2026-11/windows/05-forms_reports_patch_full_windows.md) and the November full cookbook (structure, run A and B facts) | 2026-12-16 |

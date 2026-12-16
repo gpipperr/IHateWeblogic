@@ -23,8 +23,10 @@
                Lauf B (Pfade auf die Standardpfade unten umgeschrieben).
                Vom Dezember-Satz ist auf Windows NOCH NICHTS gelaufen:
                jeder neue oder geaenderte Schritt traegt "PRUEFEN:" - dort
-               ist "Erwartet" eine Erwartung aus README / Namensmuster,
+               ist "Erwartet" eine Erwartung aus README / KA1182,
                keine gesehene Ausgabe. Ausgabe genau ansehen, melden.
+               Was die READMEs sagen (Dateinamen, OPatch-Minimum,
+               Methode) ist dokumentiert und traegt kein PRUEFEN.
   Reihe      : 01-Java -> 02-nginx -> 03-ORDS/APEX -> 04-Tomcat ->
                05-Forms_Reports_Patch (dieses). Die Schritte 01 bis 04
                sind im Dezember unveraendert: es gelten die Kochbuecher im
@@ -60,10 +62,11 @@
                  Datei - fuer alle Patches, die im Dezember gleich blieben)
                - Dezember: MOS KA1182 (Stand "LATEST for DECEMBER 2026",
                  Historie 2026-12-15), CPU471 (FMW, Patch -> CVE), KA204
-                 (Forms-/Reports-QPR), KB933265, Patchseiten und README
-                 von 40384992 und 40300672 - gelesen 2026-12-16. Die
-                 README von SPB 40360171 und FMW-JDK 40350247 ist NOCH
-                 NICHT gelesen (vor dem Fenster aus dem ZIP lesen).
+                 (Forms-/Reports-QPR), KB933265, KB175049, KB187736,
+                 KB585169, Patchseiten und READMEs ALLER neuen Patches
+                 (40360171, 40357395, 40300672, 40384992, 40307479,
+                 40350247) - online gelesen 2026-12-16. Die README im ZIP
+                 gilt vor diesen Notizen.
                - .../FormsReports12_patch_cspu_2026-12/windows/
                  05-forms_reports_patch_windows.md (Erklaerung, englisch)
                - .../windows/patches_cspu_forms_reports_12c_dec2026_
@@ -123,7 +126,8 @@ ZIELSTAND (CSPU Dezember 2026)
   Server-JDK E:\Java\jdk-1.8        1.8.0_513 (Patch 40239638)     Kochb.01
   OPatch                            13.9.4.2.25 (28186730)         5
   WLS Stack Patch Bundle            40360171 (12.2.1.4.261125,     6
-                                    WLS PSU 40205342 unveraendert,
+                                    Marker 40360263, WLS PSU
+                                    40205342 unveraendert,
                                     Third-Party BP 40330187 neu),
                                     per SPBAT
   FMW-Infrastruktur-Bundles         40081766 + 34809489 (ADF)      7
@@ -206,11 +210,11 @@ VORAUSSETZUNGEN
     Patch      Datei                               Inhalt            Opt. Schr.
     ---------  ----------------------------------  ----------------  ---- ----
     28186730   p28186730_1394225_Generic.zip       OPatch .25        -    5
-    40360171   p40360171_*_Generic.zip             WLS SPB (neu)     -    6
+    40360171   p40360171_122140_Generic.zip        WLS SPB (neu)     -    6
     40081766   p40081766_122140_Generic.zip        ADF BP            -    7
     34809489   p34809489_122140_Generic.zip        ADF-Konfliktfix   -    7
     40022647   p40022647_122140_Generic.zip        WebCenter Core    -    7
-    40357395   p40357395_*_Generic.zip             OWSM BP (neu)     -    7
+    40357395   p40357395_122140_Generic.zip        OWSM BP (neu)     -    7
     39995014   p39995014_122140_Generic.zip        FMW Control BP    -    7
     40059055   p40059055_122140_Generic.zip        OAMCLIENT BP      -    7
     40154178   p40154178_122140_Generic.zip        OPSS BP           -    7
@@ -222,16 +226,14 @@ VORAUSSETZUNGEN
     39951739   p39951739_*_MSWIN-x86-64.zip        PERL SPU          -    8
     40384992   p40384992_*_MSWIN-x86-64.zip        Forms-QPR (neu)   -    8
     38787322   p38787322_1221190_MSWIN-x86-64.zip  Reports-QPR Win.  -    8
-    40307479   p40307479_*_MSWIN-x86-64.zip        OHS BP (neu)      ja   9
+    40307479   p40307479_122140_MSWIN-x86-64.zip   OHS BP (neu)      ja   9
     39114058   p39114058_*_MSWIN-x86-64.zip        WebGate BP        ja   9
-    40350247   p40350247_*_MSWIN-x86-64.zip        FMW-JDK-SPU (neu) ja   9.4
+    40350247   p40350247_122140_MSWIN-x86-64.zip   FMW-JDK-SPU (neu) -    9.4
     "Opt. ja" = required=optional in der CSV, nur mit -Only laden.
-    40350247 wird IMMER gebraucht - "optional" nur, weil Plattform und
-    Dateiname noch offen sind (README nicht gelesen). PRUEFEN auf der MOS-
-    Patchseite: gibt es eine Windows-x64-Datei, oder ist sie "Generic"?
-    Bei "Generic" die Zeile der CSV anpassen.
-    PRUEFEN: die Dateinamen mit "*" sind fuer die neuen Patches nicht
-    gesehen - die CSV sucht deshalb mit einem Muster.
+    Namen und Groessen der neuen Patches: Patchseiten, gelesen
+    2026-12-16 (SPB 1,0 GB, OWSM 11,3 MB, UMS 2,5 MB, OHS 25,7 MB,
+    JDK im Home 108,4 MB). Fuer UMS und die Forms-QPR ist der genaue
+    Name nicht notiert - die CSV sucht dort mit einem Muster.
     Der JDK-Patch 40239638 steht auch in der CSV (Schritt 01 =
     Kochbuch 01) und wird hier nicht entpackt.
 
@@ -551,9 +553,8 @@ SCHRITT 2: Laden, pruefen, entpacken  (als Administrator, vor dem Fenster)
   #   === 1. Prerequisites ===   OK Java ... (major version 21)
   #   40307479 optional - skipped (use -All) ...
   #   39114058 optional - skipped (use -All) ...
-  #   40350247 optional - skipped (use -All) ...
-  #   16 patch(es) selected
-  # PRUEFEN: die Zahl 16 ist aus dieser CSV abgezaehlt (required=yes,
+  #   17 patch(es) selected
+  # PRUEFEN: die Zahl 17 ist aus dieser CSV abgezaehlt (required=yes,
   # mit dem JDK-Patch von Kochbuch 01), nicht aus einem Lauf. Ist der
   # JDK-Patch schon geladen, zeigt der Plan ihn als vorhanden.
 
@@ -573,12 +574,8 @@ SCHRITT 2: Laden, pruefen, entpacken  (als Administrator, vor dem Fenster)
   # Nur wenn 1.2 / 1.3 es verlangen (Nummern weglassen, die nicht
   # gebraucht werden):
 
-  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\mos_patch_download.ps1 -Csv $CSV -Dir $env:PATCH_DIR -Java C:\srv\java\openjdk-21\bin\java.exe -Only 40350247,40307479,39114058 -Apply
+  powershell.exe -ExecutionPolicy Bypass -File $TOOLS\mos_patch_download.ps1 -Csv $CSV -Dir $env:PATCH_DIR -Java C:\srv\java\openjdk-21\bin\java.exe -Only 40307479,39114058 -Apply
   # Erwartet: je Nummer "OK <nr> p<nr>_..._MSWIN-x86-64.zip ...".
-  # 40350247 (JDK im Home) wird IMMER gebraucht. PRUEFEN: meldet der
-  # Download fuer 40350247 "no files available" fuer Windows, auf der
-  # MOS-Patchseite nachsehen (Generic?) und melden - dann Schritt 9.4
-  # auslassen, der Rest des Laufs gilt.
 
   ----------------------------------------------------------------------------
   2.3 Weg B: Download-PC mit MOS-Zugang, dann Transfer  (Lauf B)
@@ -642,6 +639,11 @@ SCHRITT 2: Laden, pruefen, entpacken  (als Administrator, vor dem Fenster)
   # rc ungleich 0 oder rote tar-Meldungen -> STOP, melden.
   # Lauf A: die erste Fassung dieser Schleife (Filter p*.zip, ohne
   # rc-Pruefung) liess einige ZIPs aus - daher *.zip, nur Dateien, rc.
+  # Die READMEs von SPB und JDK-Patch nennen fuer Windows "jar -xvf" mit
+  # dem JDK. tar.exe lief in Lauf A und B ohne Fehler. Scheitert es (rc
+  # ungleich 0, Pfad zu lang), dieses ZIP so auspacken - im Zielordner:
+  #   Set-Location <ziel>
+  #   & "$env:JDK_LINK\bin\jar.exe" -xvf <zip>
 
   Get-ChildItem E:\SPB -Directory | Select-Object Name
   # PRUEFEN: Erwartet "WLS_SPB_12.2.1.4.261125" (Namensmuster). Anderer
@@ -654,7 +656,7 @@ SCHRITT 2: Laden, pruefen, entpacken  (als Administrator, vor dem Fenster)
   foreach ($N in ($NRS + "6880880","40350247")) { "{0,-9} {1}" -f $N, $(if (Test-Path "$env:STAGE\$N") { "ok" } else { "FEHLT" }) }
   # Erwartet: nur "ok" (6880880 = der OPatch-Installer aus p28186730).
   # PRUEFEN: dass 40350247 in ein Verzeichnis gleichen Namens auspackt,
-  # ist angenommen (so bei den anderen Einzelpatches).
+  # ist angenommen (so bei den anderen Einzelpatches, nicht gesehen).
   # "FEHLT" -> das ZIP dieser Nummer von Hand auspacken:
   #   C:\Windows\System32\tar.exe -xf (Get-ChildItem "$env:PATCH_DIR\<nr>\*.zip").FullName -C $env:STAGE
 
@@ -872,6 +874,8 @@ SCHRITT 4: Stoppen, sichern, Snapshot  (als Administrator, Beginn Fenster)
   #   Add-MpPreference -ExclusionPath E:\oracle\fmw, E:\SPB, E:\oracle\patch\cspu_dec2026
   # Anderer Scanner: ueber dessen Konsole. Nach SCHRITT 10 entfernen.
   # PRUEFEN: in keinem der beiden Laeufe gesetzt.
+  # Dezember: die READMEs von SPB 40360171 und JDK-Patch 40350247 nennen
+  # fuer Windows "Virenscanner aus" - mit dem Sicherheitsteam klaeren.
 
 
 ================================================================================
@@ -944,13 +948,25 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
   Home ab: Anhang 6.A. Zuerst IMMER -phase precheck.
 
   Dezember: SPB 40360171 = 12.2.1.4.261125 (README-ARU 29614328), ersetzt
-  40213323. Darin neu das Third-Party-Bundle 40330187 (.261119); der WLS-
-  PSU 40205342 bleibt derselbe wie im November (KA1182, 2026-12-16).
-  PRUEFEN: die README von 40360171 ist NOCH NICHT gelesen - vor dem
-  Fenster im ZIP lesen (SPBAT-Version, JDK-Mindeststand, Liste der
-  Teil-Patches). Der ganze Schritt ist mit dem Dezember-SPB auf Windows
-  noch nicht gelaufen; die "Erwartet"-Texte unten stammen aus Lauf B
-  (November-SPB) und zeigen die Form, nicht die Dezember-Nummern.
+  40213323. Dieselbe Generic-ZIP p40360171_122140_Generic.zip (1,0 GB)
+  fuer Linux und Windows. Aus der README (online gelesen 2026-12-16):
+  - NEU sind nur der Marker 40360263 (Zwischennummer 40360177; November:
+    40213450) und das Third-Party-Bundle 40330187 (.261119, ersetzt
+    39988961; ein neuer Eintrag 40119750, keine CVE). WLS-PSU 40205342,
+    Coherence, JDBC, RDA, OSS, ADR, Samples, Cloning, FMW Platform: wie
+    im November.
+  - Java mindestens 1.8.0_211 (hier 8u513), OPatch mindestens
+    13.9.4.2.13 (hier .25). KB694158 ist noch die November-Fassung.
+  - SPBAT laut README offiziell nur fuer "FMW Infrastructure" /
+    WebLogic-Server-Installationen. Lauf A und B nahmen es im November
+    trotzdem fuer das Forms-&-Reports-Home - ohne Einwand. Dabei bleibt
+    es; Fallback Anhang 6.A.
+  - Windows laut README: Virenscanner aus (4.8), kurzer Pfad, entpacken
+    mit "jar -xvf" des JDK (2.5), Log-Verzeichnis mit kurzem Pfad
+    (-log_dir), "-skip_acl True" behaelt die Dateirechte.
+  Mit dem Dezember-SPB ist der Schritt auf Windows noch nicht gelaufen;
+  die "Erwartet"-Texte unten stammen aus Lauf B (November-SPB) und
+  zeigen die Form, nicht die Dezember-Nummern.
 
   ----------------------------------------------------------------------------
   6.1 Patch 32720458 (alter JDBC-Patch) zurueckrollen  (nur wenn vorhanden)
@@ -965,13 +981,18 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
   ----------------------------------------------------------------------------
 
   Get-ChildItem -Path $SPBDIR -Filter "README*" | Select-Object Name
-  # README des SPB - vor dem Precheck lesen. PRUEFEN: Inhalt offen.
+  # README des SPB im ZIP - sie gilt vor diesen Notizen.
 
   $SPBAT = "$SPBDIR\tools\spbat\generic\SPBAT"
 
   Set-Location $SPBAT
 
   & .\spbat.bat -phase precheck -oracle_home $env:ORACLE_HOME 2>&1 | Tee-Object -FilePath $env:LOGDIR\06_spbat_precheck.txt
+  # So lief es in Lauf A und B. Die README nennt fuer Windows zusaetzlich
+  # -log_dir <kurzer Pfad> und -skip_acl True. PRUEFEN: mit diesen
+  # beiden Schaltern auf Windows noch nicht gelaufen - bei Problemen mit
+  # Pfadlaenge oder Dateirechten den Aufruf damit wiederholen, z.B.
+  #   & .\spbat.bat -phase precheck -oracle_home $env:ORACLE_HOME -log_dir E:\SPB\logs -skip_acl True
   # Lauf B (November-SPB): ca. 6 Minuten, u.a.
   #   SPBAT Release Version: 2.28.0
   #   [SUCCESS] E:\oracle\fmw Middleware Home is present
@@ -985,9 +1006,10 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
   #   No Of FAILURES: 0
   #   No Of WARNINGS: 0
   #   SPBAT precheck phase has completed successfully.
-  # PRUEFEN Dezember: SPBAT-Version und die Liste "#NOT APPLIED#" /
-  # "#APPLIED#" sind offen. Nach einem November-Lauf steht der PSU
-  # 40205342 schon im Home (erwartet: als bereits eingespielt gemeldet).
+  # PRUEFEN Dezember: SPBAT-Version und die echte Liste "#NOT APPLIED#"
+  # / "#APPLIED#" sind noch nicht gesehen. Nach einem November-Lauf
+  # fehlen nur Marker 40360263 und Third-Party 40330187; der PSU 40205342
+  # steht schon im Home.
   # BEKANNT UND HARMLOS: "PATCH 36426672 APPLY WILL BE SKIPPED" (Samples-
   # SPU, keine Samples im Home).
 
@@ -1027,8 +1049,9 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
   ----------------------------------------------------------------------------
 
   & $OPATCH lspatches | Tee-Object -FilePath $env:LOGDIR\06_lspatches_after_spb.txt
-  # Erwartet NEU (PRUEFEN, aus KA1182 abgeleitet, nicht gesehen):
-  #   <nr>;WLS STACK PATCH BUNDLE 12.2.1.4.261125 (Patch 40360171)
+  # Erwartet NEU (Nummern aus der SPB-README; Text nach dem Muster des
+  # November-Laufs, PRUEFEN):
+  #   40360263;WLS STACK PATCH BUNDLE 12.2.1.4.261125 (Patch 40360171)
   #   40330187;FMW Thirdparty Bundle Patch 12.2.1.4.261119
   # Unveraendert, wenn der November-Stand schon drin war (sonst neu):
   #   40205342;WLS PATCH SET UPDATE 12.2.1.4.261025
@@ -1036,14 +1059,15 @@ SCHRITT 6: WLS Stack Patch Bundle 40360171 per SPBAT  (als Admin., README 3.2a)
   #   39567777;OSS 19C BUNDLE PATCH 12.2.1.4.260616
   #   39487427;JDBC19.31 BUNDLE PATCH 12.2.1.4.260603
   #   1221433;Coherence Cumulative Patch 12.2.1.4.33
-  # WEG: die Teile eines alten SPB (Marker "WLS STACK PATCH BUNDLE
-  # <alt>", altes Third-Party 39988961, ggf. alte PSU, JDBC, RDA,
+  # WEG: die Teile eines alten SPB (Marker 40213450 oder aelter,
+  # altes Third-Party 39988961, ggf. alte PSU, JDBC, RDA,
   # Coherence, OSS). Unveraendert: 37056593, 36789759, 35965629.
-  # Coherence CP33 erschien in Lauf B als 1221433 (KA1182 nennt den
-  # Patch 39984205).
+  # Coherence CP33 erschien in Lauf B als 1221433 (KA1182 und die SPB-
+  # README nennen den Patch 39984205; die Notiz zur README nennt fuer
+  # lspatches 1221426 - der Lauf zeigte 1221433, das gilt).
 
-  & $OPATCH lspatches | Select-String "40205342|40330187|12.2.1.4.261125"
-  # Erwartet: drei Zeilen (PSU, Third-Party, Marker des SPB).
+  & $OPATCH lspatches | Select-String "40360263|40205342|40330187"
+  # Erwartet: drei Zeilen (Marker, PSU, Third-Party).
 
   ----------------------------------------------------------------------------
   6.5 Seit dem PSU November 2026: JAX-WS-Schalter, standardmaessig EIN
@@ -1165,9 +1189,15 @@ SCHRITT 7: FMW-Infrastruktur-Bundles  (als Administrator, README 3.3 / 3.3a)
   7.3 OWSM Bundle Patch 40357395  (NEU im Dezember, 12.2.1.4.261124)
   ----------------------------------------------------------------------------
 
-  # Loest das November-Bundle 40047683 ab. CPU471: CVE-2026-91776; KA1182
-  # nennt dazu CVE-2026-21992 (KB878741). PRUEFEN: auf Windows nicht
-  # gelaufen, README vor dem Einspielen im ZIP lesen.
+  # Loest das November-Bundle 40047683 ab. Generic-ZIP
+  # p40357395_122140_Generic.zip, 11,3 MB, README vom 2026-12-01 (online
+  # gelesen 2026-12-16): neu CVE-2026-91776 (40317089) und drei Fixes
+  # ohne Beschreibung; OPatch 13.9.4.2.17 oder neuer, opatch apply, Home
+  # gestoppt, kein weiterer Post-Install. Die Zusatz-Patches der README
+  # betreffen nur IDM-Homes. KA1182 nennt zur Zeile CVE-2026-21992
+  # (KB878741). Die PATH-Zeile der README fuer Windows hat ":" statt ";"
+  # - dieses Kochbuch braucht sie nicht ($OPATCH mit vollem Pfad).
+  # PRUEFEN: auf Windows noch nicht gelaufen.
 
   Set-Location $env:STAGE\40357395
 
@@ -1423,9 +1453,12 @@ SCHRITT 8: DB Client, PERL, Forms-QPR, Reports-QPR  (als Administrator)
   8.5 Reports - Ersatz-QPR fuer Windows  (38787322, MOS KB933265)
   ----------------------------------------------------------------------------
 
-  # Die Dezember-QPR 40357906 steht in KA1182, ist aber noch NICHT auf
-  # MOS (keine Datei fuer irgendeine Plattform, 2026-12-16). Bis dahin
-  # bleibt 38787322 das Ziel. Kommt 40357906 spaeter, folgt ein Nachtrag
+  # Die Dezember-QPR 40357906: die Nummer stimmt (KA1182, CPU471, und
+  # MOS fuehrt 39600813 als "Superseded" durch 40357906), freigegeben
+  # ist sie aber nicht: die Patchsuche zeigt "No items to display", KA204
+  # (2026-12-16 09:26) nennt sie nicht, KB933265 (2026-11-19) nur die
+  # alten QPRs (Stand 2026-12-16 nachmittags). NICHT einplanen. Bis
+  # dahin bleibt 38787322 das Ziel. Kommt 40357906, folgt ein Nachtrag
   # zu diesem Kochbuch - nicht selbst nach einer Datei suchen.
   # CVE-2026-127483 (CPU471, CVSS 4.7, lokal) bleibt bis dahin offen.
   #
@@ -1489,9 +1522,13 @@ SCHRITT 9: OHS und WebGate (nur wenn im Home), dann JDK im Home (immer)
   9.1 OHS Bundle Patch  (40307479, NEU im Dezember, 12.2.1.4.261116)
   ----------------------------------------------------------------------------
 
-  # Loest 40176880 (November) ab; CPU471: CVE-2026-45447 (OpenSSL).
-  # PRUEFEN: die Windows-x64-Datei von 40307479 ist noch nicht geprueft
-  # (2.2 / 2.3 zeigen es). Gibt es keine: 9.1 auslassen, melden.
+  # Loest 40176880 (November) ab. Windows-Datei
+  # p40307479_122140_MSWIN-x86-64.zip, 25,7 MB (ARU 29587367). README
+  # (online gelesen 2026-12-16): neu nur CVE-2026-45447 (OpenSSL, Bug
+  # 39818367); nur fuer Homes mit DB Client 19c (KB585169) - das Home
+  # hat ihn nach Schritt 8; opatch apply mit gestopptem AdminServer,
+  # Node Manager, Managed Servern UND OHS (4.2). KB187736 (Post-Install)
+  # hat keinen Dezember-Abschnitt.
 
   Set-Location $env:STAGE\40307479
 
@@ -1564,47 +1601,66 @@ SCHRITT 9: OHS und WebGate (nur wenn im Home), dann JDK im Home (immer)
   # NEU im Dezember, fuer JEDES Home: KA1182 nennt fuer 12c zum ersten Mal
   # einen Patch fuer das mitgelieferte JDK unter oracle_common\jdk
   # (40350247 = 12.2.1.4.261130). Bisher blieb es unveraendert (Stand
-  # der November-Seite: 1.8.0_341). CPU471 hat keine CVE-Zeile dafuer.
-  # PRUEFEN - der ganze Schritt: die README von 40350247 ist NICHT
-  # gelesen. Offen sind Plattform (Windows-x64-Datei?), Methode, OPatch-
-  # Mindeststand und die Java-Version, die er bringt.
-  # Was wir vom 14c-Gegenstueck 40348873 wissen (14c, Testhost Linux
-  # 2026-12-16, NICHT 12c):
-  #   - OPatch muss mit einem JDK AUSSERHALB des Homes laufen:
-  #     opatch apply -jre <externes JDK>, nie mit oracle_common\jdk
-  #     selbst; ebenso der Rollback.
-  #   - Waehrenddessen laeuft nichts mit dem JDK des Homes.
+  # der November-Seite: 1.8.0_341). Das Server-JDK (E:\Java\jdk-1.8)
+  # fasst der Patch NICHT an.
+  # Aus Patchseite und README (online gelesen 2026-12-16):
+  #   - Windows-x64-Datei p40350247_122140_MSWIN-x86-64.zip, 108,4 MB
+  #     (ARU 29623493).
+  #   - Aufruf: opatch apply -jre <externes JDK> - NIE mit
+  #     oracle_common\jdk selbst. Rollback ebenso mit -jre.
   #   - OPatch 13.9.4.2.20 oder neuer (hier .25).
-  #   - Das neue JDK brachte securerandom.source=file:/dev/random mit.
-  # Deshalb hier: als LETZTER Patch, mit -jre $env:JDK_LINK (das Server-
-  # JDK 8u513 aus Kochbuch 01, liegt ausserhalb des Homes), alles
-  # gestoppt (4.3). Sagt die README etwas anderes: die README gilt,
-  # Abweichung melden.
-  # Fehlt die Datei fuer Windows (2.2): 9.4 bis 9.7 auslassen, melden.
+  #   - Ein Eintrag 40236027, keine CVE, keine Zeile in CPU471.
+  #   - Die README nennt KEINE Ziel-Java-Version, nur "java -version
+  #     vorher und nachher vergleichen". Erwartet ist ein Java 8 auf
+  #     dem November-Stand (8u513) - das ist eine Annahme.
+  #   - README-Fehler: Titel und Text sagen "14.1.2.0.0". Patchseite
+  #     (Release 12.2.1.4.0) und ZIP-Name (_122140_) zeigen: der Patch
+  #     ist fuer 12.2.1.4. Den Titel ignorieren.
+  #   - README-Fehler Windows: "set PATH=%ORACLE_HOME%\OPatch:%PATH%" mit
+  #     Doppelpunkt - richtig ist das Semikolon. Dieses Kochbuch ruft
+  #     OPatch mit vollem Pfad ($OPATCH) und braucht PATH nicht.
+  # Eigene Aenderungen in diesem JDK (cacerts, java.security) ersetzt der
+  # Patch vermutlich -> 9.5 sichert das Verzeichnis und den cacerts-Hash.
+  # Als LETZTER Patch: scheitert er, sind alle anderen schon drin.
 
   Set-Location $env:STAGE\40350247
 
   Get-ChildItem -Filter "README*"
-  # README LESEN: Plattform, "-jre", OPatch-Minimum, Rollback.
+  # README im ZIP lesen - sie gilt vor diesen Notizen.
 
   & "$env:ORACLE_HOME\oracle_common\jdk\bin\java.exe" -version 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_4_bundled_jdk_before.txt
   # Stand vorher notieren. Erwartet z.B. java version "1.8.0_341" (so
   # in der Erklaerung zum November-Kochbuch).
+  # Eine NEUERE Version als die des Installers (z.B. ein von Hand
+  # hineinkopiertes JRE, wie es KB175049 erlaubte) -> STOP, melden: mit
+  # dem Patch ist OPatch der offizielle Weg, ein Hand-JRE kann
+  # Konflikte geben - zuerst das Original wiederherstellen (wie genau:
+  # mit dem Verantwortlichen klaeren).
 
   Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -like "$env:ORACLE_HOME\oracle_common\jdk\*" } | Select-Object ProcessId, Name
-  # Erwartet: keine Ausgabe (nichts laeuft mit dem JDK des Homes).
-  # Sonst -> 4.3, Prozess beenden.
+  # Erwartet: keine Ausgabe. Haelt ein Prozess Dateien dieses JDK
+  # (Reports-Engine javaw.exe, rwserver.exe), meldet OPatch "Access is
+  # denied". Treffer -> 4.3, Prozess beenden.
+
+  Get-CimInstance Win32_Service | Where-Object { $_.State -eq "Running" -and $_.PathName -like "*oracle_common\jdk*" } | Select-Object Name, DisplayName
+  # Erwartet: keine Ausgabe. Ein Dienst (Node Manager / WebLogic als
+  # Dienst) mit diesem JDK -> Stop-Service <Name>, nach Schritt 10 wieder
+  # starten.
 
   ----------------------------------------------------------------------------
   9.5 JDK im Home sichern  (zusaetzlich zum Snapshot)
   ----------------------------------------------------------------------------
 
   C:\Windows\System32\tar.exe -a -c -f $env:BACKUP\oracle_common_jdk.zip -C "$env:ORACLE_HOME\oracle_common" jdk
-  # Wenige Minuten. Keine Ausgabe = gut. Rueckweg fuer Anhang 9.A.
+  # Wenige Minuten. Keine Ausgabe = gut. Rueckweg fuer Anhang 9.A und
+  # Quelle fuer eigene Zertifikate.
   # PRUEFEN: in dieser Form noch nicht gelaufen.
 
   C:\Windows\System32\tar.exe -t -f $env:BACKUP\oracle_common_jdk.zip | Measure-Object
   # Erwartet: Count = Zahl der Dateien, kein Fehler.
+
+  Get-ChildItem -Path "$env:ORACLE_HOME\oracle_common\jdk" -Recurse -Filter cacerts | Get-FileHash | Select-Object Hash, Path | Tee-Object -FilePath $env:LOGDIR\09_5_cacerts_before.txt
+  # Hash der cacerts vorher (fuer 9.7).
 
   ----------------------------------------------------------------------------
   9.6 Einspielen  (mit dem Server-JDK als -jre)
@@ -1612,11 +1668,11 @@ SCHRITT 9: OHS und WebGate (nur wenn im Home), dann JDK im Home (immer)
 
   & $OPATCH prereq CheckConflictAgainstOHWithDetail -ph .\ -jre $env:JDK_LINK 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_6_prereq.txt
   # Erwartet: Prereq "checkConflictAgainstOHWithDetail" passed.
-  # PRUEFEN: nicht gesehen.
+  # PRUEFEN: noch nicht gelaufen.
 
   & $OPATCH apply -silent -jre $env:JDK_LINK 2>&1 | Tee-Object -FilePath $env:LOGDIR\09_6_fmw_jdk.txt
-  # Erwartet: "Patch 40350247 successfully applied." (PRUEFEN; 14c:
-  # ca. 4 Minuten)
+  # Erwartet: "Patch 40350247 successfully applied." (PRUEFEN: noch
+  # nicht gelaufen)
 
   Select-String -Path $env:LOGDIR\09_6_fmw_jdk.txt -Pattern "Copy failed|denied|error"
   # Erwartet: keine Ausgabe. Treffer -> STOP, melden (BEKANNTE PROBLEME
@@ -1633,25 +1689,35 @@ SCHRITT 9: OHS und WebGate (nur wenn im Home), dann JDK im Home (immer)
   # nicht - PRUEFEN, Wert notieren: __________________
 
   & $OPATCH lspatches | Select-String "40350247"
-  # Erwartet: eine Zeile 40350247;... (PRUEFEN: Text nicht gesehen)
+  # Erwartet: eine Zeile 40350247;... (PRUEFEN: Text noch nicht gesehen)
+
+  Get-ChildItem -Path "$env:ORACLE_HOME\oracle_common\jdk" -Recurse -Filter cacerts | Get-FileHash | Select-Object Hash, Path | Tee-Object -FilePath $env:LOGDIR\09_7_cacerts_after.txt
+  # Mit 09_5_cacerts_before.txt vergleichen. PRUEFEN: ob der Patch die
+  # cacerts ersetzt, ist nicht belegt.
+  # Hash anders UND es gab eigene Zertifikate in der alten cacerts ->
+  # die eigenen Zertifikate EINZELN mit keytool aus der Sicherung (9.5)
+  # neu importieren. NIE die alte cacerts als Ganzes zurueckkopieren
+  # (damit kaemen auch von Oracle entfernte Wurzelzertifikate zurueck).
 
   Get-ChildItem -Path "$env:ORACLE_HOME\oracle_common\jdk" -Recurse -Filter java.security -ErrorAction SilentlyContinue | Select-String -Pattern "^securerandom.source"
-  # Nur ansehen und notieren (14c: file:/dev/random). Fuer ein JDK 8
-  # liegt die Datei unter jre\lib\security, fuer ein neueres unter
-  # conf\security - die Suche findet beide.
+  # Nur ansehen und notieren (14c-Gegenstueck 40348873: file:/dev/random).
+  # Fuer ein JDK 8 liegt die Datei unter jre\lib\security, fuer ein
+  # neueres unter conf\security - die Suche findet beide.
   # Annahme (PRUEFEN): auf Windows ist der Wert unkritisch, laut den
   # Kommentaren in java.security nutzt Java dort fuer /dev/random und
-  # /dev/urandom den Zufallsgenerator von Windows. In der neuen Datei
-  # nachlesen. Nichts aendern ohne Ruecksprache.
+  # /dev/urandom den Zufallsgenerator von Windows. Eigene Aenderungen
+  # in java.security (Sicherung 9.5) von Hand nachziehen, nicht die
+  # alte Datei zurueckkopieren.
 
   ----------------------------------------------------------------------------
   Anhang 9.A  JDK im Home zurueck  (nur wenn 9.6 / 9.7 scheitert)
   ----------------------------------------------------------------------------
 
-  # PRUEFEN: nie gelaufen. Zuerst der OPatch-Weg (Home gestoppt):
+  # Zuerst der OPatch-Weg laut README (Home gestoppt, wieder mit -jre):
   #   & $OPATCH rollback -id 40350247 -silent -jre $env:JDK_LINK
-  # Hilft das nicht: Ordner oracle_common\jdk zur Seite schieben (nicht
-  # loeschen) und oracle_common_jdk.zip aus 9.5 auspacken:
+  # PRUEFEN: nie gelaufen. Hilft das nicht: Ordner oracle_common\jdk zur
+  # Seite schieben (nicht loeschen) und oracle_common_jdk.zip aus 9.5
+  # auspacken:
   #   Rename-Item "$env:ORACLE_HOME\oracle_common\jdk" jdk.defekt
   #   C:\Windows\System32\tar.exe -x -f $env:BACKUP\oracle_common_jdk.zip -C "$env:ORACLE_HOME\oracle_common"
   # Das Inventory weiss dann noch von 40350247 - danach Snapshot oder
@@ -1810,7 +1876,7 @@ SCHRITT 11: Patchstand nachher  (als Administrator)
   11.1 Ist alles drin, was drin sein muss?
   ----------------------------------------------------------------------------
 
-  $SPBTEILE = "40205342","40330187","39646867","1221433","39567777","39487427","37056593","36789759","35965629"
+  $SPBTEILE = "40360263","40205342","40330187","39646867","1221433","39567777","39487427","37056593","36789759","35965629"
 
   $AFTER = Get-Content $env:LOGDIR\11_lspatches_after.txt
 
@@ -1819,9 +1885,9 @@ SCHRITT 11: Patchstand nachher  (als Administrator)
   foreach ($N in $SOLL) { "{0,-9} {1}" -f $N, $(if ($AFTER -match "^$N;") { "ok" } else { "FEHLT" }) }
   # Erwartet: nur "ok". Die Liste = SPB-Teile + 01_nrs.txt + Forms-QPR,
   # DB Client, Reports-QPR (konnten schon vorher drin sein) + das JDK im
-  # Home. PRUEFEN: die SPB-Teile sind aus KA1182 und dem November-Lauf B
-  # zusammengesetzt (PSU 40205342 und Coherence 1221433 unveraendert,
-  # Third-Party neu 40330187), nicht aus einem Dezember-Lauf.
+  # Home. Die SPB-Teile stehen in der SPB-README (Marker 40360263, neu
+  # Third-Party 40330187); Coherence als 1221433 wie in Lauf B. PRUEFEN:
+  # noch nicht aus einem Dezember-Lauf.
   # "FEHLT" bei 39726402 und 7.8 meldete "not required"  -> in Ordnung
   # "FEHLT" bei 39114058 und 9.2 wurde nicht eingespielt -> bekannt
   # "FEHLT" bei 38787322 und Reports nicht im Home (1.3)  -> in Ordnung
@@ -1829,9 +1895,8 @@ SCHRITT 11: Patchstand nachher  (als Administrator)
   # jedes andere "FEHLT" -> Log des Schritts lesen, melden.
 
   $AFTER | Select-String "WLS STACK PATCH BUNDLE"
-  # Erwartet: genau eine Zeile mit 12.2.1.4.261125 (Patch 40360171). Die
-  # Nummer dieser Marker-Zeile ist fuer Dezember nicht bekannt (November:
-  # 40213450) - deshalb hier nach dem Text, nicht nach der Nummer.
+  # Erwartet: genau eine Zeile, 40360263 mit 12.2.1.4.261125 (Patch
+  # 40360171). Eine zweite Zeile mit einem alten Stand -> melden.
 
   ----------------------------------------------------------------------------
   11.2 Was ist weg?
@@ -2162,11 +2227,25 @@ BEKANNTE PROBLEME
   Ursache: OPatch lief mit dem JDK aus oracle_common\jdk (ohne -jre, oder
            .globalEnv.properties zeigt ins Home, KB175049), oder ein
            Prozess nutzt das JDK des Homes noch (Reports-Engine)
-  Loesung: 9.6 wiederholen: -jre $env:JDK_LINK, Prozesspruefung 4.3
-           und 9.4. Bei einem halb eingespielten Patch: Snapshot, oder die
-           Sicherung oracle_common_jdk.zip aus 9.5 (Anhang 9.A).
-           (Ursache und Loesung vom 14c-Lauf 2026-12-16 abgeleitet,
-           PRUEFEN auf 12c / Windows.)
+  Loesung: 9.6 wiederholen: -jre $env:JDK_LINK (README), Prozess- und
+           Dienstpruefung 4.3 und 9.4. Bei einem halb eingespielten
+           Patch: Snapshot, oder die Sicherung oracle_common_jdk.zip aus
+           9.5 (Anhang 9.A).
+
+  Problem: Nach dem "set PATH=..."-Befehl aus der README findet die
+           Konsole Windows-Programme oder opatch nicht mehr
+  Ursache: die READMEs von 40350247 und 40357395 schreiben fuer Windows
+           "set PATH=%ORACLE_HOME%\OPatch:%PATH%" mit Doppelpunkt
+  Loesung: Fenster schliessen, neu oeffnen, Schritt 0.2. Richtig waere
+           ";". Dieses Kochbuch braucht die Zeile nicht ($OPATCH).
+
+  Problem: cacerts des JDK im Home nach 40350247 anders, eigene
+           Zertifikate fehlen
+  Ursache: der Patch ersetzt das JDK samt cacerts / java.security
+           (vermutet, 9.7 prueft es)
+  Loesung: eigene Zertifikate einzeln mit keytool aus der Sicherung 9.5
+           neu importieren. Nie die alte cacerts als Ganzes
+           zurueckkopieren.
 
   Problem: Platz geht waehrend OPatch aus
   Ursache: zip\ + stage\ + .patch_storage + Sicherung auf einem Laufwerk
@@ -2193,7 +2272,8 @@ WEITERGEHENDE INFORMATIONEN
   MOS: KA1182 (Patch Advisor), CPU471 (FMW CSPU Dez 2026, Patch -> CVE),
        KA204 (Forms-/Reports-QPR, frmsal.jar), KB933265 (QPR fuer
        Windows), KB694158 (WLS Post-Install), KB310962 (OPatch-Upgrade),
-       KB175049 (JDK des Homes), KB187736 (OHS 12.2.1.4), Doc ID
+       KB175049 (JDK des Homes), KB187736 (OHS 12.2.1.4), KB585169
+       (OHS nur mit DB Client 19c), Doc ID
        2161861.1 (Sub-set patch inactive), Doc ID 2874016.1 (EM und log4j
        im Klassenpfad)
   Oeffentlich: https://www.oracle.com/security-alerts/cspudec2026.html
