@@ -1,9 +1,9 @@
 ---
-title: "FMW 14.1.2 Patching – MOS Doc IDs, CSPU November 2026"
-description: "My Oracle Support Doc IDs for patching Oracle Forms & Reports 14.1.2 and WebLogic: CSPU November 2026 patch numbers, OPatch, JDK, known issues and CVE notes."
+title: "FMW 14.1.2 Patching – MOS Doc IDs, CSPU December 2026"
+description: "My Oracle Support Doc IDs for patching Oracle Forms & Reports 14.1.2 and WebLogic: CSPU December 2026 patch numbers, OPatch, JDK, known issues and CVE notes."
 ---
 
-# MOS Reference Documents – FMW 14.1.2 Patching – CSPU November 2026 (current)
+# MOS Reference Documents – FMW 14.1.2 Patching – CSPU December 2026 (current)
 
 > Certificates, keys and trust stores of the whole stack (terms, where what lives, who needs what, customer PKI / TLS interception): [certificates_trust_stores.md](../../80-FMW-Architecture/certificates_trust_stores.md)
 
@@ -16,21 +16,24 @@ re-verifying against MOS before each patch cycle.
 
 Most important URLs:
 
-- <https://www.oracle.com/security-alerts/cspunov2026.html>
+- <https://www.oracle.com/security-alerts/cspudec2026.html>
 - <https://support.oracle.com/support/?documentId=KA1182>
-- previous cycle: <https://www.oracle.com/security-alerts/cpuoct2026.html>
-  (frozen: [00-patch-references_october_2026.md](00-patch-references_october_2026.md))
+- previous cycle: <https://www.oracle.com/security-alerts/cspunov2026.html>
+  (frozen: [00-patch-references_november_2026.md](00-patch-references_november_2026.md))
 
-**State 2026-11-18:** CSPU November 2026 analysed (all patch READMEs read
-from the ZIPs, ARU of every ZIP recorded), applied on the test host (FMW
-home, repository DB MRP + DB home JDK, APEX 26.2.1, ORDS 26.3.1) and the
-**library switched** (`oracle_software_version.conf`, `download/patches_*.csv`,
-docs, cookbooks – release `v1.0.202611`, procedure
-[docs/update_lib_to_act_cpu.md](../../docs/update_lib_to_act_cpu.md), facts
-[`update_plan.md`](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-11/update_plan.md)).
+**State 2026-12-16:** CSPU December 2026 **analysed** (phase 2, maintainer –
+KA1182 "LATEST for DECEMBER 2026", CPU471 FMW, CPU465 DB, CPU472 Analytics;
+READMEs read online, the ZIP check comes with the download). **Not yet
+applied on the test host, lib not yet switched** – the conf and
+`download/patches_*.csv` are still on CSPU November 2026 until the switch
+with [docs/update_lib_to_act_cpu.md](../../docs/update_lib_to_act_cpu.md)
+and the facts in
+`update_plan.md` (local)
+(release `v1.0.202612`). Analysis:
+[FormsReports14_patch_cspu_2026-12](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md).
 
-**Next cycle – CSPU December 2026, released Tuesday 2026-12-15:**
-<https://www.oracle.com/security-alerts/cspudec2026.html> – then run
+**Next cycle – CPU January 2027, released Tuesday 2027-01-19 (also the Java
+CPU):** <https://www.oracle.com/security-alerts/cpujan2027.html> – then run
 `10-Monitoring/patch_cycle_analysis.sh prepare`.
 
 ## Patch cycle history
@@ -42,7 +45,8 @@ traceable what belonged to a cycle, and an environment can be brought
 
 | Cycle | Released | Type | Configured in this project | Status | Document | Manual guide (how, by hand) |
 |---|---|---|---|---|---|---|
-| CSPU November 2026 | 2026-11-17 | CSPU | from 2026-11-18 | **current – applied on the test host 2026-11-18** (by hand, cumulative guide; smoke test OK, validate 0 FAIL; DB MRP, APEX 26.2.1, ORDS 26.3.1) – **lib switched 2026-11-18** (release `v1.0.202611`) – patch numbers from KA1182 (2026-11-17 19:11), CPU450 (FMW), CPU435 (Java), CPU431 (DB / APEX / ORDS); all READMEs read from the ZIPs 2026-11-18 | this file | [FormsReports14_patch_cspu_2026-11](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md) – full + cumulative from CPU Oct 2026 |
+| CSPU December 2026 | 2026-12-15 | CSPU | from 2026-12-16 | **current – analysed 2026-12-16**, not yet applied, lib not yet switched (target release `v1.0.202612`) – Forms QPR 40313904 (Forms CVEs up to 9.9), OWSM 40352802, UMS 40301110, OHS 40247005, FMW JDK 40348873 (new patch type); SPB 40289362 stays; Reports QPR 40357873 not on MOS yet (addendum); DB MRP 40384939; APEX 26.2.2 (re-release of 40040466). Sources: KA1182 (2026-12-15), CPU471, CPU465, CPU472, KA204 | this file | [FormsReports14_patch_cspu_2026-12](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md) – full + cumulative from CSPU Nov 2026 |
+| CSPU November 2026 | 2026-11-17 | CSPU | 2026-11-18 – 2026-12-16 | frozen; **applied on the test host 2026-11-18** (smoke test OK, validate 0 FAIL; DB MRP, APEX 26.2.1, ORDS 26.3.1), lib switched 2026-11-18 (release `v1.0.202611`) | [00-patch-references_november_2026.md](00-patch-references_november_2026.md) | [FormsReports14_patch_cspu_2026-11](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-11/README.md) |
 | Security Alert CVE-2026-114820 (Java, eMudhra CAs) + OS `ca-certificates` (ELSA-2026-88459 / CVE-2026-111943) | 2026-10-24 / 2026-10-22 | Alert | 2026-10-26 | **closed by JDK 21.0.13.1** of the CSPU Nov 2026 (CPU435: cumulative, removes the roots) once applied; OS fixed on the test host 2026-10-26; bundled JDK 17.0.12 still trusts them – see [eMudhra](#emudhra-ca-incident--cve-2026-114820-state-2026-10-26) | this file | – |
 | OS / third-party: Google Brotli decoder **CVE-2026-111497** ("HTTP2Shell", CISA KEV 2026-10-27) | 2026-10-22 | OS errata | 2026-10-28 | **open (OS update)** – not reachable through Forms / Reports / WebLogic / Nginx; OS fix **ELSA-2026-500513** to install, Reports processes restart – see [Brotli](#brotli-decoder--cve-2026-111497-state-2026-10-28) | this file | – |
 | CPU October 2026 + Security Alert CVE-2026-91403 | 2026-10-20 / 2026-10-21 | CPU + Alert | 2026-10-22 – 2026-11-18 | frozen; **applied on the test host 2026-10-24** (smoke test OK) | [00-patch-references_october_2026.md](00-patch-references_october_2026.md) | [FormsReports14_patch_cpu_2026-10](../../70-Customer-Projects/FormsReports14_patch_cpu_2026-10/install_14c_patch_set_october_2026_manual.md) (verified on the test host 2026-10-24) |
@@ -250,7 +254,7 @@ rows) – see [docs/update_lib_to_act_cpu.md](../../docs/update_lib_to_act_cpu.m
 
 ### Release dates (from the advisories)
 
-| Date | Type | State 2026-11-18 |
+| Date | Type | State 2026-12-16 |
 |---|---|---|
 | 21 July 2026 | CPU | released |
 | 18 August 2026 | CSPU | released |
@@ -259,8 +263,8 @@ rows) – see [docs/update_lib_to_act_cpu.md](../../docs/update_lib_to_act_cpu.m
 | 21 October 2026 | Security Alert CVE-2026-91403 | released – Java SE JSSE, fixed in 21.0.13.0.2 (CPU426) – part of the October snapshot |
 | 24 October 2026 | Security Alert CVE-2026-114820 | released (Rev 2 2026-10-30) – Java SE, eMudhra CAs; closed by the November Java builds |
 | 6 November 2026 | Security Alert CVE-2026-109618 / -109619 ("PHP2Shell", Rev 3) | Oracle Communications, Secure Backup, Solaris – **not** in this stack |
-| 17 November 2026 | CSPU | released – **current cycle**; pre-release announcement until the evening, final advisory 2026-11-18 morning (CET); Fusion Middleware 71 fixes (53 remote w/o auth, max 10.0), Java SE 11 (max 8.1), DB 7, APEX 2, ORDS 8 |
-| 15 December 2026 | CSPU | planned |
+| 17 November 2026 | CSPU | released – frozen in [00-patch-references_november_2026.md](00-patch-references_november_2026.md); pre-release announcement until the evening, final advisory 2026-11-18 morning (CET); Fusion Middleware 71 fixes (53 remote w/o auth, max 10.0), Java SE 11 (max 8.1), DB 7, APEX 2, ORDS 8 |
+| 15 December 2026 | CSPU | released (Rev 1) – **current cycle**; 305 patches; Fusion Middleware 62 (36 remote w/o auth), first **Oracle Forms** rows (max 9.9); no Java SE, WebLogic, APEX or ORDS row; no Security Alert since 2026-11-06 |
 | 19 January 2027 | CPU | planned (also the next Java CPU) |
 
 The final November advisory differed from the pre-release in one point that
@@ -269,11 +273,12 @@ matters here: **ORDS 26.3.0 moved into the affected range** (pre-release:
 
 ### Public advisories (no MOS login needed)
 
-All links checked 2026-11-18 (HTTP 200, title matches).
+All links checked 2026-11-18, the December advisory 2026-12-16 (HTTP 200, title matches).
 
 | Advisory | URL |
 |---|---|
 | Overview – CPUs, CSPUs, Security Alerts and Bulletins | <https://www.oracle.com/security-alerts/> |
+| CSPU December 2026 (+ text risk matrix `cspudec2026verbose.html`) | <https://www.oracle.com/security-alerts/cspudec2026.html> |
 | CSPU November 2026 (+ text risk matrix `cspunov2026verbose.html`) | <https://www.oracle.com/security-alerts/cspunov2026.html> |
 | Security Alert CVE-2026-114820 (Java SE, eMudhra) | <https://www.oracle.com/security-alerts/alert-cve-2026-114820.html> |
 | Security Alert CVE-2026-91403 (Java SE JSSE) | <https://www.oracle.com/security-alerts/alert-cve-2026-91403.html> |
@@ -287,40 +292,47 @@ CSPUs, `alert-cve-<yyyy>-<nr>.html` for Security Alerts. `www.oracle.com`
 refuses some non-browser clients (HTTP 403) – with `curl -A "Mozilla/5.0"`
 it answers.
 
-### CVE check 2026-11-18 – CSPU November 2026
+### CVE check 2026-12-16 – CSPU December 2026
 
-Filtered from the Fusion Middleware risk matrix of the final CSPU Nov 2026
-advisory: all rows whose affected versions include **14.1.2.0.0** and whose
-product is part of a Forms & Reports home. Not listed: Oracle Access Manager
-server (10.0 rows, 14.1.2.1.0 – the home only has the OAM **client**
-libraries), SOA / BPM, OSB, MFT, WebCenter Content / Portal / Sites,
-Identity Manager connectors. Oracle Forms, Oracle Reports, Coherence, OWSM,
-FMW Control, LibOVD and WebGate have **no** row. Unlike earlier cycles the
-vehicle is documented: column "Fix in patch" = **CPU450**, confirmed in the
-patch README from the ZIP (2026-11-18).
+Filtered from the Fusion Middleware risk matrix of the final CSPU December
+2026 advisory (Rev 1): all rows whose affected versions include
+**14.1.2.0.0** and whose product is part of a Forms & Reports home. Fix
+vehicle: column "Fix in patch" = **CPU471** (FMW PAD); the portal READMEs
+were read 2026-12-16, the ZIP check is open. WebLogic, OPSS, ADF, Middleware
+Common Libraries, Coherence, FMW Control, LibOVD, WebCenter Core, WebGate
+and Java SE have **no** row.
 
-| CVE | Product / component | Protocol | Remote w/o auth | CVSS 3.1 | Relevant here | Fix in patch (CPU450 + README) |
+| CVE | Product / component | Protocol | Remote w/o auth | CVSS 3.1 | Relevant here | Fix in patch (CPU471) |
 |---|---|---|---|---|---|---|
-| **CVE-2026-91569** | WebLogic Server / TopLink Integration | HTTP | yes | **10.0** | **yes** – reachable through Nginx | SPB 40289362 (WLS PSU **40205408**) – confirmed |
-| **CVE-2026-91570 / 91583** | WebLogic Server / TopLink Integration | HTTP | yes | **9.8** | yes | WLS PSU 40205408 – confirmed |
-| **CVE-2026-91585** | WebLogic Server / TopLink Integration | TCP | yes | **9.8** | yes (local / internal network) | WLS PSU 40205408 – confirmed |
-| **CVE-2026-91456** | WebLogic Server / Core | SOAP | yes | **9.8** | yes | WLS PSU 40205408 – confirmed |
-| **CVE-2026-91470** | WebLogic Server / Core | T3, IIOP | yes | **9.8** | yes – every installation (T3 not exposed through Nginx, but local / internal network) | WLS PSU 40205408 – confirmed |
-| CVE-2026-91469 | WebLogic Server / Core | HTTP | yes | 9.4 | yes | WLS PSU 40205408 – confirmed |
-| **CVE-2026-114824** | Platform Security for Java / Centralized Thirdparty Jars | HTTP | yes | **10.0** | yes – OPSS in every infrastructure home | OPSS BP **40154045** (README: unnamed "Fix for Bug 39289054 / 39289108 / 39289143 / 39291300") – CPU450 |
-| CVE-2026-91548 / 91551 / 91560 | Platform Security for Java / Centralized Thirdparty Jars | HTTP | yes | 8.6 / 7.5 / 6.5 | yes | OPSS BP 40154045 – CPU450 |
-| **CVE-2026-114826** | Service Delivery Platform (= **UMS**) / Messaging Enabler | SOAP | yes | **9.8** | component in the home (`oracle.sdp.messaging`), but **not reachable** in our domain: only the UMS client libraries are deployed, no UMS server application (checked 2026-11-18, endpoints 404 – [installed / deployed / reachable](../../80-FMW-Architecture/weblogic_middleware_architecture.md#37-infrastructure-components-in-every-home--installed-deployed-reachable)) – patched anyway | UMS BP **40145610** – confirmed |
-| CVE-2026-91556 / 91558 / 75596 / 91678 | Service Delivery Platform / Messaging Enabler, Netty, Installer | HTTP / HTTPS / TLS / local | partly | 8.8 / 8.3 / 7.5 / 3.3 | yes | UMS BP 40145610 – confirmed |
-| CVE-2026-9545 (+ 6276, 6429, 7168, 8924) | Oracle HTTP Server / WLS Proxy Plug-in for OHS (curl) | HTTPS | yes | 7.5 | yes – OHS binaries in the home (no instance) | OHS BP **40181911** (README: "Fix for Bug 39932075") – CPU450 |
-| CVE-2026-91403 | Middleware Common Libraries and Tools / Thirdparty Patch (Certifi) | Multiple | yes | 7.4 | yes (library on disk) | SPB 40289362 (Third-Party BP **40288205**, Bug 40202517) – confirmed |
-| CVE-2026-91544 | ADF / ADF Faces | HTTP | yes (user interaction) | 6.1 | yes – ADF runtime in every infrastructure home | **already in our ADF BP 40050062** (since .260721); new ADF BP **40155248** adds CVE-2026-91618 (matrix: 12.2.1.4 only) – CPU450 |
-| CVE-2026-91619 / 91670 | ADF / ADF Faces | HTTP | yes | 3.7 | low | matrix lists 14.1.2.0.0, **CPU450 maps them only to the 12.2.1.4 ADF patch** – follow the PAD, newest ADF BP applied anyway |
-| CVE-2026-91525 / 91529 / 91567 / 91586 / 91587 | WebCenter Portal / Composer | HTTP | partly | 6.5 – 8.6 | yes – `oracle.webcenter.*` in every infrastructure home | WebCenter Core BP **40035984** – the **October** patch, already applied (CPU450) |
+| **CVE-2026-127470** | **Oracle Forms** / Forms Services, C/S, Charmode | HTTP | no (low privileges) | **9.9** | **yes** – every Forms user | Forms QPR **40313904** |
+| **CVE-2026-127468** | Oracle Forms / Forms Services, C/S, Charmode | HTTP | **yes** | **9.8** | **yes** – `/forms/` through Nginx | Forms QPR 40313904 |
+| CVE-2026-127469 | Oracle Forms / Forms Services, C/S, Charmode | HTTP (adjacent) | yes | 8.1 | yes – same network segment | Forms QPR 40313904 |
+| CVE-2026-127467 | Oracle Forms / Forms Services, C/S, Charmode | HTTP | yes | 7.5 | yes | Forms QPR 40313904 (CPU471 maps it only to the 14c patch, the advisory also lists 12.2.1.19) |
+| **CVE-2026-127430** | Service Delivery Platform (= **UMS**) / Messaging Enabler | T3, IIOP | no (low privileges) | **9.9** | component in the home, **not reachable** in our domain (no UMS server deployed, checked 2026-11-18); T3 / IIOP not published by Nginx | UMS BP **40301110** |
+| CVE-2026-127432 | UMS / Messaging Enabler | SOAP | yes | 8.6 | not reachable (no UMS SOAP endpoint) | UMS BP 40301110 |
+| CVE-2026-127433 / -127431 | UMS / Messaging Enabler | SSH (adjacent) / local | partly | 7.9 / 6.7 | low | UMS BP 40301110 |
+| CVE-2026-45447 (+ 20 OpenSSL CVEs) | Oracle HTTP Server / OSSL Module (OpenSSL) | HTTPS | no | 8.8 | OHS binaries in the home (no instance) | OHS BP **40247005** |
+| CVE-2026-91776 | Oracle Web Services Manager / Third Party (jackson-databind) | HTTP | yes | 7.5 | OWSM in every infrastructure home | OWSM BP **40352802** |
+| CVE-2026-127483 | Oracle Reports Developer / Runtime and Engine Components | local | no | 4.7 | yes (local) | Reports QPR **40357873** – **not on MOS** (2026-12-16) → open until the addendum |
 
-Java SE matrix of the CSPU Nov 2026 (11 rows, max 8.1 CVE-2026-114938,
-Compiler): affected **21.0.13.0.3**, **17.0.21.0.3**, **8u511b33** → our
-`JDK_HOME` 21.0.13.0.2 and the client JRE 8u511 (b26 / b32) are affected;
-fix 21.0.13.1 / 8u513 (CPU435) – see "Special case Java".
+Not in a Forms & Reports home, shown as a recommendation only (skill rule
+"out of scope, shown only"): Oracle Access Manager server (CVE-2026-91777,
+7.5 – OAM BP 40343056 for 14.1.2.1 / 40343724 for 12.2.1.4) and Oracle
+Analytics Server / BI EE with BI Publisher (CVE-2026-127566 9.1 and 14 more,
+CPU472; 127566 / 127511 / 144304 are mapped to no patch) – details in the
+[December analysis section 5](../../70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md#5-recommendation-outside-the-lib-shown-not-guided).
+
+Apache httpd 2.4.72 (2026-12-09: CVE-2026-137827 mod_http2 9.8,
+CVE-2026-130807 mod_ssl 9.8): the December OHS row names only the OpenSSL
+module, and the OHS README lists none of them → OHS stays open for them as
+far as known (record `httpd -v` after the patch). OS httpd and Nginx follow
+their own updates (Nginx 1.30.9 / 1.31.11 already the library minimum).
+
+Java SE: no matrix in December; JDK 21.0.13.1 and JRE 8u513-b04 stay
+(patch pages unchanged since 2026-11-17).
+
+The November check (WebLogic 10.0, OPSS 10.0, UMS 9.8, Java 8.1) is in the
+[November snapshot](00-patch-references_november_2026.md#cve-check-2026-11-18--cspu-november-2026).
 
 ---
 
@@ -365,7 +377,7 @@ The version compare of [`02b-root_os_java.sh`](https://github.com/gpipperr/IHate
 | JDK | Where | Used by | Action this cycle | State 2026-11-18 |
 |---|---|---|---|---|
 | Oracle JDK 21 at `JDK_HOME` | outside the Oracle Home ([`02b-root_os_java.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/02b-root_os_java.sh)) | WebLogic servers, Node Manager, WLST | Patch **35702194** (ZIP name never changes – the version is only visible inside) → `JDK_VERSION_MIN="21.0.13.1"`; `04-oracle_pre_download.sh --apply --fresh-patches --mos`, then `07-Maintenance/80-patch_java_os.sh --apply` (domain stopped), `domain_jdk_path.sh`, `40- --apply` for the Forms client bundle | test host on **21.0.13.0.2** (affected by the Nov Java matrix and the eMudhra alert); 21.0.13.1 downloaded to the staging area 2026-11-18 |
-| FMW-bundled JDK 17 `$ORACLE_HOME/oracle_common/jdk` | inside the Oracle Home, OPatch component `oracle.jdk` 17.0.12.8.0 | Reports server/engines, Forms/Reports tools (`rwrun`, `rwconverter`, `frmcmp`, …) | OPatch patch `FMW_JDK_PATCH_NR` | **blocked** – KA1182 November still names no patch for it; 17.0.12 is affected by every Java 17 CVE since 2024 and still trusts the eMudhra roots. The Reports QPR fix 37866660 ("alternative JAVA_HOME") is **no** way out (tools only, `rwengine.sh` hard-codes `oracle_common/jdk`) → SR needed (draft `SR/`) |
+| FMW-bundled JDK 17 `$ORACLE_HOME/oracle_common/jdk` | inside the Oracle Home, OPatch component `oracle.jdk` 17.0.12.8.0 | Reports server/engines, Forms/Reports tools (`rwrun`, `rwconverter`, `frmcmp`, …) | OPatch patch `FMW_JDK_PATCH_NR` | **patch available since CSPU Dec 2026: FMW JDK SPU 40348873** (14.1.2.0.261130, `opatch apply -jre <external JDK>`; target version from the live run) – until it is applied: 17.0.12 is affected by every Java 17 CVE since 2024 and still trusts the eMudhra roots. The Reports QPR fix 37866660 ("alternative JAVA_HOME") is **no** way out (tools only, `rwengine.sh` hard-codes `oracle_common/jdk`) → SR needed (draft `SR/`) |
 | Client JRE of the Forms users | user PCs (Java Web Start / FSAL standalone launcher) | Forms applet runtime, **TLS client** of the Forms session | roll out **JRE 8u513** (40239650, platform = bitness of the clients / WebUtil DLLs) or the 21.0.13.1 runtime of the Forms client bundle (FSAL) through the customer's software distribution; test that the trust of the code-signing certificate survives the JRE update | customer task |
 
 Why the client is the critical side: in this architecture TLS terminates
@@ -407,7 +419,7 @@ cannot run here at all):
 | JVM | Version | Java4Shell | Action |
 |---|---|---|---|
 | `JDK_HOME` (WebLogic, Node Manager, WLST, **ORDS**, SQLcl) | **21.0.13.1** since 2026-11-18 | **fixed** (was 21.0.13.0.2 = affected); `UseBASE64Intrinsics=true` on this CPU (AVX2 variant – not the AVX-512 path) | done – customer hosts: switch with the CSPU Nov 2026 |
-| FMW-bundled `oracle_common/jdk` (**Reports server / engines**, Forms / Reports tools) | **17.0.12** | **in the affected range** (17.0.6+), **no FMW patch** (KA1182 Nov names none); on the test host `UseBASE64Intrinsics=false` (no AVX-512) → not reachable | `-XX:-UseBASE64Intrinsics` for the Reports server / engines (`REPORTS_JVM_OPTIONS` in `reports.sh`, engine `jvmOptions` in `rwserver.conf`) – **set by `13-oracle_setup_reports.sh --apply` since 2026-11-18 on every host with a bundled JDK 11+, regardless of the CPU** (no-op without AVX-512, a VM can move; Java 8 would not start with it), checked by `02-Checks/java_check.sh`; mitigation until Oracle ships a bundled-JDK patch (SR draft "bundled JDK 17"). Whether Reports decodes attacker-controlled Base64 at all is **not known** (assumption: low) |
+| FMW-bundled `oracle_common/jdk` (**Reports server / engines**, Forms / Reports tools) | **17.0.12** | **in the affected range** (17.0.6+), **no FMW patch until November** – KA1182 December names **40348873** (version not in the README; re-assess after the live run); on the test host `UseBASE64Intrinsics=false` (no AVX-512) → not reachable | `-XX:-UseBASE64Intrinsics` for the Reports server / engines (`REPORTS_JVM_OPTIONS` in `reports.sh`, engine `jvmOptions` in `rwserver.conf`) – **set by `13-oracle_setup_reports.sh --apply` since 2026-11-18 on every host with a bundled JDK 11+, regardless of the CPU** (no-op without AVX-512, a VM can move; Java 8 would not start with it), checked by `02-Checks/java_check.sh`; mitigation until Oracle ships a bundled-JDK patch (SR draft "bundled JDK 17"). Whether Reports decodes attacker-controlled Base64 at all is **not known** (assumption: low) |
 | Forms client runtime (FSAL bundle, `40-`) | 21.0.13.0.2 | affected – and **client PCs** often have Zen 4 / Ryzen 7000 or Ice Lake+ | `40-oracle_forms_client_bundle.sh --apply` with 21.0.13.1 right after the lib switch; until then `-XX:-UseBASE64Intrinsics` would need a client-side JVM option |
 | Client JRE 8 (Web Start) | 8u511 b26 / b32 | **not** listed for CVE-2026-114938 (only `-perf`); but other Nov CVEs (JSSE 114940, JGSS 114939 …) → 8u513 | 8u513 (40239650) through the customer's software distribution |
 | DB home JDK (repository DB) | **8u513-b04** since 2026-11-18 | not affected (Java 8) | done |
@@ -520,37 +532,37 @@ Sources: CVE record <https://www.cve.org/CVERecord?id=CVE-2026-111497> ·
 <https://linux.oracle.com/errata/ELSA-2026-500513.html> ·
 <https://nodejs.org/en/blog/vulnerability/october-2026-security-releases>
 
-## Patch List — CSPU November 2026 cycle
+## Patch List — CSPU December 2026 cycle
 
 Target: Oracle Forms & Reports 14.1.2.0.0 on Linux x86-64 (Oracle Linux 9),
-Nginx as frontend. Source: KA1182 "LATEST for NOVEMBER 2026" (last updated
-2026-11-17 19:11, tabs Forms and Reports / FMW Infrastructure / WebLogic
-Server / Oracle HTTP Server 14.1.2.0), CPU450, CPU435 for Java. The column
-"Previous (CPU Oct 2026)" is what is installed on the test host today
-(`opatch lspatches` 2026-11-18: 21 patches, OPatch 13.9.4.2.25).
-[`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf) and `download/patches_fmw.csv`
-are switched to this set (2026-11-18, release `v1.0.202611`).
+Nginx as frontend. Source: KA1182 "LATEST for DECEMBER 2026" (document
+history 2026-12-15, tabs Forms and Reports / FMW Infrastructure / WebLogic
+Server / Oracle HTTP Server 14.1.2.0), CPU471, KA204. The column "Previous
+(CSPU Nov 2026)" is what is installed on the test host today. The conf and
+`download/patches_fmw.csv` are **still on November** until the switch
+(`update_plan.md` (local)).
 
-All ZIPs downloaded 2026-11-18 (`mos_patch_download.sh`, staging area,
-`unzip -t` OK, SHA-256 + ARU recorded); every README below was read **from
-the ZIP** and matched the portal README.
+READMEs read **online** 2026-12-16 – the ZIP check comes with the download.
+Decisions 2026-12-16: WLS SPB **40289362 stays** (the new SPB 40360254 only
+carries Third-Party BP 40324132 without a December CVE); Reports QPR
+40357873 is listed but not on MOS – addendum.
 
-A home on the **October state** needs exactly: JDK 21.0.13.1, SPB 40289362,
-ADF 40155248, OPSS 40154045, UMS 40145610, OHS 40181911 (plus the client
-JRE / client bundle) – OPatch, the other five infrastructure bundles, PERL,
-WebGate and the QPRs stay.
+A home on the **November state** needs exactly: OWSM 40352802, UMS 40301110,
+OHS 40247005, Forms QPR 40313904, FMW JDK 40348873 (plus `40- --apply` for
+the new `frmsal.jar`) – JDK, OPatch, SPB, ADF, OPSS, the other bundles,
+PERL, WebGate and the Reports QPR stay.
 
 ### Required
 
-| # | Patch (CSPU Nov 2026) | Previous (CPU Oct 2026) | Description | KA1182 release | ARU (ZIP) | Applied by |
+| # | Patch (CSPU Dec 2026) | Previous (CSPU Nov 2026) | Description | KA1182 release | ARU (ZIP) | Applied by |
 |---|---|---|---|---|---|---|
-| 1 | 35702194 → **21.0.13.1** (fixed 40239626) | 35702194 = 21.0.13.0.2 | Oracle JDK 21 at `JDK_HOME` – ZIP checked: `jdk-21.0.13.1_linux-x64_bin.*` | Nov 2026 | – (no inventory) | `04-` download, `07-Maintenance/80- --apply` |
-| 1b | *blocked* | *blocked* | FMW-bundled JDK `oracle_common/jdk` (`oracle.jdk` 17.0.12.8.0) – KA1182 lists no patch | – | – | – |
-| 2 | 28186730 → 13.9.4.2.25 (unchanged) | 13.9.4.2.25 | OPatch – also in the SPB (`tools/opatch/generic/`); the bundles need ≥ 13.9.4.2.17, the PSU ≥ 13.9.4.2.18 | Oct 2026 | – | `05-` |
-| 3 | **40289362** | 40125898 | WLS Stack Patch Bundle **14.1.2.0.261112** (README 11-Nov-26, content below) | Nov 2026 | – (bundle; marker 40289390 = 29577054) | `05-` (`napply`) |
+| 1 | 35702194 = 21.0.13.1 (unchanged, fixed 40239626) | 21.0.13.1 | Oracle JDK 21 at `JDK_HOME` – patch pages unchanged since 2026-11-17 (no re-issue) | Nov 2026 | – (no inventory) | `04-` download, `07-Maintenance/80- --apply` |
+| 1b | **40348873** | – (17.0.12, no patch since 2024) | **FMW JDK SPU 14.1.2.0.261130** – updates the bundled JDK `oracle_common/jdk` (`oracle.jdk`). New patch type: `opatch apply -jre <external JDK>`, never with the bundled JDK itself; OPatch ≥ 13.9.4.2.20. Single bug 40236027, no CVE, README names no target version | Dec 2026 | from the download | new – `06-` after the switch (`-jre` call, `update_plan.md`) |
+| 2 | 28186730 = 13.9.4.2.25 (unchanged) | 13.9.4.2.25 | OPatch – also in the SPB (`tools/opatch/generic/`); the bundles need ≥ 13.9.4.2.17, the PSU ≥ 13.9.4.2.18, the FMW JDK patch ≥ 13.9.4.2.20 | Oct 2026 | – | `05-` |
+| 3 | 40289362 (unchanged – decision) | 40289362 | WLS Stack Patch Bundle **14.1.2.0.261112** (content below). KA1182 December names SPB **40360254** (14.1.2.0.261125) – same content except marker 40360362 and Third-Party BP 40324132 (.261118, two unnamed fixes, no CVE) → **not taken** | Nov 2026 | – (bundle; marker 40289390 = 29577054) | `05-` (`napply`) |
 | 4 | 39951765 (unchanged) | 39951765 | PERL 5.42.2 Security Update for FMW 14.1.2 – needs DBCLIENT 23.26.0+ (SPB) | Oct 2026 | | `06-` |
-| 5 | 39600348 (unchanged) | 39600348 | Oracle Reports Developer QPR 14.1.2.0 | Aug 2026 | | `06-` |
-| 6 | **40181911** | 39987730 | OHS (Native) Bundle Patch **14.1.2.0.261020** (Linux x86-64, README 20-Oct-26) – new: 39932075 = CVE-2026-9545 (curl, CPU450). Post-install KB559857 (unchanged since 2026-10-20 – nothing to do without an OHS instance) | Nov 2026 | **29522371** | `06-` |
+| 5 | 39600348 (unchanged) | 39600348 | Oracle Reports Developer QPR 14.1.2.0. KA1182 December names **40357873** (CVE-2026-127483, 4.7) – **not on MOS** 2026-12-16 (patch search empty, KA204 still 39600348) → addendum | Aug 2026 | | `06-` |
+| 6 | **40247005** | 40181911 | OHS (Native) Bundle Patch **14.1.2.0.261103** (Linux x86-64, README 2026-11-05) – new: 39818367 = CVE-2026-45447 (OpenSSL module); no httpd / OpenSSL version named. Post-install KB559857 (unchanged since 2026-10-20) | Dec 2026 | from the download | `06-` |
 | 7 | 39100536 (unchanged) | 39100536 | OAM WebGate Bundle Patch 14.1.2.0.260318 | Apr 2026 | | `06-` |
 
 ### FMW Infrastructure bundle patches
@@ -564,10 +576,10 @@ is applied. None of them is part of the SPB. All: `opatch apply`, OPatch ≥
 |---|---|---|---|---|---|
 | **40155248** | 40050062 | ADF Bundle Patch **14.1.2.0.261013** (README 27-Oct-26) | Nov 2026 | **29510056** | new: 39326348 = CVE-2026-91618; post-install Doc ID 3093394.1 (= PNEWS2138, unchanged since 2026-01-17): ADF BP + Third-Party BP + WLS PSU from the same cycle – SPB first, then ADF |
 | 40035984 (unchanged) | 40035984 | WebCenter Core Bundle Patch 14.1.2.0.260916 | Oct 2026 | | carries 5 WebCenter Portal CVEs of November (CPU450) – already applied |
-| 40024749 (unchanged) | 40024749 | OWSM Bundle Patch 14.1.2.0.260914 | Oct 2026 | | |
+| **40352802** | 40024749 | OWSM Bundle Patch **14.1.2.0.261124** (README 2026-11-24) | Dec 2026 | from the download | new: 40317089 = CVE-2026-91776 (jackson-databind) + 39333771, 39328670, 39327409; includes CVE-2026-21992 (KB878741); no post-install step |
 | 39995927 (unchanged) | 39995927 | FMW Control Bundle Patch 14.1.2.0.260908 | Oct 2026 | | |
 | 40057999 (unchanged) | 40057999 | OAMCLIENT Bundle Patch 14.1.2.0.260922 | Oct 2026 | | |
-| **40145610** | 39940047 | UMS Bundle Patch **14.1.2.0.261012** (README 12-Oct-26) | Nov 2026 | **29500732** | new: CVE-2026-114826 (**9.8**), -75596, -91678, -91558, -91556; 37969584 clear-text password in `apns_cert_refresh_wlst.log`. Matrix product name "Service Delivery Platform" |
+| **40301110** | 40145610 | UMS Bundle Patch **14.1.2.0.261113** (README 2026-11-13) | Dec 2026 | from the download | new: CVE-2026-127430 (**9.9**), -127431, -127432, -127433 + 40253371; matrix product name "Service Delivery Platform"; no post-install step |
 | **40154045** | 39979746 | OPSS Bundle Patch **14.1.2.0.261013** (README 13-Oct-26) | Nov 2026 | **29506290** | new: four unnamed "Fix for Bug" (39289054 / 39289108 / 39289143 / 39291300) = the four OPSS CVEs of November per CPU450 (114824 10.0, 91548, 91551, 91560), 40081462 (P2T plug-in) |
 | 39726399 (unchanged) | 39726399 | LibOVD Bundle Patch 14.1.2.0 | Aug 2026 | | |
 
@@ -575,7 +587,7 @@ is applied. None of them is part of the SPB. All: `opatch apply`, OPatch ≥
 
 | Patch | Previous | Description | Condition |
 |---|---|---|---|
-| 39842516 (unchanged) | 39842516 | Oracle Forms QPR 14.1.2.0 (Sep 2026) | Only if Forms is in inventory (`oracle.forms*` / `oracle.developer.forms*`) |
+| **40313904** | 39842516 | Oracle Forms QPR 14.1.2.0 (2026-12-02) – merge on top of 14.1.2.0.0 incl. 39842516; CVE-2026-127467 … -127470 (up to **9.9**, CPU471); no relink step in the README; KA204: distribute the new `frmsal.jar` to all FSAL clients (`40- --apply`) | Only if Forms is in inventory (`oracle.forms*` / `oracle.developer.forms*`) |
 | 38936596 | 38936596 | One-off for Bug 38936596 (ewt3.jar, BiDi parentheses), not in KA1182 | Only if `REPORTS_BIDIPARENTHESIS=YES` (Hebrew) |
 | WLS Proxy Plug-In | – | Apache plug-ins 40008996 (OpenSSL 3) / 40014119 (OpenSSL 1), Oct 2026, no new row in November | Only for IIS/Apache as a proxy — not relevant with Nginx |
 
@@ -588,8 +600,8 @@ Security status (CVE check per cycle) and the patch procedure of each: section
 |---|---|---|---|
 | Oracle Instant Client 23.26.x (`basic`, `sqlplus`, `tools`) | [`00-Setup/install_db_client_tools.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/00-Setup/install_db_client_tools.sh) | follows the quarterly DB RU (23.26.x) | `IC_VERSION` / `IC_URL_BASE` in [`oracle_software_version.conf`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/oracle_software_version.conf), run the script again – link switch after smoke test, `--rollback` |
 | SQLcl | [`00-Setup/install_db_client_tools.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/00-Setup/install_db_client_tools.sh) | quarterly OTN release (`sqlcl-latest.zip`) | run the script again |
-| APEX 26.x | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh), [`12-APEX-Ords/02-install-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/02-install-apex.sh) | OTN release + patch set bundles via MOS (`APEX_PATCH_NR`, platform 2000P) | release upgrade: `02-install-apex.sh`; patch set: [`12-APEX-Ords/03-patch-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/03-patch-apex.sh) – **November: first 26.2 patch set bundle 40040466 → 26.2.1** |
-| ORDS 26.x | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh), [`12-APEX-Ords/04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) | quarterly OTN release + fix releases | [`12-APEX-Ords/06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh) (new release beside the old one, repository upgrade one-way). **ORDS ≥ APEX and the APEXlang compiler in `ords.war` ≥ APEX** – patch APEX, ORDS and SQLcl as one set. **November: ORDS 26.3.0 → 26.3.1** |
+| APEX 26.x | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh), [`12-APEX-Ords/02-install-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/02-install-apex.sh) | OTN release + patch set bundles via MOS (`APEX_PATCH_NR`, platform 2000P) | release upgrade: `02-install-apex.sh`; patch set: [`12-APEX-Ords/03-patch-apex.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/03-patch-apex.sh) – **November: first 26.2 patch set bundle 40040466 → 26.2.1; December: re-release of 40040466 (PATCH_VERSION 2) → 26.2.2, same number and file name** |
+| ORDS 26.x | [`09-Install/04-oracle_pre_download.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/09-Install/04-oracle_pre_download.sh), [`12-APEX-Ords/04-install-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/04-install-ords.sh) | quarterly OTN release + fix releases | [`12-APEX-Ords/06-patch-ords.sh`](https://github.com/gpipperr/IHateWeblogic/blob/main/12-APEX-Ords/06-patch-ords.sh) (new release beside the old one, repository upgrade one-way). **ORDS ≥ APEX and the APEXlang compiler in `ords.war` ≥ APEX** – patch APEX, ORDS and SQLcl as one set. **November: ORDS 26.3.0 → 26.3.1; December: 26.3.2 (no CVE)** |
 
 ### Content of SPB 40289362 (KA1182 option 2 = the individual patches)
 
@@ -660,6 +672,12 @@ runtime."
 
 | Old patch | Superseded by |
 |---|---|
+| 40024749 | → 40352802 (OWSM BP 14.1.2.0.261124, CSPU Dec 2026) |
+| 40145610 | → 40301110 (UMS BP 14.1.2.0.261113) |
+| 40181911 | → 40247005 (OHS BP 14.1.2.0.261103) |
+| 39842516 | → 40313904 (Forms QPR, Dec 2026) |
+| 40196156 (DB MRP 19.33.0.0.261117) | → 40384939 (DB MRP 19.33.0.0.261215; one-off 40130806 → 40087469) |
+| 40040466 PATCH_VERSION 1 (APEX 26.2.1) | → 40040466 PATCH_VERSION 2 (APEX 26.2.2) – same number |
 | 40125898 | → 40289362 (WLS SPB 14.1.2.0.261112, CSPU Nov 2026); marker 40126042 → 40289390, PSU 40058371 → 40205408, Third-Party BP 40035655 → 40288205 |
 | 40050062 | → 40155248 (ADF BP 14.1.2.0.261013) |
 | 39979746 | → 40154045 (OPSS BP 14.1.2.0.261013) |
@@ -694,6 +712,23 @@ list.
 **ORDS 26.3.0+** and **SQLcl 26.3.0+** (APEX 26.2 installation guide).
 APEX, ORDS and SQLcl are patched as **one set** in one window – details in
 [ords_architecture.md §1a](../../80-FMW-Architecture/ords_architecture.md#1a-apexlang--apex-and-ords-are-coupled-since-26x).
+
+### CVE check 2026-12-16 – CSPU December 2026 (APEX, ORDS, clients)
+
+The December advisory has **no** APEX and no ORDS row; the Database rows
+(Oracle Text, XML DB) are "not applicable to client-only installations" →
+SQLcl, Instant Client and the FMW DBCLIENT are not affected. Installed on
+the test host: APEX **26.2.1**, ORDS **26.3.2.329.1616** (since 2026-12-08),
+SQLcl 26.3.0, Instant Client 23.26.4. Functional updates without CVE:
+
+| Item | Fact | Lib |
+|---|---|---|
+| APEX patch set bundle **40040466** re-released (MOS 2026-11-23) | PATCH_VERSION 2 = **26.2.2**, same number and ZIP name, cumulative for every 26.2.x; 29 fixes, no CVE; sha256 `58c531c9…54d208` | `03-patch-apex.sh` identifies the patch by number only → reports "already installed" on 26.2.1 – fix in the December `update_plan.md`; `APEX_PATCH_MIN` stays 26.2.1 |
+| ORDS **26.3.2.329.1616** | no CVE (OAuth expired token → invalid-token, JWK host suffixes, MCP scopes) | `ords-latest.zip` delivers it; `ORDS_VERSION_MIN` stays 26.3.1 |
+
+Rule since December 2026: the same patch number does not mean the same
+content – compare "Last Updated" of the MOS page with the download date
+(40040466, 35702194, 33181589, 18143322).
 
 ### CVE check 2026-11-18 – CSPU November 2026 (APEX, ORDS, clients)
 
@@ -781,12 +816,26 @@ client rows above – see "FMW DBCLIENT – known residual") and the **database
 server** itself (repository / APEX DB: DB RU, `60-RCU-DB-19c/`) – next
 section.
 
-## Repository database (local RCU DB, `60-RCU-DB-19c/`) – CSPU November 2026
+## Repository database (local RCU DB, `60-RCU-DB-19c/`) – CSPU December 2026
 
 Only when the RCU / APEX database runs on a host of this library
-(`LOCAL_REP_DB=true`); a customer DB is patched by its DBA. Source: CPU431
-(DB PAD, released 2026-11-17, updated 2026-11-18); READMEs read from the ZIPs
-2026-11-18.
+(`LOCAL_REP_DB=true`); a customer DB is patched by its DBA. Source:
+**December: CPU465** (DB PAD, 2026-12-15; README of 40384939 read online
+2026-12-16); November rows: CPU431, READMEs from the ZIPs 2026-11-18.
+
+**December 2026 – DB MRP 19.33.0.0.261215 = 40384939** (Linux x86-64, 97 MB):
+fixes CVE-2026-127506 (Oracle Text, **9.9**, only `CREATE SESSION` – 19.33
+affected) and -127507 (XML DB HTTPS, 9.8 – 19.32 and lower). Cumulative incl.
+MRP .261117; new one-off 40087469 = Outside In Technology 8.5.8 BP4, which
+**replaces 40130806** of the November MRP – the README demands the rollback
+of 40130806 first. Not online-installable; `opatch napply`, then `datapatch`
+with all PDBs open; DB OPatch ≥ 12.2.0.1.52. Homes on 19.32: MRP 40384928;
+other platforms: DB CSPU 40375152. No OJVM / DB home JDK row in December.
+Not yet applied on the test host (`09-db_patch_rcu.sh --mrp`, first
+`--apply`). Deferring is only defensible as a documented risk decision with
+Oracle Text / INSO filter verifiably unused and the November MRP installed.
+
+November rows (installed):
 
 | Item | Patch / version | How it is obtained / applied |
 |---|---|---|
