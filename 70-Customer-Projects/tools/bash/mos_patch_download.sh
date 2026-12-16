@@ -49,7 +49,7 @@
 # =============================================================================
 set -u
 umask 022
-VERSION="2026-12-03.1"   # bump on every change
+VERSION="2026-12-16.1"   # bump on every change
 
 CSV=""; DIR=""; JAR=""; MOS_USER="${MOS_USER:-}"; ALL=false; ONLY=""; APPLY=false
 JAVA_BIN=""; PROXY=""; LANG_CODE="4L"; RETRIES=3; STEPS=""; PWD_STDIN=false
@@ -98,14 +98,25 @@ _p "Mode: $($APPLY && printf 'APPLY (download)' || printf 'plan only (use --appl
 # 1. Prerequisites
 # =============================================================================
 section "1. Prerequisites"
-if [ -z "$JAVA_BIN" ]; then
+_java_hint="--java must name the java binary itself, e.g. --java /u01/app/oracle/java/jdk-21/bin/java (JDK directory + /bin/java)"
+if [ -n "$JAVA_BIN" ] && [ -d "$JAVA_BIN" ]; then
+    # common mistake: the JDK directory instead of the binary
+    if [ -x "$JAVA_BIN/bin/java" ]; then
+        warn "--java $JAVA_BIN is a directory - using $JAVA_BIN/bin/java (next time: $_java_hint)"
+        JAVA_BIN="$JAVA_BIN/bin/java"
+    else
+        fail "--java $JAVA_BIN is a directory without bin/java - $_java_hint"; JAVA_BIN=""; _java_bad=1
+    fi
+elif [ -n "$JAVA_BIN" ] && [ ! -x "$JAVA_BIN" ]; then
+    fail "--java $JAVA_BIN not found or not executable - $_java_hint"; JAVA_BIN=""; _java_bad=1
+elif [ -z "$JAVA_BIN" ]; then
     if [ -n "${JAVA_HOME:-}" ] && [ -x "$JAVA_HOME/bin/java" ]; then JAVA_BIN="$JAVA_HOME/bin/java"
     else JAVA_BIN="$(command -v java 2>/dev/null)"; fi
 fi
 if [ -n "$JAVA_BIN" ] && [ -x "$JAVA_BIN" ]; then
     ok "Java: $JAVA_BIN ($("$JAVA_BIN" -version 2>&1 | head -1))"
 else
-    fail "No Java found – set JAVA_HOME or use --java"
+    [ -n "${_java_bad:-}" ] || fail "No Java found – set JAVA_HOME (JDK directory) or use $_java_hint"
 fi
 if [ -z "$JAR" ]; then
     for _j in ./getMOSPatch.jar "$DIR/getMOSPatch.jar" "$SCRIPT_DIR/getMOSPatch.jar"; do

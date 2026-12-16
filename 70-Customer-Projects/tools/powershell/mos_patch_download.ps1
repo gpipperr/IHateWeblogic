@@ -61,7 +61,9 @@
   Only rows with these values in column "step" (optional rows included).
 
 .PARAMETER Java
-  java.exe to use (default: $env:JAVA_HOME\bin\java.exe, java in PATH).
+  Full path of java.exe, i.e. JDK directory + \bin\java.exe, e.g.
+  E:\Java\jdk-21\bin\java.exe (default: $env:JAVA_HOME\bin\java.exe, java in
+  PATH). A JDK directory is accepted too (bin\java.exe is taken, WARN).
 
 .PARAMETER Proxy
   HTTPS proxy host:port for getMOSPatch. Default: $env:HTTPS_PROXY.
@@ -100,7 +102,7 @@ param(
 )
 
 Set-StrictMode -Version 2
-$SCRIPT_VERSION = "2026-12-03.1"   # bump on every change
+$SCRIPT_VERSION = "2026-12-16.1"   # bump on every change
 if ($Help) { Get-Help $PSCommandPath -Detailed; exit 0 }
 if ($Version) { Write-Output $SCRIPT_VERSION; exit 0 }
 
@@ -171,13 +173,31 @@ if ($Apply) { local-print "Mode: APPLY (download)" } else { local-print "Mode: p
 #==============================================================================
 local-section "1. Prerequisites"
 $java_exe = $Java
-if (-not $java_exe) {
+$java_hint = "-Java must name java.exe itself, e.g. -Java E:\Java\jdk-21\bin\java.exe (JDK directory + \bin\java.exe)"
+if ($java_exe) {
+    # common mistake: the JDK directory instead of java.exe - take <dir>\bin\java.exe
+    if (Test-Path -LiteralPath $java_exe -PathType Container) {
+        $cand = @((Join-Path $java_exe "bin\java.exe"), (Join-Path $java_exe "java.exe"), (Join-Path $java_exe "bin/java")) |
+                Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+        if ($cand) {
+            local-warn "-Java $Java is a directory - using $cand (next time: $java_hint)"
+            $java_exe = $cand
+        } else {
+            local-fail "-Java $Java is a directory without bin\java.exe - $java_hint"
+            $java_exe = ""
+        }
+    } elseif (-not (Test-Path -LiteralPath $java_exe -PathType Leaf)) {
+        local-fail "-Java $Java not found - $java_hint"
+        $java_exe = ""
+    }
+}
+if (-not $java_exe -and -not $Java) {
     foreach ($c in @( $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin\java.exe" }),
                       $(if ($env:JAVA_HOME) { Join-Path $env:JAVA_HOME "bin/java" }) )) {
         if ($c -and (Test-Path -LiteralPath $c -PathType Leaf)) { $java_exe = $c; break }
     }
 }
-if (-not $java_exe) {
+if (-not $java_exe -and -not $Java) {
     $cmd = Get-Command java -ErrorAction SilentlyContinue
     if ($cmd) { $java_exe = $cmd.Source }
 }
@@ -185,8 +205,8 @@ $java_major = 0
 if ($java_exe) { $java_major = local-java-major $java_exe }
 if ($java_major -gt 0) {
     local-ok "Java: $java_exe (major version $java_major)"
-} else {
-    local-fail "No Java found - set JAVA_HOME or use -Java"
+} elseif (-not $Java -or $java_exe) {
+    local-fail "No runnable Java found - set JAVA_HOME (JDK directory) or use $java_hint"
 }
 $use_runner = ($java_major -ge 11) -and (Test-Path -LiteralPath $runner -PathType Leaf)
 if ($use_runner) {

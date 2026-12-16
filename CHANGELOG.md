@@ -56,6 +56,9 @@ The library is switched to the **CSPU December 2026** in one commit, procedure
 
 ## 2026-12-15
 
+- **`mos_patch_download.ps1` / `.sh`: clearer `-Java` / `--java`.** A JDK directory instead of the
+  binary is taken as `<dir>\bin\java.exe` with a WARN; a wrong path stops with the expected form
+  (`E:\Java\jdk-21\bin\java.exe`). A colleague tripped over it at the December download.
 - **TODO: database scanner `dbqa`** noted as a later idea (report on version, patch state, backups,
   parameters, audit, APEX / ORDS of the database behind a Forms installation).
 - **New page: the Forms Standalone Launcher (FSAL), 12c and 14c side by side.** Version table, why

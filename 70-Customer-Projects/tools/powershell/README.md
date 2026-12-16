@@ -454,7 +454,7 @@ stays open.
 | `-Jar` | `-j` | getMOSPatch.jar (default `.\`, `<Dir>\`, script directory) |
 | `-User` | `-u` | MOS user (default `$env:MOS_USER`, else asked) |
 | `-All`, `-Only`, `-Steps` | `--all`, `--only`, `--steps` | selection as in bash |
-| `-Java` | `--java` | `java.exe` (default `$env:JAVA_HOME`, `java` in `PATH`) |
+| `-Java` | `--java` | full path of `java.exe`: JDK directory + `\bin\java.exe`, e.g. `E:\Java\jdk-21\bin\java.exe` (default `$env:JAVA_HOME`, `java` in `PATH`); a JDK directory is taken with a WARN, a wrong path stops with the expected form |
 | `-Proxy` | `--proxy` | `host:port` (default `$env:HTTPS_PROXY`) |
 | `-PasswordStdin` | `--password-stdin` | password from stdin, first line |
 | `-Apply` | `--apply` | download (default: plan only) |
