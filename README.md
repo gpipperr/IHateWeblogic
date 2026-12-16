@@ -51,6 +51,24 @@ Windows are analysed and get a patch recommendation, they are not installed
 by script. Phase table, how the ~97 % is estimated and what ran live at
 customers: [docs/project_status.md](docs/project_status.md).
 
+**Patch level: current with the CSPU December 2026** (Oracle release
+2026-12-15, library release `v1.0.202612` one day later, 2026-12-16). The
+whole cycle is worked in, not only the patch numbers:
+
+- Forms & Reports 14.1.2: library switched, live run of the cumulative guide
+  on the test host (Forms QPR with the Forms CVEs up to 9.9, first patch of the
+  FMW-bundled JDK, OWSM / UMS / OHS), Forms client bundle with the new
+  `frmsal.jar` tested from a Windows PC
+  ([FormsReports14_patch_cspu_2026-12](70-Customer-Projects/FormsReports14_patch_cspu_2026-12/README.md));
+- Forms & Reports 12.2.1.19: patch analysis and German cookbooks for Linux
+  and Windows (full and cumulative), facts read from the patch ZIPs
+  ([FormsReports12_patch_cspu_2026-12](70-Customer-Projects/FormsReports12_patch_cspu_2026-12/README.md));
+- repository database 19c (MRP in place) and APEX 26.2.2 / ORDS 26.3.2 on the
+  test host.
+
+Still open in this cycle: the Reports QPRs (listed by Oracle, not yet on MOS
+on 2026-12-16) and the first customer run of the 12c cookbooks.
+
 ## Target Picture – Forms and APEX side by side – the main idea behind this installation
 
 A modern Oracle Forms environment is not "Forms or APEX" but **Forms and
