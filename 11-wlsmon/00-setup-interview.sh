@@ -180,6 +180,15 @@ DETECT_JSON="$(python3 -I "$WLSMON_PY" detect --oracle-home "${V[WLSMON_ORACLE_H
                 --apex "${V[WLSMON_APEX_DIR]}" 2>/dev/null)"
 _dj() { printf '%s' "$DETECT_JSON" | python3 -I -c "import json,sys; d=json.load(sys.stdin); v=d.get('$1'); print(' '.join(map(str,v)) if isinstance(v,list) else ('' if v is None else v))" 2>/dev/null; }
 _set WLSMON_PATCH_BASELINE "$(_dj patch_cycle)"
+_set WLSMON_PATCH_SPB "$(_dj spb_version)"
+# the library knows the EXPECTED cycle and SPB (the host only what is installed)
+SW_CONF="$ROOT_DIR/09-Install/oracle_software_version.conf"
+if [ -f "$SW_CONF" ]; then
+    # shellcheck source=../09-Install/oracle_software_version.conf
+    _sw="$( ( source "$SW_CONF" > /dev/null 2>&1; printf '%s|%s' "${PATCH_CYCLE_DATE:-}" "${WLS_SPB_VERSION:-}" ) )"
+    _set WLSMON_PATCH_BASELINE "$(printf '%s' "${_sw%%|*}" | cut -c1-7)"
+    _set WLSMON_PATCH_SPB "${_sw#*|}"
+fi
 _set WLSMON_EXPECTED_PORTS "$(_dj fixed_ports)"
 HAVE_CREDS="$(_dj systemd_creds)"
 
@@ -198,7 +207,7 @@ fi
 # =============================================================================
 # Interview
 # =============================================================================
-# _ask KEY "question" [check]  - check: role | env | locale | dir | ports | pair | bool | ipnet
+# _ask KEY "question" [check]  - check: role | env | locale | dir | ports | pair | bool | ipnet | cycle | spb
 _valid() {
     local kind="$1" v="$2"
     case "$kind" in
@@ -210,6 +219,7 @@ _valid() {
         pair)   [ -z "$v" ] || [[ "$v" =~ ^[0-9.]+,[0-9.]+$ ]] ;;
         bool)   [[ "$v" =~ ^(true|false)$ ]] ;;
         cycle)  [ -z "$v" ] || [[ "$v" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] ;;
+        spb)    [ -z "$v" ] || [[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\.[0-9]{6}$ ]] ;;
         ipnet)  [ -z "$v" ] || [ "$v" = "any" ] || [[ "$v" =~ ^[0-9a-fA-F.:/,\ ]+$ ]] ;;
         *)      return 0 ;;
     esac
@@ -260,6 +270,7 @@ if [ -z "$ONE_SECRET" ]; then
         _ask WLSMON_EXPECTED_PORTS "Fixed listening ports (not loopback) that are expected" ports
         _ask WLSMON_APEX_DIR      "APEX images directory (/i/, for the GUI libraries)"
         _ask WLSMON_PATCH_BASELINE "Expected patch cycle YYYY-MM (raise it every CPU / CSPU)" cycle
+        _ask WLSMON_PATCH_SPB     "Expected Stack Patch Bundle version (e.g. 14.1.2.0.261112, empty = SPB month)" spb
         _ask WLSMON_RCU_CHECK     "RCU schema check (needs a DB monitor user): true | false" bool
         if [ "${V[WLSMON_RCU_CHECK]}" = "true" ]; then
             _ask WLSMON_RCU_PREFIX   "RCU schema prefix"

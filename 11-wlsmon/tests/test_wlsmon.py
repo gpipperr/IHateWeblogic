@@ -512,6 +512,44 @@ class CollectTest(unittest.TestCase):
             self.assertEqual(patch["level"], "warn")                            # two months behind
             self.assertEqual(patch["patches"][0]["id"], "40289390")
 
+    def _spb_home(self, d):
+        inv = os.path.join(d, "fmw", "inventory")
+        write(os.path.join(inv, "registry.xml"),
+              '<x><patch install-date="2026-11-18T14:26:15.161+01:00" patch-id="40289390" status="installed"/>'
+              '<patch install-date="2026-12-16T13:10:00.000+01:00" patch-id="40348873" status="installed"/></x>')
+        write(os.path.join(inv, "patches", "40289390.xml"),
+              '<patch-def unique-patch-id="1" patch-id="40289390" '
+              'description="WLS STACK PATCH BUNDLE 14.1.2.0.261112 (Patch 40289362)"/>')
+        write(os.path.join(inv, "patches", "40348873.xml"),
+              '<patch-def unique-patch-id="2" patch-id="40348873" '
+              'description="FMW JDK Security Patch Update 14.1.2.0.261130"/>')
+        write(os.path.join(d, "fmw", "oracle_common", "jdk", "release"), 'JAVA_VERSION="17.0.21.1"\n')
+        write(os.path.join(d, "jdk21", "release"), 'JAVA_VERSION="21.0.13.1"\n')   # domain JDK
+
+    def test_patch_spb_kept_by_the_cycle(self):
+        # CSPU Dec 2026 kept the November SPB: expected SPB installed = ok, shown as the baseline cycle
+        with TempDir() as d, Env(d) as env:
+            self._spb_home(d)
+            env.conf({"WLSMON_PATCH_BASELINE": "2026-12", "WLSMON_PATCH_SPB": "14.1.2.0.261112",
+                      "WLSMON_JAVA_HOME": os.path.join(d, "jdk21")})
+            patch = env.collect()["patch"]
+            self.assertEqual(patch["level"], "ok")
+            self.assertEqual(patch["baseline"]["installed"], "2026-12")
+            self.assertEqual(patch["baseline"]["spb_installed"], "14.1.2.0.261112")
+            bj = [c for c in patch["components"] if c["name"] == "Bundled JDK"]
+            self.assertEqual(len(bj), 1)
+            self.assertEqual(bj[0]["version"], "17.0.21.1")
+            self.assertIn("40348873", "".join(p["id"] for p in patch["patches"]))
+            self.assertIn("FMW JDK", bj[0]["patch_level"])
+
+    def test_patch_spb_below_expected(self):
+        with TempDir() as d, Env(d) as env:
+            self._spb_home(d)
+            env.conf({"WLSMON_PATCH_BASELINE": "2027-01", "WLSMON_PATCH_SPB": "14.1.2.0.270110"})
+            patch = env.collect()["patch"]
+            self.assertEqual(patch["level"], "warn")                            # SPB two months older
+            self.assertIn("below the expected", patch["baseline"]["text"])
+
 
 if __name__ == "__main__":
     unittest.main()

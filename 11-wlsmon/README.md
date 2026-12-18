@@ -144,9 +144,10 @@ data):
 ### Patch level
 
 Which patch level each component has – Oracle Home, WebLogic, Forms &
-Reports, OPatch, JDK, OS, Nginx – compared with the expected CPU cycle
-(`WLSMON_PATCH_BASELINE`), plus the installed patches read once a day from
-the inventory files, without an OPatch run.
+Reports, OPatch, JDK and the bundled JDK of the home, OS, Nginx – compared
+with the expected CPU cycle (`WLSMON_PATCH_BASELINE`) and the expected Stack
+Patch Bundle (`WLSMON_PATCH_SPB`), plus the installed patches read once a day
+from the inventory files, without an OPatch run.
 
 ![Tab patch level: components against the expected CPU and installed patches](docs/images/tab_patch_level.png)
 

@@ -8,6 +8,19 @@ description: "Changelog of the IHateWeblogic library for Oracle Forms & Reports 
 What was finished when, newest first. Moved out of the README on 2026-11-04;
 details of every fix: `git log`. Open items: [TODO.md](https://github.com/gpipperr/IHateWeblogic/blob/main/TODO.md).
 
+## 2026-12-18
+
+- **wlsmon: patch tab knows the expected Stack Patch Bundle.** New setting `WLSMON_PATCH_SPB` (the
+  setup interview takes `WLS_SPB_VERSION` and the cycle month of `PATCH_CYCLE_DATE` from
+  `09-Install/oracle_software_version.conf`): the expected SPB or a newer one is "as expected" and the tab
+  shows the baseline cycle. Before, only the SPB month counted - with the CSPU December 2026, which keeps
+  the November SPB, a fully patched host would have shown "1 month(s) behind". New component row
+  **Bundled JDK** (`oracle_common/jdk` with its FMW JDK patch). Test host: baseline 2026-12, SPB
+  14.1.2.0.261112, tab green, bundled JDK 17.0.21.1 with 40348873
+  ([04-wlsmon_operations.md](11-wlsmon/docs/04-wlsmon_operations.md#1a-update)); 77 tests, two of them new.
+- `docs/update_lib_to_act_cpu.md` area J: raise `WLSMON_PATCH_SPB` with the baseline (forgotten in the
+  December switch).
+
 ## v1.0.202612 – CSPU December 2026 (2026-12-16)
 
 The library is switched to the **CSPU December 2026** in one commit, procedure

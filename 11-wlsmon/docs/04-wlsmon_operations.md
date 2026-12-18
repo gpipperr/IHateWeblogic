@@ -102,7 +102,18 @@ off-baseline (or keeps reporting the old one as current):
 ```
 
 or set `WLSMON_PATCH_BASELINE=2026-12` in `$WLSMON_BASE/etc/wlsmon.conf` –
-read at the next run, no restart. For the library this is a step of the cycle
+read at the next run, no restart. Set the expected Stack Patch Bundle as well,
+`WLSMON_PATCH_SPB` (the interview takes `WLS_SPB_VERSION` of
+`09-Install/oracle_software_version.conf` when the library is on the host).
+Without it the tab compares only the month of the installed SPB: in a cycle
+that keeps the SPB of the month before (CSPU December 2026 kept
+`14.1.2.0.261112`) it would report "1 month(s) behind" on a host that is
+fully patched. With `WLSMON_PATCH_SPB` the expected SPB or a newer one is "as
+expected" and the tab shows the baseline cycle.
+
+The component table also has a row **Bundled JDK** (`oracle_common/jdk`, the
+JDK of the Reports engines) with the FMW JDK patch that updates it. The
+`JDK` row is the JAVA_HOME of the running domain. For the library this is a step of the cycle
 switch ([update_lib_to_act_cpu.md](../../docs/update_lib_to_act_cpu.md), J).
 
 **APEX patched** (new JET / font-apex version below `/i/`):

@@ -266,8 +266,9 @@ management plane: the managed servers keep running without them, so nothing
   `first_seen`, `last_seen`, short `text` per code – never a raw log line),
   `rules[]` (`id`, `type`, `level`, `source`, `hits`, `reason`) and `ignored`;
 - `patch.json` – `baseline` (`cpu` expected from `WLSMON_PATCH_BASELINE`,
-  `installed`), `components[]`, `patches[]`; read from the inventory files,
-  no OPatch JVM;
+  `installed`, `spb_expected` from `WLSMON_PATCH_SPB`, `spb_installed`),
+  `components[]` (incl. the bundled JDK `oracle_common/jdk` with its FMW JDK
+  patch), `patches[]`; read from the inventory files, no OPatch JVM;
 - `security.json` – `checks[]` (`area`, `name`, `result`, `level`, `hint`):
   TLS certificate days and protocols, Basic Auth active, `/console` and
   `/management` not reachable, HTTP 401 in 24 h, production mode, demo
@@ -864,6 +865,7 @@ the collector. Keys not in the template can be added by hand.
 | `WLSMON_APEX_DIR` | `/srv/apex/apex_1` | `/i/` on disk – library versions for `ui.json` |
 | **Daily / hourly** | | |
 | `WLSMON_PATCH_BASELINE` | empty | expected CPU / CSPU cycle `YYYY-MM` for the patch tab |
+| `WLSMON_PATCH_SPB` | empty | expected Stack Patch Bundle version of that cycle (`14.1.2.0.261112`); set = the SPB is compared with it, the SPB month no longer counts; a cycle can keep the SPB of the month before (CSPU December 2026) |
 | `WLSMON_RCU_CHECK`, `WLSMON_RCU_PREFIX`, `WLSMON_RCU_DAYS` | `false`, `DEV`, `30` | RCU schema expiry check (needs the DB monitor user) |
 | `WLSMON_RCU_CONNECT`, `WLSMON_SQLPLUS`, `WLSMON_DB_MON_USER` | STB data source, `ORACLE_HOME/bin/sqlplus`, empty | connection of that check |
 | **Thresholds `warn,crit`** | | |

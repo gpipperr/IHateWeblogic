@@ -42,6 +42,9 @@ WLSMON_APEX_DIR=##WLSMON_APEX_DIR##
 # --- daily / hourly -------------------------------------------------------------
 # expected CPU / CSPU cycle (YYYY-MM) for the patch level tab
 WLSMON_PATCH_BASELINE=##WLSMON_PATCH_BASELINE##
+# expected WLS Stack Patch Bundle version of that cycle (e.g. 14.1.2.0.261112) -
+# a cycle can keep the SPB of the month before; empty = compare the SPB month
+WLSMON_PATCH_SPB=##WLSMON_PATCH_SPB##
 # RCU schema check (DB monitor user agreed with the DBA, credential db_monitor)
 WLSMON_RCU_CHECK=##WLSMON_RCU_CHECK##
 WLSMON_RCU_PREFIX=##WLSMON_RCU_PREFIX##

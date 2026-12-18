@@ -260,8 +260,11 @@ bump its `VERSION`, then
 - `10-Monitoring/cve_inventory.sh` follows the conf – its output must show
   the new cycle.
 - **11-wlsmon** on every host where it runs: raise the expected cycle
-  `WLSMON_PATCH_BASELINE` (`11-wlsmon/00-setup-interview.sh --apply` or
-  `etc/wlsmon.conf`), and after an APEX patch run
+  `WLSMON_PATCH_BASELINE` **and** the expected SPB `WLSMON_PATCH_SPB` (=
+  `WLS_SPB_VERSION` of the conf; `11-wlsmon/00-setup-interview.sh --apply`
+  or `etc/wlsmon.conf`). Forgotten in the December 2026 switch, found
+  2026-12-18. After a wlsmon code change run
+  `01-install-wlsmon_fmw.sh --apply`, and after an APEX patch run
   `11-wlsmon/01-install-wlsmon_fmw.sh --apply` (new `/i/` library paths in
   `ui.json`) – [04-wlsmon_operations.md §1a](../11-wlsmon/docs/04-wlsmon_operations.md#1a-update).
 - New lessons of the cycle → `10-Monitoring/patch_cycle_analysis_skill.md`

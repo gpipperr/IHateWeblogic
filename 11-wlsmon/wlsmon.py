@@ -102,7 +102,8 @@ DEFAULTS = {
     "WLSMON_LOG_MAX_MB": "20",
     "WLSMON_CORE_DIR": "",                 # default: from kernel.core_pattern
     "WLSMON_CERT_FILES": "",               # default: ssl_certificate of the nginx config
-    "WLSMON_PATCH_BASELINE": "",           # expected CPU, e.g. 2026-11
+    "WLSMON_PATCH_BASELINE": "",           # expected CPU, e.g. 2026-12
+    "WLSMON_PATCH_SPB": "",                # expected SPB version, e.g. 14.1.2.0.261112
     "WLSMON_APEX_DIR": "/srv/apex/apex_1", # /i/ on disk - checks the GUI library paths
     "WLSMON_EXPECTED_PORTS": "443 7001 5556 9001 9002",
     "WLSMON_RCU_CHECK": "false",
@@ -1506,6 +1507,16 @@ def bundle_cycle(desc):
     return "20%s-%s" % (m.group(1), m.group(2)) if m else None
 
 
+def spb_version(desc):
+    """'WLS STACK PATCH BUNDLE 14.1.2.0.261112 (...)' -> '14.1.2.0.261112'"""
+    m = re.search(r"\b(\d+\.\d+\.\d+\.\d+\.\d{6})\b", desc or "")
+    return m.group(1) if m else None
+
+
+def vtuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or ""))
+
+
 def months_between(a, b):
     ya, ma = [int(x) for x in a.split("-")]
     yb, mb = [int(x) for x in b.split("-")]
@@ -1538,8 +1549,23 @@ def patch_file(rnd):
     spb = next((p for p in patches if "STACK PATCH BUNDLE" in p[1].upper()), None)
     installed = bundle_cycle(spb[1]) if spb else None
     baseline = cfg.get("WLSMON_PATCH_BASELINE")
+    # expected SPB version: a cycle can keep the SPB of the month before (CSPU Dec 2026
+    # kept 14.1.2.0.261112) - then the SPB month alone would report "1 month behind"
+    spb_exp = cfg.get("WLSMON_PATCH_SPB")
+    spb_ver = spb_version(spb[1]) if spb else None
+    shown = installed
     lv, text = "ok", "no baseline set (WLSMON_PATCH_BASELINE)"
-    if baseline and installed:
+    if spb_exp and spb_ver:
+        if vtuple(spb_ver) >= vtuple(spb_exp):
+            text = "Stack Patch Bundle %s (expected %s or newer)" % (spb_ver, spb_exp)
+            shown = baseline or installed
+        else:
+            behind = months_between(installed, bundle_cycle(spb_exp) or installed) if installed else 0
+            lv = "crit" if behind >= 3 else "warn"
+            text = "Stack Patch Bundle %s below the expected %s" % (spb_ver, spb_exp)
+    elif spb_exp:
+        lv, text = "warn", "no Stack Patch Bundle in the inventory"
+    elif baseline and installed:
         behind = months_between(installed, baseline)
         if behind <= 0:
             text = "patch level as expected"
@@ -1558,15 +1584,26 @@ def patch_file(rnd):
     def first(word):
         return next((p for p in patches if word in p[1].upper()), None)
     psu = first("WLS PATCH SET UPDATE")
+    checked = bool(baseline or spb_exp)
     comps = [
         {"name": "WebLogic Server", "version": "14.1.2.0.0",
          "patch_level": spb[1] if spb else "no Stack Patch Bundle", "applied": spb[2] if spb else None,
-         "level": lv if baseline else "ok", "note": "Stack Patch Bundle (inventory)"},
+         "level": lv if checked else "ok", "note": "Stack Patch Bundle (inventory)"},
         {"name": "WLS Patch Set Update", "version": "14.1.2.0.0", "patch_level": psu[1] if psu else "-",
          "applied": psu[2] if psu else None, "level": "ok", "note": ""},
         {"name": "OPatch", "version": opv or "?", "patch_level": "-", "applied": None, "level": "ok", "note": ""},
         {"name": "JDK", "version": java_version(jh) or "?", "patch_level": "-", "applied": None, "level": "ok",
          "note": "JAVA_HOME of the running domain: " + jh},
+    ]
+    # bundled JDK of the home (Reports engines, tools): own OPatch patch since CSPU Dec 2026
+    bjh = os.path.join(oh, "oracle_common", "jdk")
+    if os.path.isdir(bjh) and os.path.realpath(bjh) != os.path.realpath(jh):
+        fj = first("JDK SECURITY PATCH") or first("FMW JDK")
+        comps.append({"name": "Bundled JDK", "version": java_version(bjh) or "?",
+                      "patch_level": fj[1] if fj else "-", "applied": fj[2] if fj else None, "level": "ok",
+                      "note": "oracle_common/jdk (Reports engines) - updated only by the FMW JDK patch "
+                              "(opatch apply -jre), not by JAVA_HOME"})
+    comps += [
         {"name": "Operating system", "version": m.group(1) if m else "?", "patch_level": "not checked",
          "applied": None, "level": "ok", "note": "dnf is not called by the monitor"},
         {"name": "nginx", "version": ngx.strip() if rc == 0 else "?", "patch_level": "rpm", "applied": None,
@@ -1575,9 +1612,10 @@ def patch_file(rnd):
     for c in comps:
         if not c["applied"]:
             del c["applied"]
-    return {"schema": SCHEMA, "generated_at": iso(rnd.ts), "level": lv if baseline else "ok",
-            "baseline": {"cpu": baseline or "-", "installed": installed or "-", "text": text,
-                         "source": "WLSMON_PATCH_BASELINE in wlsmon.conf"},
+    return {"schema": SCHEMA, "generated_at": iso(rnd.ts), "level": lv if checked else "ok",
+            "baseline": {"cpu": baseline or "-", "installed": shown or "-", "text": text,
+                         "spb_expected": spb_exp or "-", "spb_installed": spb_ver or "-",
+                         "source": "WLSMON_PATCH_BASELINE / WLSMON_PATCH_SPB in wlsmon.conf"},
             "components": comps,
             "patches": [{"id": p[0], "description": p[1], "home": oh, "applied": p[2]} for p in patches]}
 
@@ -2374,6 +2412,7 @@ def detect(argv):
     libs = find_libs(apex)
     out = {"host": socket.gethostname().split(".")[0], "fqdn": socket.getfqdn(),
            "patch_cycle": bundle_cycle(spb[1]) if spb else None, "spb": spb[1] if spb else None,
+           "spb_version": spb_version(spb[1]) if spb else None,
            "fixed_ports": fixed, "random_listeners": random_by, "core_dir": cdir, "core_systemd": systemd,
            "apex_dir": apex if libs else None, "libs": libs,
            "python": sys.version.split()[0], "systemd_creds": shutil.which("systemd-creds") is not None}
