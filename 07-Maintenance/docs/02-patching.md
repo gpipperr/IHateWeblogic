@@ -88,8 +88,13 @@ patch is downloaded **once**, with all other patches, by
 `04-oracle_pre_download.sh --apply --mos`; `80-patch_java_os.sh --apply` only
 looks into `$PATCH_STORAGE/patches/<JDK_PATCH_NR>/` – missing or not newer →
 WARN / OK, no download. Details: [01-root_setup_java.md](../../09-Install/docs/01-root_setup_java.md#patch-cycle-minimum-and-upgrade---upgrade-jdk).
-The FMW-bundled JDK (`oracle_common/jdk`, OPatch component `oracle.jdk`)
-is patched with OPatch (`FMW_JDK_PATCH_NR`, still to be determined).
+The FMW-bundled JDK (`oracle_common/jdk`, OPatch component `oracle.jdk`,
+the JDK of the Reports engines) has its own OPatch patch since CSPU December
+2026: `FMW_JDK_PATCH_NR` = 40348873 (17.0.12 to 17.0.21.1). `82-` applies it
+last, with `opatch apply -jre $JDK_HOME` (never with the JDK it replaces).
+Details: [06-oracle_patch_forms_reports.md](../../09-Install/docs/06-oracle_patch_forms_reports.md).
+The patch deletes and replaces the whole directory, own `cacerts` /
+`java.security` entries in it are lost.
 
 #### JDK update on an existing customer home – order
 
@@ -112,7 +117,8 @@ paths found"). So clean them up **before** the switch, in the same window:
 
 Rollback: `sudo ln -sfn <old jdk dir> $JDK_HOME` (printed by `80-`), the
 files of step 4 from `ConfigBackup/jdk_path_<ts>/`. The bundled
-`oracle_common/jdk` is not touched by any of these steps.
+`oracle_common/jdk` is not touched by these JDK steps; `82-` patches it
+(FMW JDK patch, see above).
 
 ## 2. Scripts
 
@@ -186,8 +192,11 @@ Options: same as [`09-Install/06-oracle_patch_forms_reports.sh`](https://github.
 verbatim.
 
 Delegates to: `09-Install/06-oracle_patch_forms_reports.sh` (auto-detects
-Forms/Reports, superseded-QPR rollback, `check_patch_zip()` validation). Own
-code: same `require_wls_stopped()` hard gate as `81-`.
+Forms/Reports, superseded-QPR rollback, `check_patch_zip()` validation; since
+CSPU December 2026 also the FMW JDK patch `FMW_JDK_PATCH_NR` with
+`-jre $JDK_HOME`, after a check that no process runs from
+`oracle_common/jdk`). Own code: same `require_wls_stopped()` hard gate as
+`81-`.
 
 ### patch_storage.sh
 
@@ -310,6 +319,8 @@ Fix:     ./01-Run/startStop.sh stop-all --apply
 All scripts of this folder are live-tested on the test host (review
 2026-10-19; `80-`/`81-`/`82-` `--apply` in the CPU Oct 2026 run 2026-10-24).
 
-- Reports engines on the FMW-bundled JDK 17.0.12 (`oracle_common/jdk`,
-  `80-` shows them): no Oracle patch number yet (`FMW_JDK_PATCH_NR`), SR
-  prepared – root README open item.
+- FMW-bundled JDK (`oracle_common/jdk`, Reports engines): patch 40348873
+  since CSPU December 2026 (`FMW_JDK_PATCH_NR`). On the test host it was
+  applied by hand on 2026-12-16 (17.0.21.1); the `-jre` path of `06-` /
+  `82-` has not run with `--apply` yet, the first library run (or an
+  isolated copy) confirms it.
